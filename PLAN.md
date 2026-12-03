@@ -18,8 +18,8 @@ phase 4.
 ## Phase 1 : lire un design system sur disque
 
 - [x] 5. Lister les `components/*.css` d'un dossier : `read_dir`, `Path`, itérateurs.
-- [ ] 6. Charger tous les fichiers en mémoire (`tokens.css`, `global.css`, `index.css`, composants) : `struct`, `HashMap`.
-- [ ] 7. `kachi check` affiche `ok: N components` : fonctions, premier module (`mod`).
+- [x] 6. Charger en mémoire `tokens.css` et les composants : `BTreeMap`. (`global.css` et `index.css` : plus tard, voir phase 5.)
+- [x] 7. `kachi check` affiche `ok: N components` : fonctions, premier module (`mod`).
 
 ## Phase 2 : les tokens
 
@@ -44,9 +44,9 @@ phase 4.
 
 ## Phase 5 : le projet entier
 
-- [ ] 20. `index.css` : l'en-tête, la ligne `@layer`, un `@import` par fichier.
+- [ ] 20. `index.css` : à décider. Piste : kachi l'écrit lui-même (il se déduit de la liste des fichiers) au lieu de le vérifier comme jig.
 - [ ] 21. Les parts : cohérence entre `@parent` et `@children`.
-- [ ] 22. `global.css` : ce qu'il a le droit de contenir.
+- [ ] 22. `global.css` : à décider. Dans jig, une seule règle : il ne style aucun composant.
 - [ ] 23. Lancer kachi sur `../jig/example/design` et comparer avec jig : tests d'intégration.
 
 ## Phase 6 : les autres commandes
