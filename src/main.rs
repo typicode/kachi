@@ -1,7 +1,7 @@
 use std::env;
 use std::process;
-use std::fs;
-use std::path::Path;
+
+mod design;
 
 const USAGE: &str = "usage: kachi check [dir]";
 
@@ -23,18 +23,16 @@ fn main() {
 }
 
 fn check(dir: &str) {
-    let components = Path::new(dir).join("components");
-    let entries = match fs::read_dir(&components) {
-        Ok(entries) => entries,
+    let files = match design::read_design(dir) {
+        Ok(files) => files,
         Err(error) => {
-            eprintln!("kachi: {}: {error}", components.display());
+            eprintln!("kachi: {error}");
             process::exit(2);
         }
     };
-    for entry in entries {
-        let path = entry.expect("cannot read directory entry").path();
-        if path.extension().is_some_and(|ext| ext == "css") {
-            println!("{}", path.display());
-        }
-    }
+    let components = files
+        .keys()
+        .filter(|name| name.starts_with("components/"))
+        .count();
+    println!("ok: {components} components");
 }
