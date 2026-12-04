@@ -4,9 +4,13 @@ kachi est la réécriture en Rust de [jig](../jig), étape par étape. jig sert 
 comportement et les messages d'erreur (son `README.md`, `src/` et `test/kachi.test.ts`), pas de
 modèle à copier : chaque étape peut simplifier.
 
+Le but : kachi (Rust) lit le CSS, le vérifie, puis écrit ce qu'il a compris dans un format
+intermédiaire (JSON). Les types React, Vite, Next… lisent ce format, en JS. D'abord `check`,
+ensuite le format.
+
 Chaque étape donne quelque chose qui se lance, et introduit une ou deux notions de Rust. L'ordre
 va du plus simple à écrire au plus difficile : d'abord du texte pur, le vrai parsing CSS à la
-phase 4.
+phase 5.
 
 ## Phase 0 : les bases de la CLI
 
@@ -18,47 +22,49 @@ phase 4.
 ## Phase 1 : lire un design system sur disque
 
 - [x] 5. Lister les `components/*.css` d'un dossier : `read_dir`, `Path`, itérateurs.
-- [x] 6. Charger en mémoire `tokens.css` et les composants : `BTreeMap`. (`global.css` et `index.css` : plus tard, voir phase 5.)
+- [x] 6. Charger en mémoire `tokens.css` et les composants : `BTreeMap`, remplacé depuis par une `struct Design`. (`global.css` et `index.css` : plus tard, voir phase 6.)
 - [x] 7. `kachi check` affiche `ok: N components` : fonctions, premier module (`mod`).
 
 ## Phase 2 : les tokens
 
-- [ ] 8. Extraire les `--nom: valeur;` de `tokens.css` : découpage de chaînes, premiers tests (`#[test]`).
-- [ ] 9. Lire les groupes `/** @for padding gap */` et rattacher chaque token à ses propriétés.
-- [ ] 10. Premier diagnostic, au format de jig (`fichier:ligne  message [code]` puis `fix:`) : `struct Diag`, `impl Display`.
+- [x] 8. Extraire les `--nom: valeur;` de `tokens.css` : découpage de chaînes, premiers tests (`#[test]`).
+- [x] 9. Lire les groupes `/** @for padding gap */` et rattacher chaque token à ses propriétés.
+- [x] 10. Premier diagnostic, au format de jig (`fichier:ligne  message [code]` puis `fix:`) : `struct Diag`, `impl Display`.
 
 ## Phase 3 : le commentaire de doc d'un composant
 
-- [ ] 11. Trouver le `/** … */` avant la règle et le découper en lignes.
-- [ ] 12. Lire `@variant tone info|danger`, `@variant size? sm|lg`, `@flag strong` : `enum`, `Option`.
-- [ ] 13. Lire `@attr`, `@children`, `@parent`, `@example` : `enum` avec données.
-- [ ] 14. Erreurs de syntaxe avec « did you mean » (distance entre deux mots) : emprunts, `&str` contre `String`.
+- [x] 11. Trouver le `/** … */` avant la règle et le découper en lignes.
+- [x] 12. Lire `@variant tone info|danger`, `@variant size? sm|lg`, `@flag strong` : `struct Component`, `.next()` et `Option`, tuples, `continue`.
+- [x] 13. Lire `@attr`, `@children`, `@parent` : `enum`, `enum` avec données, `derive(PartialEq)`. (`@example` : pas lu, voir « plus tard ».)
+- [x] 14. Erreurs de syntaxe avec « did you mean » (distance entre deux mots) : paramètre `&mut`, `const` tableau, garde `if` dans un `match`, `'static`.
 
-## Phase 4 : le CSS d'un composant
+## Phase 4 : le format intermédiaire (avancé avant le CSS)
 
-- [ ] 15. Choisir comment lire le CSS (une bibliothèque Rust ou un petit lecteur maison) : dépendances dans `Cargo.toml`.
-- [ ] 16. Lire la règle racine `span[data-component="Badge"]` : tag, nom, attributs fixes.
-- [ ] 17. Relever les styles `&[data-tone="info"]`.
-- [ ] 18. Vérification croisée : chaque valeur déclarée a un style, chaque `data-*` stylé est déclaré.
-- [ ] 19. Relever les `var(--x)` : le token existe, et son `@for` couvre la propriété.
+- [x] 15. `kachi json [dir]` écrit en JSON ce que kachi a compris (tokens, composants : variants,
+  flags, attrs, children, parents) : premières dépendances (`serde`, `serde_json`),
+  `derive(Serialize)`, `struct Model`. Avec `"version": 1`. S'il y a des erreurs : pas de JSON, code 1.
+- [ ] 16. Un premier lecteur en JS : générer les types React à partir du format. (Peut attendre
+  que le CSS soit lu : il manque encore le tag.)
 
-## Phase 5 : le projet entier
+## Phase 5 : le CSS d'un composant
 
-- [ ] 20. `index.css` : à décider. Piste : kachi l'écrit lui-même (il se déduit de la liste des fichiers) au lieu de le vérifier comme jig.
-- [ ] 21. Les parts : cohérence entre `@parent` et `@children`.
-- [ ] 22. `global.css` : à décider. Dans jig, une seule règle : il ne style aucun composant.
-- [ ] 23. Lancer kachi sur `../jig/example/design` et comparer avec jig : tests d'intégration.
+- [ ] 17. Choisir comment lire le CSS (une bibliothèque Rust ou un petit lecteur maison) : dépendances dans `Cargo.toml`.
+- [ ] 18. Lire la règle racine `span[data-component="Badge"]` : tag, nom, attributs fixes.
+- [ ] 19. Relever les styles `&[data-tone="info"]`. Le tag et les styles entrent dans le JSON.
+- [ ] 20. Vérification croisée : chaque valeur déclarée a un style, chaque `data-*` stylé est déclaré.
+- [ ] 21. Relever les `var(--x)` : le token existe, et son `@for` couvre la propriété.
 
-## Phase 6 : les autres commandes
+## Phase 6 : le projet entier
 
-- [ ] 24. `kachi types` : générer le texte des types.
-- [ ] 25. `kachi fmt`.
-- [ ] 26. `kachi gen`.
-- [ ] 27. `kachi add layout`.
+- [ ] 22. `index.css` : à décider. Piste : kachi l'écrit lui-même (il se déduit de la liste des fichiers) au lieu de le vérifier comme jig.
+- [ ] 23. Les parts : cohérence entre `@parent` et `@children`.
+- [ ] 24. `global.css` : à décider. Dans jig, une seule règle : il ne style aucun composant.
+- [ ] 25. Lancer kachi sur `../jig/example/design` et comparer avec jig : tests d'intégration.
 
 ## Phase 7 : plus tard
 
+- Les autres lecteurs du format, en JS : Vite, Next.
+- `kachi fmt`, `kachi add layout`.
 - Vérifications avancées : `@property`, rôles ARIA, contrôle des `@example` (HTML), valeurs
   littérales, focus.
-- Intégrations : le mapper tsc peut être le binaire Rust lui-même ; Vite, Next, ESLint et le
-  runtime JSX resteront en JS.
+- Le mapper tsc (peut être le binaire Rust lui-même), ESLint, le runtime JSX.

@@ -1,26 +1,45 @@
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+// a component's file, as it is on disk
+pub struct ComponentFile {
+    // its name in the design system: components/Badge.css
+    pub file: String,
+    pub source: String,
+}
+
+// the design system's files, read from disk
+pub struct Design {
+    // the content of tokens.css
+    pub tokens: String,
+    // sorted by file name
+    pub components: Vec<ComponentFile>,
+}
+
 fn read_file(path: &Path) -> Result<String, String> {
+    // the system's error does not name the file: the path goes in front of it
     fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-pub fn read_design(dir: &str) -> Result<BTreeMap<String, String>, String> {
-    let components = Path::new(dir).join("components");
-    let entries = fs::read_dir(&components)
-        .map_err(|error| format!("{}: {error}", components.display()))?;
-    let mut files = BTreeMap::new();
+pub fn read_design(dir: &str) -> Result<Design, String> {
+    let dir = Path::new(dir);
+    // tokens.css is required: nothing can be checked without the tokens
+    let tokens = read_file(&dir.join("tokens.css"))?;
+    let folder = dir.join("components");
+    let entries =
+        fs::read_dir(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+    let mut components = Vec::new();
     for entry in entries {
-        let entry = entry.map_err(|error| format!("{}: {error}", components.display()))?;
+        let entry = entry.map_err(|error| format!("{}: {error}", folder.display()))?;
         let path = entry.path();
+        // anything else in components/ is not a component
         if path.extension().is_some_and(|ext| ext == "css") {
-            let content = read_file(&path)?;
-            let name = format!("components/{}", entry.file_name().display());
-            files.insert(name, content);
+            let source = read_file(&path)?;
+            let file = format!("components/{}", entry.file_name().display());
+            components.push(ComponentFile { file, source });
         }
     }
-    let content = read_file(&Path::new(dir).join("tokens.css"))?;
-    files.insert("tokens.css".to_string(), content);
-    Ok(files)
+    // read_dir gives the files in no particular order
+    components.sort_by(|a, b| a.file.cmp(&b.file));
+    Ok(Design { tokens, components })
 }
