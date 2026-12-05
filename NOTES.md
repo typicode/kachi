@@ -21,6 +21,11 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `one-rule` : à côté de la règle du composant : une deuxième règle, une déclaration, ou un `@…` autre que `@keyframes`, `@property`, `@font-face`.
 - `root-syntax` : le sélecteur de la règle n'est pas `element[attr="valeur"]…[data-component="Nom"]`. Refusés : valeur sans guillemets, `data-component` pas en dernier, attribut écrit deux fois, élément en majuscules, tout le reste (`:hover`, `.classe`, espace, virgule).
 - `style-syntax` : un sélecteur imbriqué que kachi ne lit pas : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut.
+- `undeclared-style` : un `data-*` stylé sans `@variant` ni `@flag` (did you mean).
+- `unknown-value` : `[data-tone="dangr"]`, valeur que le variant n'a pas (did you mean).
+- `wrong-style` : le style ne va pas avec ce qui est déclaré : variant sans valeur (`&[data-tone]`), `&:not([data-tone])` sur un variant obligatoire, flag avec une valeur.
+- `unstyled` : une valeur de `@variant` ou un `@flag` sans style.
+- `fixed-attr` : un `@attr` déjà fixé dans le sélecteur.
 - `wrong-name` : le nom dans le sélecteur n'est pas celui du fichier.
 - `token-without-for` : token sans `@for` au-dessus de lui.
 - `unknown-tag` : tag inconnu dans un commentaire de doc (`@varient`) ; propose le plus proche à 2 lettres près.
@@ -71,7 +76,11 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Sélecteur imbriqué accepté : `&` puis `[nom]`, `[nom="valeur"]`, `:not([nom])`, `:etat`, `::pseudo-element`, `:fonction(…)` sans attribut dedans ; plusieurs séparés par des virgules. Les `@media` etc. dans la règle : leur contenu est lu pareil.
 - Regrouper des valeurs : `&[data-tone="a"], &[data-tone="b"]` (pas `:is([…], […])` comme jig : une seule façon).
 - Les attributs stylés sont gardés (`styled` : attribut, valeur, `not`, ligne) mais pas dans le JSON : aucun lecteur n'en a besoin pour l'instant.
-- À faire (étape 20) : comparer `styled` au commentaire ; un attribut fixe et un `@attr` du même nom.
+- Vérification croisée (`src/style.rs`), seulement si le fichier n'a aucune autre erreur (pas de cascade).
+- Nom → attribut : `tone` → `data-tone`, `fullWidth` → `data-full-width`.
+- Seuls les `data-*` sont comparés ; `&[aria-selected="true"]` et autres : pas vérifiés (à décider).
+- Toute valeur d'un variant doit avoir un style, même le look « de base » (comme jig). Un `:not([data-tone="info"])` ne compte pas comme style de `info` ; un `:not([data-strong])` compte comme style du flag.
+- Pas fait : valeurs d'un variant mal formées ou en double ; un variant ou flag dont l'attribut est fixé dans le sélecteur.
 
 ## JSON
 
@@ -96,6 +105,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `src/slots.rs` : `check_slots`, les liens slot/host entre composants.
 - `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend `Result<Vec<Item>, Diag>` (`Item` : `Comment`, `Declaration`, `Block`) ; `read_selector` lit `element[attr="valeur"]…`, `read_conditions` un sélecteur imbriqué (`&[…]:hover`).
 - `src/doc.rs` : `doc_lines`, les lignes d'un `/** … */`.
+- `src/style.rs` : `check_styles`, le commentaire comparé au CSS.
 - `src/diag.rs` : `Diag`, une erreur et son affichage.
 - `src/suggest.rs` : `distance` entre deux mots, `did_you_mean`.
 

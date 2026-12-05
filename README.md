@@ -76,6 +76,10 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
   Only `@keyframes`, `@property` and `@font-face` go beside the rule.
 - A rule nested in it is about the same element: `&[data-tone="info"]`, `&[data-strong]`,
   `&:not([data-tone])`, `&:hover`, `&::before`, several separated by commas. No descendant, no class.
+- The comment and the CSS agree: every value of a `@variant` and every `@flag` has a style
+  (`@variant tone` is `data-tone`, `@flag fullWidth` is `data-full-width`), and every `data-*`
+  styled is declared, with a value that exists. `&:not([data-tone])` needs `tone` to be optional.
+- An attribute fixed in the selector is not also an `@attr`.
 - Every token has a `@for` comment above it.
 - Every tag is known and complete, with nothing after it but ` - ` and its text; a typo gets a
   "did you mean".
@@ -116,5 +120,5 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 
 `content` is `none`, `any` or `text`. `fixed` holds the attributes written in the selector, as `{ "name": "type", "value": "checkbox" }`.
 
-Work in progress: the styles inside the rule are read, but not checked against the comments yet.
+Work in progress: `var(--token)` in the CSS is not checked against `tokens.css` yet.
 [example/design](example/design) is a design system to try kachi on.
