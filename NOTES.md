@@ -110,7 +110,8 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `src/model.rs` : `Model` (tokens + composants), `build_model`.
 - `src/sources.rs` : `read_sources` donne des `Sources` : le texte de `tokens.css` + les fichiers de composants (`file`, `source`), triés.
 - `src/tokens.rs` : `Token`, `parse_tokens`, `check_tokens`, les tests.
-- `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Count`, `parse_component` ; `read_tag` lit une ligne de tag et rend `Result<(), Diag>` (opérateur `?`) ; les tests.
+- `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Fixed`, `Var`, `parse_component` (le commentaire de doc) ; `read_tag` lit une ligne de tag et rend `Result<(), Diag>` (opérateur `?`) ; les tests.
+- `src/rule.rs` : le CSS d'un composant après son commentaire : `read_rules` (une seule règle), `read_root` (le sélecteur), `read_block` (déclarations, `var()` et règles imbriquées, en un seul parcours).
 - `src/slots.rs` : `check_slots`, les liens slot/host entre composants.
 - `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend `Result<Vec<Item>, Diag>` (`Item` : `Comment`, `Declaration`, `Block`) ; `read_selector` lit `element[attr="valeur"]…`, `read_vars` les `var(--x)` d'une valeur, `read_styled` un sélecteur imbriqué (`&[…]:hover`) et rend les attributs stylés (`Styled`).
 - `src/doc.rs` : `doc_lines`, les lignes d'un `/** … */`.

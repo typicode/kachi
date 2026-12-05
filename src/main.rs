@@ -6,6 +6,7 @@ mod css;
 mod diag;
 mod doc;
 mod model;
+mod rule;
 mod slots;
 mod sources;
 mod style;
