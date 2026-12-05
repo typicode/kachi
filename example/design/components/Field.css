@@ -1,8 +1,8 @@
 /**
  * A form field: its label, around the control, and its error.
  *
- * @slot label: FieldLabel
- * @slot error: FieldError?
+ * @slot label FieldLabel
+ * @slot error? FieldError
  *
  * @example
  *   <div data-component="Field">

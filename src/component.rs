@@ -39,29 +39,17 @@ pub struct Attr {
     pub line: usize,
 }
 
-// how many components a slot takes
-// in JSON: "one", "zeroOrOne", "oneOrMore", "zeroOrMore"
-#[derive(Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Count {
-    // CardHeader
-    One,
-    // CardHeader?
-    ZeroOrOne,
-    // CardBody+
-    OneOrMore,
-    // ListItem*
-    ZeroOrMore,
-}
-
-// a named place for another component: @slot header: CardHeader?
+// a named place for another component: @slot header? CardHeader
 #[derive(Debug, Serialize)]
 pub struct Slot {
     // the name the component gives the place: header
     pub name: String,
+    // @slot header? CardHeader: the slot can be left empty
+    pub optional: bool,
     // the component that fills it: CardHeader
     pub component: String,
-    pub count: Count,
+    // @slot bodies CardBody+: the slot takes several of them
+    pub multiple: bool,
     pub line: usize,
 }
 
@@ -106,19 +94,6 @@ fn split_optional(name: &str) -> (&str, bool) {
     }
 }
 
-// CardBody+ -> ("CardBody", Count::OneOrMore): the last character says how many
-fn split_count(target: &str) -> (&str, Count) {
-    if let Some(name) = target.strip_suffix('?') {
-        (name, Count::ZeroOrOne)
-    } else if let Some(name) = target.strip_suffix('+') {
-        (name, Count::OneOrMore)
-    } else if let Some(name) = target.strip_suffix('*') {
-        (name, Count::ZeroOrMore)
-    } else {
-        (target, Count::One)
-    }
-}
-
 // a tag's line that kachi cannot read: what is wrong, and how to write it
 fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
     let (code, problem, fix) = match tag {
@@ -136,7 +111,7 @@ fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
         "@slot" => (
             "slot-syntax",
             "not a name and its component",
-            "write @slot header: CardHeader (CardHeader? for zero or one, CardBody+ for one or more, ListItem* for any number)",
+            "write @slot header CardHeader (@slot header? CardHeader: can be left empty; @slot bodies CardBody+: takes several)",
         ),
         "@host" => (
             "host-syntax",
@@ -147,7 +122,7 @@ fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
         _ => (
             "children-syntax",
             "not a form kachi knows",
-            "write @children alone (any content) or @children text (text only); a named place for a component is @slot header: CardHeader",
+            "write @children alone (any content) or @children text (text only); a named place for a component is @slot header CardHeader",
         ),
     };
     Diag {
@@ -167,7 +142,7 @@ fn slots_and_children(file: &str, doc: &DocLine) -> Diag {
         line: doc.line,
         code: "slots-and-children",
         message: format!("{}: a component takes slots or free content, not both", doc.text),
-        fix: "keep the @slot lines or @children; free content among slots is a slot of its own: @slot body: CardBody, where CardBody takes @children".to_string(),
+        fix: "keep the @slot lines or @children; free content among slots is a slot of its own: @slot body CardBody, where CardBody takes @children".to_string(),
     }
 }
 
@@ -225,20 +200,21 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
                     diags.push(syntax_error(file, &doc, "@slot"));
                     continue;
                 };
-                // the colon is required: it tells the slot's name from the text about a tag
-                let Some(name) = name.strip_suffix(':') else {
-                    diags.push(syntax_error(file, &doc, "@slot"));
-                    continue;
-                };
                 if children != Children::None {
                     diags.push(slots_and_children(file, &doc));
                     continue;
                 }
-                let (component, count) = split_count(target);
+                let (name, optional) = split_optional(name);
+                // a + after the component: the slot takes several of them
+                let (component, multiple) = match target.strip_suffix('+') {
+                    Some(component) => (component, true),
+                    None => (target, false),
+                };
                 slots.push(Slot {
                     name: name.to_string(),
+                    optional,
                     component: component.to_string(),
-                    count,
+                    multiple,
                     line: doc.line,
                 });
             }
@@ -405,18 +381,20 @@ mod tests {
 
     #[test]
     fn reads_slots_in_order() {
-        let src = "/**\n * @slot header: CardHeader? The title.\n * @slot bodies: CardBody+\n * @slot items: ListItem*\n * @slot legend: Legend\n */\n";
+        let src = "/**\n * @slot header? CardHeader The title.\n * @slot bodies CardBody+\n * @slot items? ListItem+\n * @slot legend Legend\n */\n";
         let (component, codes) = parse(src);
         assert_eq!(codes.len(), 0);
-        assert_eq!(component.slots.len(), 4);
-        assert_eq!(component.slots[0].name, "header");
-        assert_eq!(component.slots[0].component, "CardHeader");
-        assert_eq!(component.slots[0].count, Count::ZeroOrOne);
-        assert_eq!(component.slots[1].count, Count::OneOrMore);
-        assert_eq!(component.slots[2].count, Count::ZeroOrMore);
-        assert_eq!(component.slots[3].component, "Legend");
-        assert_eq!(component.slots[3].count, Count::One);
-        assert_eq!(component.slots[3].line, 5);
+        let slots = &component.slots;
+        assert_eq!(slots.len(), 4);
+        assert_eq!(slots[0].name, "header");
+        assert_eq!(slots[0].component, "CardHeader");
+        // optional or not, one or several: the four cases
+        assert_eq!((slots[0].optional, slots[0].multiple), (true, false));
+        assert_eq!((slots[1].optional, slots[1].multiple), (false, true));
+        assert_eq!((slots[2].optional, slots[2].multiple), (true, true));
+        assert_eq!((slots[3].optional, slots[3].multiple), (false, false));
+        assert_eq!(slots[2].component, "ListItem");
+        assert_eq!(slots[3].line, 5);
     }
 
     #[test]
@@ -436,7 +414,7 @@ mod tests {
 
     #[test]
     fn reports_lines_kachi_cannot_read() {
-        let src = "/**\n * @variant tone\n * @flag\n * @attr value\n * @slot header CardHeader\n * @slot header:\n * @children The content.\n * @host\n */\n";
+        let src = "/**\n * @variant tone\n * @flag\n * @attr value\n * @slot header\n * @children The content.\n * @host\n */\n";
         let (component, codes) = parse(src);
         assert_eq!(
             codes,
@@ -444,7 +422,6 @@ mod tests {
                 "variant-syntax",
                 "flag-syntax",
                 "attr-syntax",
-                "slot-syntax",
                 "slot-syntax",
                 "children-syntax",
                 "host-syntax"
@@ -457,10 +434,10 @@ mod tests {
 
     #[test]
     fn reports_slots_with_children() {
-        let (component, codes) = parse("/**\n * @slot header: CardHeader\n * @children\n */\n");
+        let (component, codes) = parse("/**\n * @slot header CardHeader\n * @children\n */\n");
         assert_eq!(codes, ["slots-and-children"]);
         assert_eq!(component.slots.len(), 1);
-        let (component, codes) = parse("/**\n * @children\n * @slot header: CardHeader\n */\n");
+        let (component, codes) = parse("/**\n * @children\n * @slot header CardHeader\n */\n");
         assert_eq!(codes, ["slots-and-children"]);
         assert_eq!(component.children, Children::Any);
     }

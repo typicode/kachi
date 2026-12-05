@@ -75,7 +75,7 @@ pub fn check_slots(components: &[Component], diags: &mut Vec<Diag>) {
                         "{name} names {host} as a host, but {host} has no slot for it: nothing can show it"
                     ),
                     fix: format!(
-                        "in {}, add a slot: @slot items: {name}* (or {name}, {name}?, {name}+, with a name of your choice)",
+                        "in {}, add a slot: @slot items? {name}+ (or @slot item {name} for exactly one; the name is yours to choose)",
                         found.file
                     ),
                 });
@@ -106,7 +106,7 @@ mod tests {
     #[test]
     fn accepts_a_slot_and_its_host() {
         let diags = check(&[
-            ("Card", " * @slot header: CardHeader?"),
+            ("Card", " * @slot header? CardHeader"),
             ("CardHeader", " * @host Card\n * @children text"),
         ]);
         assert_eq!(diags.len(), 0);
@@ -115,7 +115,7 @@ mod tests {
     #[test]
     fn reports_a_slot_for_a_missing_component() {
         let diags = check(&[
-            ("Card", " * @slot header: CardHeadr"),
+            ("Card", " * @slot header CardHeadr"),
             ("CardHeader", " * @host Card"),
         ]);
         assert_eq!(diags[0].code, "unknown-component");
@@ -126,7 +126,7 @@ mod tests {
 
     #[test]
     fn reports_a_slot_whose_component_has_no_host() {
-        let diags = check(&[("Card", " * @slot action: Button?"), ("Button", " * @children text")]);
+        let diags = check(&[("Card", " * @slot action? Button"), ("Button", " * @children text")]);
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].code, "slot-without-host");
         assert_eq!(diags[0].file, "components/Card.css");
@@ -136,8 +136,8 @@ mod tests {
     #[test]
     fn adds_the_host_to_the_ones_already_there() {
         let diags = check(&[
-            ("Card", " * @slot body: Body"),
-            ("Dialog", " * @slot body: Body"),
+            ("Card", " * @slot body Body"),
+            ("Dialog", " * @slot body Body"),
             ("Body", " * @host Card"),
         ]);
         assert_eq!(diags.len(), 1);

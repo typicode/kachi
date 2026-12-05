@@ -15,7 +15,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Format : `fichier:ligne  message [code]` puis `  fix: …`.
 - `token-without-for` : token sans `@for` au-dessus de lui.
 - `unknown-tag` : tag inconnu dans un commentaire de doc (`@varient`) ; propose le plus proche à 2 lettres près.
-- `variant-syntax`, `flag-syntax`, `attr-syntax`, `slot-syntax`, `children-syntax`, `host-syntax` : ligne que kachi ne sait pas lire (`@variant tone`, `@flag`, `@slot header CardHeader` sans `:`, `@children` suivi de texte, `@host` seul).
+- `variant-syntax`, `flag-syntax`, `attr-syntax`, `slot-syntax`, `children-syntax`, `host-syntax` : ligne que kachi ne sait pas lire (`@variant tone`, `@flag`, `@slot header` sans composant, `@children` suivi de texte, `@host` seul).
 - `slots-and-children` : `@slot` et `@children` sur le même composant.
 - `unknown-component` : un slot ou un `@host` cite un composant qui n'existe pas (did you mean).
 - `slot-without-host` : le composant d'un slot ne déclare pas cet hôte.
@@ -47,7 +47,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `@attr value string`, `@attr placeholder? string`, `@attr loading? lazy|eager` : nom, optionnel ou non, type tel qu'écrit.
 - `@host Card` ou `@host Card|Dialog` : les seuls composants qui le rendent (il est privé).
 - `@children` : tout contenu, sans texte après. `@children text` : texte seul. Sans ligne `@children` : rien.
-- `@slot header: CardHeader?` : une place nommée (nom, `:` obligatoire, composant, combien : rien = 1, `?` = 0 ou 1, `+` = 1 ou plus, `*` = 0 ou plus). Ordre des lignes = ordre de rendu.
+- `@slot header CardHeader` : une place nommée. `header?` : peut rester vide. `CardBody+` : en prend plusieurs. Les deux ensemble (`@slot items? ListItem+`) : zéro ou plus. Ordre des lignes = ordre de rendu.
 - Slots ou contenu libre, pas les deux. Contenu libre au milieu de slots = un slot dont le composant prend `@children`.
 - Garde-fou : tout composant dans un slot déclare `@host`, et tout `@host` a son slot. Pas de composant public dans un slot.
 - `@example` et son HTML : pas lus.
@@ -60,7 +60,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Composant : `name` (`Badge`), `file`, `variants`, `flags`, `attrs`, `slots`, `children`, `hosts`.
 - Attribut : `name`, `optional`, `type`, `line`.
 - `children` : `"none"`, `"any"` ou `"text"`.
-- Slot : `name`, `component`, `count` (`one`, `zeroOrOne`, `oneOrMore`, `zeroOrMore`), `line`.
+- Slot : `name`, `optional`, `component`, `multiple`, `line`.
 - Les numéros de ligne sont dans le JSON (utile pour pointer vers la source).
 - Manque encore : le tag (`span`), les styles, le texte de doc. Viendront avec la lecture du CSS.
 - Le format découle des `struct` (`derive(Serialize)`) : changer une `struct` change le format.
@@ -94,3 +94,4 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Exemple : `example/design`, copie de celui de jig avec `@slot`. Celui de jig ne passe plus tel quel.
 - `@host` au lieu de `@parent` : le mot qui va avec « slot » (Web Components). Vue/Svelte appellent « parent » celui qui fournit le contenu : l'inverse.
 - Séparateurs : `|` entre des choix (`info|danger`, `Card|Dialog`), `,` entre les éléments d'une liste (`@for padding, gap`, comme en CSS). jig : espaces pour `@for`.
+- `?` toujours sur le nom (`size?`, `placeholder?`, `header?`) ; pas de `:` ni de `*` dans `@slot`. jig : `@children header: CardHeader?`, `ListItem*`.

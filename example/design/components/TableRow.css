@@ -3,7 +3,7 @@
  *
  * @host TableBody
  *
- * @slot cells: TableCell+
+ * @slot cells TableCell+
  */
 tr[data-component="TableRow"] {
 }

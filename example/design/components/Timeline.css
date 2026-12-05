@@ -1,7 +1,7 @@
 /**
  * Events in order, one per item.
  *
- * @slot items: TimelineItem*
+ * @slot items? TimelineItem+
  *
  * @example
  *   <ol data-component="Timeline">

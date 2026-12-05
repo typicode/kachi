@@ -59,7 +59,7 @@ mod tests {
         let sources = sources(&[
             (
                 "components/Card.css",
-                "/**\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n * @slot header: CardHeader?\n */\n",
+                "/**\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n * @slot header? CardHeader\n */\n",
             ),
             ("components/CardHeader.css", "/**\n * @host Card\n * @children text\n */\n"),
         ]);
@@ -83,7 +83,7 @@ mod tests {
                         "flags": [{ "name": "strong", "line": 3 }],
                         "attrs": [{ "name": "id", "optional": false, "type": "string", "line": 4 }],
                         "slots": [
-                            { "name": "header", "component": "CardHeader", "count": "zeroOrOne", "line": 5 }
+                            { "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "line": 5 }
                         ],
                         "children": "none",
                         "hosts": []
@@ -107,7 +107,7 @@ mod tests {
     fn collects_the_errors_of_tokens_and_components() {
         let mut sources = sources(&[
             ("components/Badge.css", "/**\n * @flag\n */\n"),
-            ("components/Card.css", "/**\n * @slot header: CardHeader\n */\n"),
+            ("components/Card.css", "/**\n * @slot header CardHeader\n */\n"),
         ]);
         sources.tokens = ":root {\n  --space-sm: 8px;\n}\n".to_string();
         let mut diags = Vec::new();

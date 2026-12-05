@@ -1,8 +1,8 @@
 /**
  * A group of choices, like radio buttons, with its name.
  *
- * @slot legend: FieldsetLegend
- * @slot options: FieldsetOption+
+ * @slot legend FieldsetLegend
+ * @slot options FieldsetOption+
  *
  * @example
  *   <fieldset data-component="Fieldset">

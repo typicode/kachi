@@ -1,9 +1,9 @@
 /**
  * A box that groups a header, one or more bodies and a footer.
  *
- * @slot header: CardHeader?
- * @slot bodies: CardBody+
- * @slot footer: CardFooter?
+ * @slot header? CardHeader
+ * @slot bodies CardBody+
+ * @slot footer? CardFooter
  *
  * @example
  *   <section data-component="Card">

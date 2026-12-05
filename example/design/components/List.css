@@ -1,7 +1,7 @@
 /**
  * A list of items, one below the other.
  *
- * @slot items: ListItem*
+ * @slot items? ListItem+
  *
  * @example
  *   <ul data-component="List">
