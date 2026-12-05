@@ -92,7 +92,8 @@ function componentType(component) {
   for (const attr of component.attrs) fields += field(attr.name, attr.optional, attrType(attr.type), attr.doc);
   // a handler is typed as React types it for the element: the event of a button's click
   for (const event of component.events) {
-    fields += field(handler(event), true, `ComponentProps<${JSON.stringify(component.element)}>[${JSON.stringify(handler(event))}]`, event.doc);
+    const name = handler(event);
+    fields += field(name, true, `ComponentProps<"${component.element}">["${name}"]`, event.doc);
   }
   for (const slot of component.slots) fields += slotField(slot);
   if (component.content === "any") fields += field("children", false, "ReactNode", component.contentDoc);
