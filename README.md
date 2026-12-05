@@ -43,14 +43,15 @@ Tokens are custom properties, each group saying which properties it is for:
 }
 ```
 
-kachi reads both, reports what does not match, and writes what it understood as JSON, for other
-tools to generate code from.
+kachi reads both, reports what does not match, and writes one stylesheet for a page, and what it
+understood as JSON, for other tools to generate code from.
 
 ## Usage
 
 ```
 kachi check [dir]
 kachi json [dir]
+kachi css [dir]
 ```
 
 `dir` holds `tokens.css` and `components/*.css`. Without it, the current directory.
@@ -131,6 +132,27 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 
 `content` is `none`, `any` or `text`. `fixed` holds the attributes written in the selector, as `{ "name": "type", "value": "checkbox" }`.
 
+## CSS
+
+```
+kachi css design > design.css
+```
+
+The stylesheet a page loads: every file in one, in two layers, so that a component wins over a
+token's rule whatever the selectors weigh. Nothing is written when there is an error.
+
+```css
+@layer kachi.tokens, kachi.components;
+
+@layer kachi.tokens {
+  :root { --space-sm: 8px; }
+}
+
+@layer kachi.components {
+  span[data-component="Badge"] { … }
+}
+```
+
 ## React
 
 A reader of the JSON, in JavaScript, with no dependency. It writes one TypeScript file, the
@@ -182,5 +204,5 @@ import { Card } from "./design";
 
 An `@event click` is an `onClick` prop, typed as React types it for the element.
 
-Work in progress: `index.css` and `global.css` are not read yet.
+Work in progress: `global.css` is not read yet.
 [example/design](example/design) is a design system to try kachi on.

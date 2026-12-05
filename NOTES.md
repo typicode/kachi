@@ -123,6 +123,17 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, un événement inconnu est refusé.
 - Limites : `@attr checked`/`value` sans `onChange` passé reste accepté par les types et donne un champ en lecture seule (avertissement de React). Un élément vide (`input`) avec `@content` n'est pas refusé. Pas de sortie `.js`.
 
+## Feuille de style (`kachi css`)
+
+- Écart avec jig : pas d'`index.css` écrit à la main puis vérifié. Il se déduit des fichiers, donc kachi l'écrit : rien à vérifier, il ne peut pas être faux.
+- Un seul fichier, le contenu des fichiers recopié tel quel (commentaires compris) dans deux blocs `@layer` : une requête au lieu d'une chaîne de 44 `@import`, pas de chemins relatifs.
+- Couches `kachi.tokens` puis `kachi.components` : la dernière gagne, quel que soit le poids des sélecteurs. Préfixe `kachi` pour ne pas croiser les couches de la page.
+- Recopier dans un bloc est sûr parce qu'un fichier vérifié ne laisse rien d'ouvert (`css-syntax`).
+- Comme `kachi json` : rien n'est écrit s'il y a une erreur.
+- `load` rend un tuple `(Sources, Model)` : `check` et `json` prennent le modèle, `css` les fichiers.
+- Vérifié à la main dans un navigateur : une page faite de `design.ts` (rendu par `react-dom/server`) et de `design.css` s'affiche, les couches sont lues (1 règle + 44).
+- Pas fait : `global.css` (pas de police sur la page pour l'instant), minification, `kachi css` ne lit pas le fichier de sortie lui-même (le `@layer a, b;` n'est pas une forme que `read_css` accepte).
+
 ## Événements (`@event`) : à rediscuter
 
 - Choix fait (option B) : le composant déclare ses événements, `@event click`. Le reste est refusé : un `Badge` n'est pas cliquable si le design system ne l'a pas décidé.
@@ -140,7 +151,8 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 
 ## Code
 
-- `src/main.rs` : les paramètres, `load` (lit, vérifie, s'arrête s'il y a des erreurs), `check`, `json`.
+- `src/main.rs` : les paramètres, `load` (lit, vérifie, s'arrête s'il y a des erreurs), `check`, `json`, `css`.
+- `src/stylesheet.rs` : `write_stylesheet`, les fichiers assemblés en une feuille de style.
 - `src/model.rs` : `Model` (tokens + composants), `build_model`.
 - `src/sources.rs` : `read_sources` donne des `Sources` : le texte de `tokens.css` + les fichiers de composants (`file`, `source`), triés.
 - `src/tokens.rs` : `Token`, `parse_tokens`, `check_tokens`, les tests.

@@ -59,7 +59,7 @@ phase 5 (fait : `cssparser`).
 
 ## Phase 6 : le projet entier
 
-- [ ] 22. `index.css` : à décider. Piste : kachi l'écrit lui-même (il se déduit de la liste des fichiers) au lieu de le vérifier comme jig.
+- [x] 22. Pas d'`index.css` à écrire ni à vérifier : `kachi css [dir]` écrit la feuille de style, tous les fichiers en un, dans les couches `kachi.tokens` et `kachi.components` : module `stylesheet`, fonction qui rend un tuple.
 - [x] 23. Les slots : cohérence entre `@slot` et `@host` (fait en avance, avec la revue du vocabulaire : `@slot`, `@host` au lieu de `@parent`, `Card|Dialog`, `type`, `children` en simple mot) : module `slots`, durée de vie `'a`, `#[serde(skip)]`.
 - [ ] 24. `global.css` : à décider. Dans jig, une seule règle : il ne style aucun composant.
 - [ ] 25. Lancer kachi sur `example/design` (copie adaptée de celui de jig) : tests d'intégration.
