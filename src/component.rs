@@ -7,9 +7,23 @@ use crate::rule::read_rules;
 use crate::suggest::did_you_mean;
 
 // the tags a doc comment can use
-const TAGS: [&str; 7] = [
-    "@variant", "@flag", "@attr", "@slot", "@content", "@host", "@example",
+const TAGS: [&str; 8] = [
+    "@variant", "@flag", "@attr", "@event", "@slot", "@content", "@host", "@example",
 ];
+
+// the events a component can pass on, by their name in the DOM: the ones kachi knows, not all
+// that exist (a reader has a name of its own for each: readers/react.mjs)
+const EVENTS: &[&str] = &[
+    "click", "dblclick", "contextmenu", "mousedown", "mouseup", "mouseenter", "mouseleave", "mousemove",
+    "pointerdown", "pointerup", "pointermove", "pointerenter", "pointerleave", "pointercancel",
+    "keydown", "keyup", "focus", "blur",
+    "change", "input", "beforeinput", "submit", "reset", "invalid", "select",
+    "copy", "cut", "paste", "scroll", "wheel", "load", "error",
+    "toggle", "close", "cancel", "animationend", "transitionend",
+];
+
+// the events only a <dialog> has
+const DIALOG_EVENTS: [&str; 2] = ["close", "cancel"];
 
 // fullWidth -> data-full-width: the attribute a variant or a flag is written as
 fn attribute_of(name: &str) -> String {
@@ -58,6 +72,15 @@ pub struct Attr {
     // (type is a reserved word in Rust: the field is kind here, "type" in JSON)
     #[serde(rename = "type")]
     pub kind: String,
+    pub doc: String,
+    pub line: usize,
+}
+
+// an event of its element that a view can listen to: @event click
+#[derive(Debug, Serialize)]
+pub struct Event {
+    // its name in the DOM: click, keydown
+    pub name: String,
     pub doc: String,
     pub line: usize,
 }
@@ -123,6 +146,7 @@ pub struct Component {
     pub variants: Vec<Variant>,
     pub flags: Vec<Flag>,
     pub attrs: Vec<Attr>,
+    pub events: Vec<Event>,
     // in the order they are rendered: the order of the @slot lines
     pub slots: Vec<Slot>,
     pub content: Content,
@@ -219,6 +243,7 @@ fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
             "not a name and its type",
             "write @attr value string (@attr placeholder? string: optional)",
         ),
+        "@event" => ("event-syntax", "no name", "write @event click"),
         "@slot" => (
             "slot-syntax",
             "not a name and its component",
@@ -349,6 +374,35 @@ fn read_tag(
                 line: doc.line,
             });
         }
+        Some("@event") => {
+            let Some(name) = words.next() else {
+                return Err(syntax_error(file, doc, "@event"));
+            };
+            let text = read_doc(file, doc, words.next(), words)?;
+            if !EVENTS.contains(&name) {
+                let list = EVENTS.join(", ");
+                let fix = match did_you_mean(name, EVENTS) {
+                    Some(event) => format!("did you mean {event}? the events are {list}"),
+                    None => format!("use one of the events: {list}"),
+                };
+                return Err(doc_error(file, doc, "unknown-event", &format!("\"{name}\" is not an event kachi knows"), &fix));
+            }
+            // events have names of their own: a variant can be called change too
+            if let Some(event) = component.events.iter().find(|event| event.name == name) {
+                return Err(doc_error(
+                    file,
+                    doc,
+                    "duplicate-name",
+                    &format!("{name} is already declared line {}", event.line),
+                    "remove one of the two lines",
+                ));
+            }
+            component.events.push(Event {
+                name: name.to_string(),
+                doc: text,
+                line: doc.line,
+            });
+        }
         Some("@slot") => {
             let (Some(name), Some(target)) = (words.next(), words.next()) else {
                 return Err(syntax_error(file, doc, "@slot"));
@@ -434,6 +488,7 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
         variants: Vec::new(),
         flags: Vec::new(),
         attrs: Vec::new(),
+        events: Vec::new(),
         slots: Vec::new(),
         content: Content::None,
         content_doc: String::new(),
@@ -477,6 +532,20 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
     }
     component.description = description.join(" ");
     read_rules(file, &items, &mut component, diags);
+    // the element is known now: an event only a dialog has is refused on another element
+    // (no element: its rule could not be read, and that is already an error)
+    for event in &component.events {
+        let name = event.name.as_str();
+        if DIALOG_EVENTS.contains(&name) && !component.element.is_empty() && component.element != "dialog" {
+            diags.push(Diag::new(
+                file,
+                event.line,
+                "wrong-event",
+                &format!("@event {name}: a <{}> has no {name} event", component.element),
+                "close and cancel are events of a dialog: render a dialog, or remove the line",
+            ));
+        }
+    }
     component
 }
 
@@ -675,6 +744,44 @@ mod tests {
         assert_eq!(diags[0].message, "@varient: unknown tag");
         assert!(diags[0].fix.starts_with("did you mean @variant?"));
         assert!(diags[1].fix.starts_with("use one of the tags"));
+    }
+
+    #[test]
+    fn reads_events() {
+        let (component, codes) = parse("/**\n * @event click - When pressed.\n * @event keydown\n */\n");
+        assert_eq!(codes.len(), 0);
+        assert_eq!(component.events.len(), 2);
+        assert_eq!(component.events[0].name, "click");
+        assert_eq!(component.events[0].doc, "When pressed.");
+        assert_eq!(component.events[1].line, 3);
+    }
+
+    #[test]
+    fn refuses_an_event_it_does_not_know_or_declared_twice() {
+        let src = "/**\n * @event\n * @event clik\n * @event hover\n * @event click\n * @event click\n * @variant click a|b\n */\nsection[data-component=\"Card\"] {\n  &[data-click=\"a\"], &[data-click=\"b\"] { gap: 0; }\n}\n";
+        let mut diags = Vec::new();
+        let component = parse_component("components/Card.css", src, &mut diags);
+        let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
+        assert_eq!(codes, ["event-syntax", "unknown-event", "unknown-event", "duplicate-name"]);
+        assert!(diags[1].fix.starts_with("did you mean click?"));
+        assert!(diags[2].fix.starts_with("use one of the events"));
+        assert_eq!(diags[3].message, "@event click: click is already declared line 5");
+        // a variant with the name of an event is not a duplicate
+        assert_eq!(component.events.len(), 1);
+        assert_eq!(component.variants.len(), 1);
+    }
+
+    #[test]
+    fn refuses_a_dialog_event_on_another_element() {
+        let mut diags = Vec::new();
+        parse_component("components/Card.css", "/**\n * @event close\n */\nsection[data-component=\"Card\"] {}\n", &mut diags);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].code, "wrong-event");
+        assert_eq!(diags[0].line, 2);
+        assert_eq!(diags[0].message, "@event close: a <section> has no close event");
+        let mut diags = Vec::new();
+        parse_component("components/Dialog.css", "/**\n * @event close\n * @event cancel\n */\ndialog[data-component=\"Dialog\"] {}\n", &mut diags);
+        assert_eq!(diags.len(), 0);
     }
 
     #[test]

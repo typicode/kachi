@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { react } from "./react.mjs";
@@ -13,6 +14,7 @@ const component = (fields) => ({
   variants: [],
   flags: [],
   attrs: [],
+  events: [],
   slots: [],
   content: "none",
   contentDoc: "",
@@ -79,6 +81,31 @@ export function Card(props: CardProps): ReactElement {
 }
 `,
   );
+});
+
+test("writes an event as a handler, typed for the element", () => {
+  const out = react({
+    version: 1,
+    tokens: [],
+    components: [component({ name: "Button", element: "button", events: [{ name: "click", doc: "When pressed.", line: 3 }, { name: "keydown", doc: "", line: 4 }] })],
+  });
+  assert.match(out, /import type \{ ComponentProps, ReactElement \} from "react";/);
+  assert.match(out, /  \/\*\* When pressed\. \*\/\n  onClick\?: ComponentProps<"button">\["onClick"\];\n  onKeyDown\?: ComponentProps<"button">\["onKeyDown"\];\n/);
+  assert.match(out, /\{ "data-component": "Button", onClick: props\.onClick, onKeyDown: props\.onKeyDown \},/);
+});
+
+test("knows every event kachi knows", () => {
+  // the list is kept in Rust: read from its source, so the two cannot drift apart
+  const source = readFileSync(new URL("../src/component.rs", import.meta.url), "utf8");
+  const names = source.match(/const EVENTS: &\[&str\] = &\[([^\]]*)\]/)[1].match(/[a-z]+/g);
+  assert.ok(names.length > 30);
+  const events = names.map((name, index) => ({ name, doc: "", line: index }));
+  assert.doesNotThrow(() => react({ version: 1, tokens: [], components: [component({ events })] }));
+});
+
+test("refuses an event it does not know", () => {
+  const model = { version: 1, tokens: [], components: [component({ events: [{ name: "hover", doc: "", line: 3 }] })] };
+  assert.throws(() => react(model), /does not know the event hover/);
 });
 
 test("writes a slot as the props of its component, rendered by the host", () => {

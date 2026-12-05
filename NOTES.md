@@ -120,7 +120,23 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Le code généré passe les réglages sévères : seuls les imports utilisés, pas de paramètre `props` quand rien n'est lu.
 - Refuse une `version` du JSON qu'il ne connaît pas.
 - Tests : `mise exec -- node --test readers/`. Vérifié à la main sur `example/design` avec tsc 7 et les vrais types de React 19 (ceux de `../kachi-fumadocs-app`), réglages stricts : bons usages acceptés, mauvais refusés ; HTML rendu avec `react-dom/server`.
-- Limites : pas d'événements (`onClick`, `onChange`) ; du coup `@attr checked`/`value` sur un champ donne un champ en lecture seule, avec un avertissement de React. Un élément vide (`input`) avec `@content` n'est pas refusé. Pas de sortie `.js`.
+- `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, un événement inconnu est refusé.
+- Limites : `@attr checked`/`value` sans `onChange` passé reste accepté par les types et donne un champ en lecture seule (avertissement de React). Un élément vide (`input`) avec `@content` n'est pas refusé. Pas de sortie `.js`.
+
+## Événements (`@event`) : à rediscuter
+
+- Choix fait (option B) : le composant déclare ses événements, `@event click`. Le reste est refusé : un `Badge` n'est pas cliquable si le design system ne l'a pas décidé.
+- Autre option (A, celle de jig) : chaque composant prend tous les événements de son élément (`Handlers<"button">` + `...handlers`), rien à déclarer. Plus simple, moins strict, décision du lecteur seul.
+- Liste bornée en Rust (`EVENTS`) : 37 événements courants (souris, pointeur, clavier, focus, formulaire, presse-papier, `scroll`, `wheel`, `load`, `error`, `toggle`, `close`, `cancel`, fin d'animation). Volontairement partielle : pas de glisser-déposer, tactile, média. À élargir au besoin.
+- `close` et `cancel` seulement sur un `dialog` (`wrong-event`) : React ne les type que là, sinon `design.ts` ne compilerait pas.
+- La table du lecteur (`click` → `onClick`) est testée contre la liste Rust, lue dans `src/component.rs` : les deux ne peuvent pas diverger. Chaque nom React vérifié une fois à la main avec tsc.
+- Les événements ont leurs propres noms : un variant peut s'appeler `change`.
+- Questions ouvertes :
+  - `change` en React (`onChange`) part à chaque frappe ; dans le DOM (et Vue), à la validation. Le même `@event change` n'a donc pas le même sens selon le lecteur.
+  - Pas de `ref` (jig en donnait un à chaque composant).
+  - Pas de `onValueChange` typé pour un select (jig).
+  - Un champ avec `value`/`checked` devrait-il exiger `@event change` ?
+  - Hors `close`/`cancel`, aucune vérification que l'événement a un sens pour l'élément (`submit` sur un `span`).
 
 ## Code
 

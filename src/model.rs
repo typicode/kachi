@@ -94,6 +94,7 @@ mod tests {
                         ],
                         "flags": [{ "name": "strong", "attribute": "data-strong", "doc": "", "line": 4 }],
                         "attrs": [{ "name": "id", "optional": false, "type": "string", "doc": "", "line": 5 }],
+                        "events": [],
                         "slots": [
                             { "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "doc": "", "line": 6 }
                         ],
@@ -110,6 +111,7 @@ mod tests {
                         "variants": [],
                         "flags": [],
                         "attrs": [],
+                        "events": [],
                         "slots": [],
                         "content": "text",
                         "contentDoc": "",

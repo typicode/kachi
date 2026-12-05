@@ -46,7 +46,8 @@ phase 5 (fait : `cssparser`).
 - [x] 16. Un lecteur en JS : `readers/react.mjs` écrit `design.ts`, les types et les fonctions React
   (`kachi json design | node readers/react.mjs > design.ts`). Sans dépendance, tests avec
   `node --test`. Le JSON porte l'attribut d'un variant et d'un flag (`attribute`).
-- [ ] 16c. Les événements (`onClick`, `onChange`) : à décider.
+- [x] 16c. Les événements : `@event click` déclaré par le composant, liste bornée (`unknown-event`,
+  `event-syntax`, `wrong-event`), `events` dans le JSON, `onClick` typé dans `design.ts`. À rediscuter : voir NOTES.
 
 ## Phase 5 : le CSS d'un composant
 
