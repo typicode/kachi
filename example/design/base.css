@@ -1,0 +1,8 @@
+/* What belongs to no component: the page itself. */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  font-size: var(--font-size-md);
+  color: var(--color-fg);
+  background: var(--color-bg);
+}

@@ -1,6 +1,6 @@
 // A var() in a component reads a token of tokens.css, in a property the token is for.
 
-use crate::component::Component;
+use crate::component::{Component, Var};
 use crate::diag::Diag;
 use crate::suggest::did_you_mean;
 use crate::tokens::Token;
@@ -8,48 +8,53 @@ use crate::tokens::Token;
 // the errors are added to diags
 pub fn check_vars(component: &Component, tokens: &[Token], diags: &mut Vec<Diag>) {
     for var in &component.vars {
-        let name = &var.name;
-        let property = &var.property;
         // @property --progress: a value given to each instance, not a token
-        if component.registered.iter().any(|registered| registered.name == *name) {
+        if component.registered.iter().any(|registered| registered.name == var.name) {
             continue;
         }
-        let Some(token) = tokens.iter().find(|token| token.name == *name) else {
-            let names: Vec<&str> = tokens.iter().map(|token| token.name.as_str()).collect();
-            let fix = match did_you_mean(name, &names) {
-                Some(near) => format!("did you mean {near}? otherwise add {name} to tokens.css"),
-                None => format!("add {name} to tokens.css, or use one of its tokens"),
-            };
-            diags.push(Diag::new(
-                &component.file,
-                var.line,
-                "unknown-token",
-                &format!("var({name}): no such token"),
-                &fix,
-            ));
-            continue;
+        check_var(&component.file, var, tokens, diags);
+    }
+}
+
+// a var() read in this file: its token exists, and is for the property that reads it
+pub fn check_var(file: &str, var: &Var, tokens: &[Token], diags: &mut Vec<Diag>) {
+    let name = &var.name;
+    let property = &var.property;
+    let Some(token) = tokens.iter().find(|token| token.name == *name) else {
+        let names: Vec<&str> = tokens.iter().map(|token| token.name.as_str()).collect();
+        let fix = match did_you_mean(name, &names) {
+            Some(near) => format!("did you mean {near}? otherwise add {name} to tokens.css"),
+            None => format!("add {name} to tokens.css, or use one of its tokens"),
         };
-        if !token.properties.contains(property) {
-            // the tokens that are for this property
-            let fitting: Vec<&str> = tokens
-                .iter()
-                .filter(|token| token.properties.contains(property))
-                .map(|token| token.name.as_str())
-                .collect();
-            let add = format!("add {property} to the @for above {name} in tokens.css");
-            let fix = if fitting.is_empty() {
-                add
-            } else {
-                format!("use a token for {property}: {}; or {add}", fitting.join(", "))
-            };
-            diags.push(Diag::new(
-                &component.file,
-                var.line,
-                "token-not-for",
-                &format!("{property}: {name} is for {}, not {property}", token.properties.join(", ")),
-                &fix,
-            ));
-        }
+        diags.push(Diag::new(
+            file,
+            var.line,
+            "unknown-token",
+            &format!("var({name}): no such token"),
+            &fix,
+        ));
+        return;
+    };
+    if !token.properties.contains(property) {
+        // the tokens that are for this property
+        let fitting: Vec<&str> = tokens
+            .iter()
+            .filter(|token| token.properties.contains(property))
+            .map(|token| token.name.as_str())
+            .collect();
+        let add = format!("add {property} to the @for above {name} in tokens.css");
+        let fix = if fitting.is_empty() {
+            add
+        } else {
+            format!("use a token for {property}: {}; or {add}", fitting.join(", "))
+        };
+        diags.push(Diag::new(
+            file,
+            var.line,
+            "token-not-for",
+            &format!("{property}: {name} is for {}, not {property}", token.properties.join(", ")),
+            &fix,
+        ));
     }
 }
 

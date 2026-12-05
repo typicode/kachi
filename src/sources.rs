@@ -12,6 +12,8 @@ pub struct ComponentFile {
 pub struct Sources {
     // the content of tokens.css
     pub tokens: String,
+    // the content of base.css, when there is one
+    pub base: Option<String>,
     // sorted by file name
     pub components: Vec<ComponentFile>,
 }
@@ -25,6 +27,13 @@ pub fn read_sources(dir: &str) -> Result<Sources, String> {
     let dir = Path::new(dir);
     // tokens.css is required: nothing can be checked without the tokens
     let tokens = read_file(&dir.join("tokens.css"))?;
+    // base.css is optional: a design system can leave the page to the application
+    let base_path = dir.join("base.css");
+    let base = if base_path.exists() {
+        Some(read_file(&base_path)?)
+    } else {
+        None
+    };
     let folder = dir.join("components");
     let entries =
         fs::read_dir(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
@@ -41,5 +50,5 @@ pub fn read_sources(dir: &str) -> Result<Sources, String> {
     }
     // read_dir gives the files in no particular order
     components.sort_by(|a, b| a.file.cmp(&b.file));
-    Ok(Sources { tokens, components })
+    Ok(Sources { tokens, base, components })
 }

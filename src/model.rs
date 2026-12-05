@@ -1,5 +1,6 @@
 use serde::Serialize;
 
+use crate::base::check_base;
 use crate::component::{Component, parse_component};
 use crate::diag::Diag;
 use crate::slots::check_slots;
@@ -24,6 +25,9 @@ pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
     let tokens = parse_tokens(&sources.tokens, diags);
     // append takes the errors out of the list check_tokens made
     diags.append(&mut check_tokens(&tokens));
+    if let Some(base) = &sources.base {
+        check_base(base, &tokens, diags);
+    }
     let mut components = Vec::new();
     for file in &sources.components {
         let before = diags.len();
@@ -56,6 +60,7 @@ mod tests {
     fn sources(components: &[(&str, &str)]) -> Sources {
         Sources {
             tokens: ":root {\n  /** @for gap */\n  --space-sm: 8px;\n}\n".to_string(),
+            base: None,
             components: components
                 .iter()
                 .map(|(file, source)| ComponentFile {

@@ -2,6 +2,25 @@
 
 Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 
+## Quand une forme entre dans kachi
+
+kachi accepte une liste de formes. Une nouvelle y entre quand les cinq conditions sont vraies :
+
+1. Il y a un cas réel : un composant ou une page sous les yeux, qu'on ne peut pas écrire autrement. Pas « quelqu'un pourrait vouloir ».
+2. kachi sait dire ce qu'il vérifie dessus : la forme arrive avec sa règle (ce qu'elle veut dire, ce qui est une erreur). S'il ne peut que la laisser passer, c'est non.
+3. Elle n'ouvre pas un contournement : elle ne permet pas de faire autrement ce qu'une règle existante interdit.
+4. Aucune forme existante ne le dit déjà : une seule façon d'écrire chaque chose.
+
+5. Elle fait partie de ce que kachi promet : ses formes, et la cohérence entre ce qui est déclaré, stylé et les tokens. kachi ne juge pas la qualité du CSS écrit dans ces formes : on fait confiance à ceux (personnes ou agents) qui l'écrivent, et d'autres outils le font (stylelint, axe). Sinon il faudrait y mettre mille bonnes pratiques. Une vérification entre si, sans elle, kachi dirait « ok » à quelque chose qui ne marche pas.
+   - Oui : `@event close` sur un `div` (`wrong-event` : le `design.ts` ne compilerait pas). À faire : l'`initial-value` d'un `@property` contre son `syntax` (le navigateur l'ignore en silence, le `@value` ne fait plus rien).
+   - Non : « un composant qui fixe une taille déclare `box-sizing` », un contraste, un `:focus-visible`.
+   - Borner une forme (pas de sélecteur descendant, pas de `:is()`) n'est pas une bonne pratique : c'est ce qui rend la vérification possible.
+
+- Un « non » ne bloque personne : le CSS de l'application, hors des couches, gagne sur tout. La promesse est « ce qui est dans le design system est vérifié », pas « on ne peut rien faire d'autre ». Chaque erreur dit donc comment l'écrire autrement.
+- Ce que la règle ne décide pas : un cas réel dont la vérification coûterait cher ; à partir de combien de « non » on abandonne l'outil. Là, c'est un jugement.
+- Exemples : `close`/`cancel` oui avec `wrong-event` (2) ; `:is(…)` non (4) ; `var(--x, 8px)` non (3) ; `@value size length` pas encore (1).
+- Chaque décision est notée ici avec sa raison, pour qu'un « non » soit facile à revoir.
+
 ## Commande
 
 - `kachi check [dir]` : `dir` = le design system, dossier courant par défaut.
@@ -48,7 +67,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 
 - `tokens.css` : obligatoire.
 - `components/*.css` : un fichier par composant ; le reste du dossier est ignoré.
-- `global.css`, `index.css` : n'existent pas dans kachi (voir « Thème » et « Feuille de style »).
+- `global.css`, `index.css` : n'existent pas dans kachi (voir « La page », « Thème » et « Feuille de style »).
 - Fichier illisible : `kachi: <chemin>: <erreur>`, code 2, pas de panic.
 
 ## Tokens
@@ -123,6 +142,19 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, un événement inconnu est refusé.
 - Limites : `@attr checked`/`value` sans `onChange` passé reste accepté par les types et donne un champ en lecture seule (avertissement de React). Un élément vide (`input`) avec `@content` n'est pas refusé. Pas de sortie `.js`.
 
+## La page (`base.css`)
+
+- Écart avec jig : pas de `global.css` libre. Un fichier optionnel `base.css`, borné (`base-syntax`), pour ce qui n'appartient à aucun composant : la page.
+- Sélecteurs : `html`, `body`, seuls ou en liste à virgules. Rien d'autre : pas de classe, pas d'attribut, pas de `[data-component]`, pas d'élément ordinaire (`a`, `h1` : c'est un composant).
+- Pas de `*` : il atteindrait l'intérieur de tous les composants (`* { border: … }` touche ceux qui ne déclarent pas `border`), donc un contournement (condition 3). Pas de reset global : un composant qui fixe une taille déclare `box-sizing: border-box` lui-même (`Table`, `Page`, `Avatar` dans l'exemple). Son aspect ne dépend que de son fichier et des tokens.
+- Contenu : des déclarations. Pas de règle imbriquée, pas d'at-rule, pas de propriété personnalisée.
+- Les `var()` sont vérifiés comme dans un composant (`check_var`, sorti de `check_vars`) : le token existe, son `@for` couvre la propriété.
+- Dans `kachi css` : une couche `kachi.base` entre les tokens et les composants. La couche est toujours annoncée, son bloc n'est écrit que si le fichier existe.
+- Pas dans le JSON : aucun lecteur n'en a besoin.
+- Vérifié dans le navigateur : `example/app` n'a plus aucun CSS à elle.
+- À élargir selon les cinq conditions : `::selection`, `@font-face` (ne peuvent vivre nulle part ailleurs) le jour où une page en a besoin.
+- Dans l'exemple : pas de marge autour de la page ; `--space-lg` n'est pas `@for padding-block`, et je ne l'ai pas ajouté.
+
 ## Valeurs libres (`@value`)
 
 - `@value progress number` : une prop `progress`, posée sur l'élément comme `--progress` (`style`), lue dans le CSS par `var(--progress)`.
@@ -143,7 +175,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Ce qui marche sans rien ajouter : les types (aucune erreur du premier coup), les événements (saisie, case à cocher, select, envoi du formulaire), le thème (`data-theme` sur la racine), les slots (tableau, carte). Aucun avertissement de React.
 - Ce qui manque, par ordre d'importance :
   1. (Réglé par `@value`.) `ProgressBar` restait vide : son remplissage est `--progress`, un `@property` posé par `style="--progress: 40"` dans son `@example`. Aucune prop ne peut le poser. jig avait des props typées d'après `syntax` (`<number>`, `<length>`). C'est le seul composant de l'exemple qui ne marche pas.
-  2. Le reset et le `body` : `src/page.css` a dû écrire `box-sizing`, la marge, la police, le fond et la couleur (12 lignes), avec des `var(--color-bg)` que kachi ne vérifie pas. L'aspect des composants dépend donc d'un fichier hors du design system : la question de `global.css` est réelle.
+  2. (Réglé par `base.css`.) Le reset et le `body` : `src/page.css` a dû écrire `box-sizing`, la marge, la police, le fond et la couleur (12 lignes), avec des `var(--color-bg)` que kachi ne vérifie pas. L'aspect des composants dépend donc d'un fichier hors du design system : la question de `global.css` est réelle.
   3. Modifier un CSS demande de relancer `npm run design` : pas de rechargement à chaud. C'est le rôle d'un plugin Vite.
   4. `event.currentTarget.value as Priority` dans le `onChange` du select : le `onValueChange` typé de jig évitait ce `as`.
   5. Les slots multiples prennent `key: index` : si la liste change d'ordre, React confond les lignes. jig avait `Keyed` (une `key` donnée par la vue).
