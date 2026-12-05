@@ -1,0 +1,5 @@
+:root {
+  --color-fg: black;
+  /** @for gap */
+  --space-sm: 8px;
+}

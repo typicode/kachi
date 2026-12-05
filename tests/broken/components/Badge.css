@@ -1,0 +1,8 @@
+/**
+ * A badge with two mistakes.
+ * @variant tone info|danger
+ */
+span[data-component="Badge"] {
+  gap: var(--space-sm);
+  &[data-tone="info"] { gap: 0; }
+}
