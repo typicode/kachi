@@ -80,12 +80,13 @@ binaire et déclare `os` et `cpu`. Un script `bin` trouve le binaire installé e
 
 - [x] 26. `example/app` : une petite application Vite + React qui utilise `example/design` (`npm run design` écrit `src/design.css` et `src/design.ts`). Ce qu'elle a montré est dans NOTES.
 - [x] 27. `@value progress number` : une valeur libre, posée sur l'élément comme `--progress`. Vérifiée contre son `@property` (`unregistered-value`, `wrong-syntax`, `unstyled`), sans collision avec un token ni entre composants (`duplicate-name`) : module `values`.
-- [ ] 28. À décider d'après NOTES : la place du reset et du `body`, un plugin Vite.
+- [x] 28. `base.css` : le reset et la page, un fichier optionnel et borné (`base-syntax`), dans sa couche `kachi.base`. Pas de `*` ni de reset global. Les cinq conditions pour qu'une forme entre dans kachi sont en tête de NOTES.
+- [ ] 29. Un plugin Vite : relancer kachi quand un CSS change.
 
 ## Phase 7 : plus tard
 
 - Les autres lecteurs du format, en JS : Vite, Next.
 - `kachi fmt`, `kachi add layout`.
 - Vérifications avancées : `@property`, rôles ARIA, contrôle des `@example` (HTML), valeurs
-  littérales, focus.
+  littérales, focus. À trier avec la condition 5 de NOTES : la cohérence, pas les bonnes pratiques.
 - Le mapper tsc (peut être le binaire Rust lui-même), ESLint, le runtime JSX.

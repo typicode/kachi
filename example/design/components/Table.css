@@ -21,6 +21,7 @@
  *   </table>
  */
 table[data-component="Table"] {
+  box-sizing: border-box;
   inline-size: 100%;
   border-collapse: collapse;
   font-size: var(--font-size-sm);

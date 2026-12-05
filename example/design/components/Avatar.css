@@ -7,6 +7,7 @@
  * @example <img data-component="Avatar" src="https://example.com/ada.png" alt="Ada Lovelace">
  */
 img[data-component="Avatar"] {
+  box-sizing: border-box;
   inline-size: 32px;
   block-size: 32px;
   border-radius: var(--radius-md);

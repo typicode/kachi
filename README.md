@@ -62,7 +62,8 @@ kachi json [dir]
 kachi css [dir]
 ```
 
-`dir` holds `tokens.css` and `components/*.css`. Without it, the current directory.
+`dir` holds `tokens.css`, `components/*.css`, and `base.css` if the design system styles the page.
+Without it, the current directory.
 
 ## Tags
 
@@ -102,7 +103,9 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - `tokens.css` holds `:root` with the tokens and `color-scheme`, and a `:root[data-theme="dark"]`
   rule with `color-scheme` for each theme a page forces. Nothing else.
 - Every token has a `@for` comment above it.
-- A `var(--x)` in a component reads a token, in a property its `@for` lists: `--space-sm` goes in
+- `base.css` holds rules for `html` and `body`, with declarations only: the page. Anything else
+  is a component.
+- A `var(--x)` in a component or in `base.css` reads a token, in a property its `@for` lists: `--space-sm` goes in
   `padding`, not in `color`. No fallback value, and no custom property declared in a component
   (a `@property` beside the rule is one of its own).
 - Every tag is known and complete, with nothing after it but ` - ` and its text; a typo gets a
@@ -141,14 +144,18 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 kachi css design > design.css
 ```
 
-The stylesheet a page loads: every file in one, in two layers, so that a component wins over a
-token's rule whatever the selectors weigh. Nothing is written when there is an error.
+The stylesheet a page loads: every file in one, in three layers, so that a component wins over
+the base whatever the selectors weigh. Nothing is written when there is an error.
 
 ```css
-@layer kachi.tokens, kachi.components;
+@layer kachi.tokens, kachi.base, kachi.components;
 
 @layer kachi.tokens {
   :root { --space-sm: 8px; }
+}
+
+@layer kachi.base {
+  body { margin: 0; }
 }
 
 @layer kachi.components {

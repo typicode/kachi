@@ -2,6 +2,7 @@ use std::env;
 use std::io::{self, IsTerminal};
 use std::process;
 
+mod base;
 mod component;
 mod css;
 mod diag;

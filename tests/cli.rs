@@ -44,13 +44,14 @@ fn writes_the_example_as_json() {
 fn writes_the_example_as_one_stylesheet() {
     let (code, stdout, _) = kachi(&["css", "example/design"]);
     assert_eq!(code, Some(0));
-    assert!(stdout.starts_with("/* Written by kachi from the design system: do not edit. */\n@layer kachi.tokens, kachi.components;\n"));
-    // the tokens are in their layer, before the components in theirs
+    assert!(stdout.starts_with("/* Written by kachi from the design system: do not edit. */\n@layer kachi.tokens, kachi.base, kachi.components;\n"));
+    // the tokens are in their layer, then the base, then the components
     let tokens = stdout.find("@layer kachi.tokens {").expect("the tokens' layer");
+    let base = stdout.find("@layer kachi.base {").expect("the base's layer");
     let components = stdout.find("@layer kachi.components {").expect("the components' layer");
     let token = stdout.find("--space-sm:").expect("a token");
     let badge = stdout.find("span[data-component=\"Badge\"]").expect("a component");
-    assert!(tokens < token && token < components && components < badge);
+    assert!(tokens < token && token < base && base < components && components < badge);
 }
 
 #[test]
