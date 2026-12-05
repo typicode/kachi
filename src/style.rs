@@ -2,8 +2,6 @@
 // and what is styled is declared.
 
 use crate::component::Component;
-#[cfg(test)]
-use crate::component::attribute_of;
 use crate::css::Styled;
 use crate::diag::Diag;
 use crate::suggest::did_you_mean;
@@ -181,9 +179,7 @@ mod tests {
     }
 
     #[test]
-    fn writes_a_name_as_an_attribute_and_back() {
-        assert_eq!(attribute_of("tone"), "data-tone");
-        assert_eq!(attribute_of("fullWidth"), "data-full-width");
+    fn writes_an_attribute_as_a_name() {
         assert_eq!(name_of("tone"), "tone");
         assert_eq!(name_of("full-width"), "fullWidth");
     }

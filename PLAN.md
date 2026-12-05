@@ -43,11 +43,9 @@ phase 5 (fait : `cssparser`).
 - [x] 15. `kachi json [dir]` écrit en JSON ce que kachi a compris (tokens, composants : variants,
   flags, attrs, children, parents) : premières dépendances (`serde`, `serde_json`),
   `derive(Serialize)`, `struct Model`. Avec `"version": 1`. S'il y a des erreurs : pas de JSON, code 1.
-- [x] 16. Un premier lecteur en JS : `readers/react-types.mjs` génère les types React à partir du
-  format. Sans dépendance, tests avec `node --test`.
-- [x] 16b. Le lecteur devient `readers/react.mjs` et écrit `design.ts` : les types et les fonctions
-  (`kachi json design | node readers/react.mjs > design.ts`). Le JSON porte l'attribut d'un variant
-  et d'un flag (`attribute`).
+- [x] 16. Un lecteur en JS : `readers/react.mjs` écrit `design.ts`, les types et les fonctions React
+  (`kachi json design | node readers/react.mjs > design.ts`). Sans dépendance, tests avec
+  `node --test`. Le JSON porte l'attribut d'un variant et d'un flag (`attribute`).
 - [ ] 16c. Les événements (`onClick`, `onChange`) : à décider.
 
 ## Phase 5 : le CSS d'un composant

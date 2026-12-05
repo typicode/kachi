@@ -123,6 +123,9 @@ test("does not export the function of a component with hosts", () => {
 
 test("writes no parameter when nothing is read from the props", () => {
   assert.match(written(component({})), /export function Card\(\): ReactElement \{/);
+  // not even with a name or a fixed attribute that holds the word
+  const out = written(component({ name: "Mapprops", fixed: [{ name: "role", value: "props" }] }));
+  assert.match(out, /export function Mapprops\(\): ReactElement \{/);
 });
 
 test("keeps a doc comment closed", () => {
