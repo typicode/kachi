@@ -20,6 +20,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `no-rule` : un fichier de composant sans règle.
 - `one-rule` : à côté de la règle du composant : une deuxième règle, une déclaration, ou un `@…` autre que `@keyframes`, `@property`, `@font-face`.
 - `root-syntax` : le sélecteur de la règle n'est pas `element[attr="valeur"]…[data-component="Nom"]`. Refusés : valeur sans guillemets, `data-component` pas en dernier, attribut écrit deux fois, élément en majuscules, tout le reste (`:hover`, `.classe`, espace, virgule).
+- `style-syntax` : un sélecteur imbriqué que kachi ne lit pas : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut.
 - `wrong-name` : le nom dans le sélecteur n'est pas celui du fichier.
 - `token-without-for` : token sans `@for` au-dessus de lui.
 - `unknown-tag` : tag inconnu dans un commentaire de doc (`@varient`) ; propose le plus proche à 2 lettres près.
@@ -67,7 +68,10 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Règle racine : `span[data-component="Badge"]`. Les attributs avant `data-component` sont fixes (`type`, `role`, `aria-…`) : sur chaque instance, jamais une prop.
 - Guillemets simples ou doubles acceptés (même sens en CSS) ; sans guillemets : refusé.
 - Les `@keyframes`, `@property`, `@font-face` à côté de la règle sont acceptés mais pas lus.
-- À faire : un attribut fixe et un `@attr` du même nom (étape 20).
+- Sélecteur imbriqué accepté : `&` puis `[nom]`, `[nom="valeur"]`, `:not([nom])`, `:etat`, `::pseudo-element`, `:fonction(…)` sans attribut dedans ; plusieurs séparés par des virgules. Les `@media` etc. dans la règle : leur contenu est lu pareil.
+- Regrouper des valeurs : `&[data-tone="a"], &[data-tone="b"]` (pas `:is([…], […])` comme jig : une seule façon).
+- Les attributs stylés sont gardés (`styled` : attribut, valeur, `not`, ligne) mais pas dans le JSON : aucun lecteur n'en a besoin pour l'instant.
+- À faire (étape 20) : comparer `styled` au commentaire ; un attribut fixe et un `@attr` du même nom.
 
 ## JSON
 
@@ -79,7 +83,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Slot : `name`, `optional`, `component`, `multiple`, `doc`, `line`.
 - `doc` aussi sur variant, flag, attribut (vide s'il n'y a pas de texte).
 - Les numéros de ligne sont dans le JSON (utile pour pointer vers la source).
-- Manque encore : les styles.
+- Les styles ne sont pas dans le JSON (décision à revoir si un lecteur en a besoin).
 - Le format découle des `struct` (`derive(Serialize)`) : changer une `struct` change le format.
 
 ## Code
@@ -90,7 +94,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `src/tokens.rs` : `Token`, `parse_tokens`, `check_tokens`, les tests.
 - `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Count`, `parse_component` ; `read_tag` lit une ligne de tag et rend `Result<(), Diag>` (opérateur `?`) ; les tests.
 - `src/slots.rs` : `check_slots`, les liens slot/host entre composants.
-- `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend `Result<Vec<Item>, Diag>` (`Item` : `Comment`, `Declaration`, `Block`) ; `read_selector` lit `element[attr="valeur"]…`.
+- `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend `Result<Vec<Item>, Diag>` (`Item` : `Comment`, `Declaration`, `Block`) ; `read_selector` lit `element[attr="valeur"]…`, `read_conditions` un sélecteur imbriqué (`&[…]:hover`).
 - `src/doc.rs` : `doc_lines`, les lignes d'un `/** … */`.
 - `src/diag.rs` : `Diag`, une erreur et son affichage.
 - `src/suggest.rs` : `distance` entre deux mots, `did_you_mean`.
