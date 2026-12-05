@@ -20,8 +20,8 @@ A slot is a named place for another component, which names its hosts in return:
 
 ```css
 /**
- * @slot header: CardHeader?
- * @slot bodies: CardBody+
+ * @slot header? CardHeader
+ * @slot bodies CardBody+
  */
 section[data-component="Card"] { … }
 ```
@@ -57,11 +57,13 @@ kachi json [dir]
 
 ## Tags
 
-- `@variant tone info|danger`, `@variant size? sm|lg` (optional).
+A `?` after a name makes it optional.
+
+- `@variant tone info|danger`, `@variant size? sm|lg`.
 - `@flag strong`: present or absent.
 - `@attr value string`, `@attr placeholder? string`.
-- `@slot header: CardHeader`, with `?` (zero or one), `+` (one or more), `*` (any number). Rendered
-  in the order of the lines.
+- `@slot header CardHeader`, `@slot header? CardHeader` (can be left empty), `@slot bodies CardBody+`
+  (takes several). Rendered in the order of the lines.
 - `@children` (any content) or `@children text`. Not with `@slot`.
 - `@host Card`, `@host Card|Dialog`: only rendered by these components.
 
@@ -86,7 +88,7 @@ kachi json [dir]
       "variants": [{ "name": "tone", "optional": false, "values": ["info", "danger"], "line": 3 }],
       "flags": [{ "name": "strong", "line": 4 }],
       "attrs": [{ "name": "id", "optional": true, "type": "string", "line": 5 }],
-      "slots": [{ "name": "header", "component": "CardHeader", "count": "zeroOrOne", "line": 6 }],
+      "slots": [{ "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "line": 6 }],
       "children": "none",
       "hosts": []
     }
@@ -94,7 +96,7 @@ kachi json [dir]
 }
 ```
 
-`count` is `one`, `zeroOrOne`, `oneOrMore` or `zeroOrMore`; `children` is `none`, `any` or `text`.
+`children` is `none`, `any` or `text`.
 
 Work in progress: the CSS rules are not read yet, so the comments are not checked against them.
 [example/design](example/design) is a design system to try kachi on.

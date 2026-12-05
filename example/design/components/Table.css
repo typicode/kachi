@@ -1,8 +1,8 @@
 /**
  * A table: a head row, then a row per item.
  *
- * @slot head: TableHead
- * @slot body: TableBody
+ * @slot head TableHead
+ * @slot body TableBody
  *
  * @example
  *   <table data-component="Table">

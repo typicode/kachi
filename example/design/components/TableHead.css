@@ -3,7 +3,7 @@
  *
  * @host Table
  *
- * @slot row: TableHeadRow
+ * @slot row TableHeadRow
  */
 thead[data-component="TableHead"] {
 }
