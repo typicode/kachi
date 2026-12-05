@@ -1,0 +1,16 @@
+{
+  "name": "@typicode/kachi-linux-arm64",
+  "version": "0.1.0",
+  "description": "The kachi binary for Linux on arm64.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/typicode/kachi.git"
+  },
+  "os": ["linux"],
+  "cpu": ["arm64"],
+  "files": ["kachi"],
+  "publishConfig": {
+    "access": "public"
+  }
+}
