@@ -11,7 +11,7 @@ pub fn check_vars(component: &Component, tokens: &[Token], diags: &mut Vec<Diag>
         let name = &var.name;
         let property = &var.property;
         // @property --progress: a value given to each instance, not a token
-        if component.registered.contains(name) {
+        if component.registered.iter().any(|registered| registered.name == *name) {
             continue;
         }
         let Some(token) = tokens.iter().find(|token| token.name == *name) else {

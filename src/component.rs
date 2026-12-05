@@ -7,8 +7,8 @@ use crate::rule::read_rules;
 use crate::suggest::did_you_mean;
 
 // the tags a doc comment can use
-const TAGS: [&str; 8] = [
-    "@variant", "@flag", "@attr", "@event", "@slot", "@content", "@host", "@example",
+const TAGS: [&str; 9] = [
+    "@variant", "@flag", "@attr", "@value", "@event", "@slot", "@content", "@host", "@example",
 ];
 
 // the events a component can pass on, by their name in the DOM: the ones kachi knows, not all
@@ -25,16 +25,21 @@ const EVENTS: &[&str] = &[
 // the events only a <dialog> has
 const DIALOG_EVENTS: [&str; 2] = ["close", "cancel"];
 
-// fullWidth -> data-full-width: the attribute a variant or a flag is written as
-fn attribute_of(name: &str) -> String {
-    let mut attribute = String::from("data-");
+// a name as CSS and HTML write it, after a prefix: fullWidth -> data-full-width
+fn hyphenated(prefix: &str, name: &str) -> String {
+    let mut out = String::from(prefix);
     for letter in name.chars() {
         if letter.is_ascii_uppercase() {
-            attribute.push('-');
+            out.push('-');
         }
-        attribute.push(letter.to_ascii_lowercase());
+        out.push(letter.to_ascii_lowercase());
     }
-    attribute
+    out
+}
+
+// fullWidth -> data-full-width: the attribute a variant or a flag is written as
+fn attribute_of(name: &str) -> String {
+    hyphenated("data-", name)
 }
 
 // a variant from the doc comment: @variant tone info|danger
@@ -73,6 +78,31 @@ pub struct Attr {
     #[serde(rename = "type")]
     pub kind: String,
     pub doc: String,
+    pub line: usize,
+}
+
+// a free value given to each instance, through a custom property: @value progress number
+#[derive(Debug, Serialize)]
+pub struct Value {
+    pub name: String,
+    // the custom property it is written as, on the element: --progress
+    pub property: String,
+    // @value progress? number: without it, the property keeps its initial-value
+    pub optional: bool,
+    // number, the only type for now ("type" in JSON, as for an attribute)
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub doc: String,
+    pub line: usize,
+}
+
+// a custom property registered beside the rule: @property --progress { syntax: "<number>"; … }
+#[derive(Debug, PartialEq)]
+pub struct Registered {
+    // --progress
+    pub name: String,
+    // <number>, without its quotes; empty when the @property has no syntax
+    pub syntax: String,
     pub line: usize,
 }
 
@@ -146,6 +176,7 @@ pub struct Component {
     pub variants: Vec<Variant>,
     pub flags: Vec<Flag>,
     pub attrs: Vec<Attr>,
+    pub values: Vec<Value>,
     pub events: Vec<Event>,
     // in the order they are rendered: the order of the @slot lines
     pub slots: Vec<Slot>,
@@ -166,7 +197,7 @@ pub struct Component {
     pub vars: Vec<Var>,
     // @property --progress beside the rule: a custom property of its own, not a token
     #[serde(skip)]
-    pub registered: Vec<String>,
+    pub registered: Vec<Registered>,
 }
 
 // size? -> ("size", true): a ? after a name makes it optional
@@ -242,6 +273,11 @@ fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
             "attr-syntax",
             "not a name and its type",
             "write @attr value string (@attr placeholder? string: optional)",
+        ),
+        "@value" => (
+            "value-syntax",
+            "not a name and the type number",
+            "write @value progress number (@value progress? number: optional); number is the only type for now",
         ),
         "@event" => ("event-syntax", "no name", "write @event click"),
         "@slot" => (
@@ -374,6 +410,23 @@ fn read_tag(
                 line: doc.line,
             });
         }
+        Some("@value") => {
+            // number is the only type kachi reads for now
+            let (Some(name), Some("number")) = (words.next(), words.next()) else {
+                return Err(syntax_error(file, doc, "@value"));
+            };
+            let text = read_doc(file, doc, words.next(), words)?;
+            let (name, optional) = split_optional(name);
+            check_name(file, doc, name, false, taken)?;
+            component.values.push(Value {
+                name: name.to_string(),
+                property: hyphenated("--", name),
+                optional,
+                kind: "number".to_string(),
+                doc: text,
+                line: doc.line,
+            });
+        }
         Some("@event") => {
             let Some(name) = words.next() else {
                 return Err(syntax_error(file, doc, "@event"));
@@ -488,6 +541,7 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
         variants: Vec::new(),
         flags: Vec::new(),
         attrs: Vec::new(),
+        values: Vec::new(),
         events: Vec::new(),
         slots: Vec::new(),
         content: Content::None,
@@ -744,6 +798,19 @@ mod tests {
         assert_eq!(diags[0].message, "@varient: unknown tag");
         assert!(diags[0].fix.starts_with("did you mean @variant?"));
         assert!(diags[1].fix.starts_with("use one of the tags"));
+    }
+
+    #[test]
+    fn reads_values() {
+        let (component, codes) = parse("/**\n * @value progress number - How far.\n * @value maxWidth? number\n * @value size length\n * @value\n */\n");
+        assert_eq!(codes, ["value-syntax", "value-syntax"]);
+        assert_eq!(component.values.len(), 2);
+        assert_eq!(component.values[0].name, "progress");
+        assert_eq!(component.values[0].property, "--progress");
+        assert_eq!(component.values[0].doc, "How far.");
+        assert!(!component.values[0].optional);
+        assert_eq!(component.values[1].property, "--max-width");
+        assert!(component.values[1].optional);
     }
 
     #[test]

@@ -90,6 +90,7 @@ function componentType(component) {
   // a flag is there or not: never required
   for (const flag of component.flags) fields += field(flag.name, true, "boolean", flag.doc);
   for (const attr of component.attrs) fields += field(attr.name, attr.optional, attrType(attr.type), attr.doc);
+  for (const value of component.values) fields += field(value.name, value.optional, value.type, value.doc);
   // a handler is typed as React types it for the element: the event of a button's click
   for (const event of component.events) {
     const name = handler(event);
@@ -110,6 +111,11 @@ function componentFunction(component) {
   for (const flag of component.flags) attributes.push(`${JSON.stringify(flag.attribute)}: ${read(flag.name)} ? "" : undefined`);
   for (const attr of component.attrs) attributes.push(`${attribute(attr.name)}: ${read(attr.name)}`);
   for (const event of component.events) attributes.push(`${handler(event)}: ${read(handler(event))}`);
+  // a value is a custom property on the element; React's types do not know custom properties
+  if (component.values.length > 0) {
+    const properties = component.values.map((value) => `${JSON.stringify(value.property)}: ${read(value.name)}`);
+    attributes.push(`style: { ${properties.join(", ")} } as CSSProperties`);
+  }
 
   // what the element holds: its slots in the order of their lines, or its content
   const children = component.slots.map(slotChild);
@@ -135,6 +141,7 @@ export function react(model) {
   if (model.components.length === 0) return header;
   // only what is used is imported: an unused import is an error under noUnusedLocals
   const types = ["ReactElement"];
+  if (model.components.some((component) => component.values.length > 0)) types.unshift("CSSProperties");
   if (model.components.some((component) => component.events.length > 0)) types.unshift("ComponentProps");
   if (model.components.some((component) => component.content === "any")) types.push("ReactNode");
   const imports = `import { createElement } from "react";\nimport type { ${types.join(", ")} } from "react";\n`;

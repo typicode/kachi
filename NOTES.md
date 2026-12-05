@@ -123,12 +123,26 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, un événement inconnu est refusé.
 - Limites : `@attr checked`/`value` sans `onChange` passé reste accepté par les types et donne un champ en lecture seule (avertissement de React). Un élément vide (`input`) avec `@content` n'est pas refusé. Pas de sortie `.js`.
 
+## Valeurs libres (`@value`)
+
+- `@value progress number` : une prop `progress`, posée sur l'élément comme `--progress` (`style`), lue dans le CSS par `var(--progress)`.
+- Écart avec jig : jig déduisait la prop du `@property` (implicite), avec une exception pour un `@property` nommé d'après son composant (privé). Ici le commentaire déclare, le `@property` enregistre, kachi compare. Un `@property` sans `@value` est simplement privé.
+- Le nom de la propriété se déduit du nom : `maxWidth` → `--max-width` (`hyphenated`, la même fonction que pour `data-full-width`). Dans le JSON : `property`.
+- Vérifications (module `values`) : `@property` présent (`unregistered-value`), `syntax` `<number>` ou `<integer>` (`wrong-syntax`), un `var(--x)` le lit (`unstyled`).
+- Collisions, vérifiées :
+  - avec un token : `@value spaceSm` donnerait `--space-sm`, et le token ne serait plus lu sous cet élément (`duplicate-name`).
+  - entre composants : un `@property` est global à la page, le dernier lu gagne. Un nom n'est enregistré que par un composant (`duplicate-name`, vérifié sur tous les fichiers).
+- Collision non vérifiée : avec `inherits: true`, une valeur optionnelle non donnée hérite de celle d'un ancêtre du même composant (une `ProgressBar` dans une `ProgressBar`) au lieu de prendre `initial-value`. On ne peut pas exiger `inherits: false` : `&::before` ne recevrait plus la valeur. Sans conséquence tant que la valeur est obligatoire.
+- Un seul type : `number`. Longueurs, pourcentages, couleurs (jig les avait) : quand un composant les demandera.
+- Pas vérifié : `initial-value` contre le `syntax` (le navigateur ignore en silence un `@property` invalide) ; la valeur donnée par la vue (0 à 100) ; `aria-valuenow` répète `progress` dans l'exemple.
+- React : `style: { "--progress": props.progress } as CSSProperties` (les types de React ne connaissent pas les propriétés personnalisées).
+
 ## Ce que l'application a montré (`example/app`)
 
 - Vite 8 + React 19 + tsc 7, réglages stricts. `npm run design` lance `kachi css` et `kachi json | react.mjs` ; `dev`, `typecheck` et `build` le lancent d'abord. Les deux fichiers générés ne sont pas commités.
 - Ce qui marche sans rien ajouter : les types (aucune erreur du premier coup), les événements (saisie, case à cocher, select, envoi du formulaire), le thème (`data-theme` sur la racine), les slots (tableau, carte). Aucun avertissement de React.
 - Ce qui manque, par ordre d'importance :
-  1. `ProgressBar` reste vide : son remplissage est `--progress`, un `@property` posé par `style="--progress: 40"` dans son `@example`. Aucune prop ne peut le poser. jig avait des props typées d'après `syntax` (`<number>`, `<length>`). C'est le seul composant de l'exemple qui ne marche pas.
+  1. (Réglé par `@value`.) `ProgressBar` restait vide : son remplissage est `--progress`, un `@property` posé par `style="--progress: 40"` dans son `@example`. Aucune prop ne peut le poser. jig avait des props typées d'après `syntax` (`<number>`, `<length>`). C'est le seul composant de l'exemple qui ne marche pas.
   2. Le reset et le `body` : `src/page.css` a dû écrire `box-sizing`, la marge, la police, le fond et la couleur (12 lignes), avec des `var(--color-bg)` que kachi ne vérifie pas. L'aspect des composants dépend donc d'un fichier hors du design system : la question de `global.css` est réelle.
   3. Modifier un CSS demande de relancer `npm run design` : pas de rechargement à chaud. C'est le rôle d'un plugin Vite.
   4. `event.currentTarget.value as Priority` dans le `onChange` du select : le `onValueChange` typé de jig évitait ce `as`.
