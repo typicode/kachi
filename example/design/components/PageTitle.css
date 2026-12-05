@@ -1,7 +1,7 @@
 /**
  * The title of a page, once per page.
  *
- * @children text
+ * @content text
  *
  * @example <h1 data-component="PageTitle">Printer on fire</h1>
  */

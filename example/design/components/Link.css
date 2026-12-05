@@ -3,7 +3,7 @@
  *
  * @attr href string
  *
- * @children text
+ * @content text
  */
 a[data-component="Link"] {
   color: var(--color-accent);

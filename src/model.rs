@@ -59,9 +59,9 @@ mod tests {
         let sources = sources(&[
             (
                 "components/Card.css",
-                "/**\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n * @slot header? CardHeader\n */\n",
+                "/**\n * A card.\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n * @slot header? CardHeader\n */\n",
             ),
-            ("components/CardHeader.css", "/**\n * @host Card\n * @children text\n */\n"),
+            ("components/CardHeader.css", "/**\n * @host Card\n * @content text\n */\n"),
         ]);
         let mut diags = Vec::new();
         let model = build_model(&sources, &mut diags);
@@ -77,25 +77,29 @@ mod tests {
                     {
                         "name": "Card",
                         "file": "components/Card.css",
+                        "description": "A card.",
                         "variants": [
-                            { "name": "tone", "optional": true, "values": ["info", "danger"], "line": 2 }
+                            { "name": "tone", "optional": true, "values": ["info", "danger"], "doc": "", "line": 3 }
                         ],
-                        "flags": [{ "name": "strong", "line": 3 }],
-                        "attrs": [{ "name": "id", "optional": false, "type": "string", "line": 4 }],
+                        "flags": [{ "name": "strong", "doc": "", "line": 4 }],
+                        "attrs": [{ "name": "id", "optional": false, "type": "string", "doc": "", "line": 5 }],
                         "slots": [
-                            { "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "line": 5 }
+                            { "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "doc": "", "line": 6 }
                         ],
-                        "children": "none",
+                        "content": "none",
+                        "contentDoc": "",
                         "hosts": []
                     },
                     {
                         "name": "CardHeader",
                         "file": "components/CardHeader.css",
+                        "description": "",
                         "variants": [],
                         "flags": [],
                         "attrs": [],
                         "slots": [],
-                        "children": "text",
+                        "content": "text",
+                        "contentDoc": "",
                         "hosts": ["Card"]
                     }
                 ]

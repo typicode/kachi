@@ -3,7 +3,7 @@
  *
  * @host Card
  *
- * @children
+ * @content
  */
 div[data-component="CardBody"] {
   padding: var(--space-md);

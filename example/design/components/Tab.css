@@ -1,7 +1,7 @@
 /**
  * A tab of a TabList. Selection, focus and keys come from a hand-written Tabs (React Aria).
  *
- * @children
+ * @content
  */
 div[role="tab"][data-component="Tab"] {
   padding: var(--space-sm) var(--space-md);

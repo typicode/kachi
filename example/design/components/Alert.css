@@ -1,9 +1,9 @@
 /**
  * A message about the page or a form: info, or a danger the user must act on.
  *
- * @variant tone info|danger Danger is for what the user must act on.
+ * @variant tone info|danger - Danger is for what the user must act on.
  *
- * @children
+ * @content
  *
  * @example <p data-component="Alert" data-tone="danger">The changes could not be saved.</p>
  */

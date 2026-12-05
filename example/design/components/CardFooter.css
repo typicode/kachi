@@ -3,7 +3,7 @@
  *
  * @host Card
  *
- * @children
+ * @content
  */
 footer[data-component="CardFooter"] {
   padding: var(--space-md);

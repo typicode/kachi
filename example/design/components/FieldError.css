@@ -5,7 +5,7 @@
  *
  * @attr id string
  *
- * @children
+ * @content
  */
 p[data-component="FieldError"] {
   margin: 0;

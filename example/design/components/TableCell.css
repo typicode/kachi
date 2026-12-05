@@ -3,7 +3,7 @@
  *
  * @host TableRow
  *
- * @children
+ * @content
  */
 td[data-component="TableCell"] {
   padding: var(--space-sm);

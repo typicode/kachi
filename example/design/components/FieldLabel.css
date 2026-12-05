@@ -3,9 +3,9 @@
  *
  * @host Field
  *
- * @flag inline The control beside the text (a checkbox), not below it.
+ * @flag inline - The control beside the text (a checkbox), not below it.
  *
- * @children
+ * @content
  */
 label[data-component="FieldLabel"] {
   display: grid;

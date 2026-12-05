@@ -3,7 +3,7 @@
  *
  * @host Fieldset
  *
- * @children
+ * @content
  */
 label[data-component="FieldsetOption"] {
   display: flex;

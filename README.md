@@ -29,7 +29,7 @@ section[data-component="Card"] { … }
 ```css
 /**
  * @host Card
- * @children
+ * @content
  */
 div[data-component="CardBody"] { … }
 ```
@@ -57,20 +57,24 @@ kachi json [dir]
 
 ## Tags
 
-A `?` after a name makes it optional.
+A `?` after a name makes it optional. Text about a tag goes after a hyphen:
+`@flag strong - Draws the eye.` The text before the first tag describes the component.
 
 - `@variant tone info|danger`, `@variant size? sm|lg`.
 - `@flag strong`: present or absent.
 - `@attr value string`, `@attr placeholder? string`.
 - `@slot header CardHeader`, `@slot header? CardHeader` (can be left empty), `@slot bodies CardBody+`
   (takes several). Rendered in the order of the lines.
-- `@children` (any content) or `@children text`. Not with `@slot`.
+- `@content` (any content) or `@content text`. Not with `@slot`.
 - `@host Card`, `@host Card|Dialog`: only rendered by these components.
 
 ## Checks
 
 - Every token has a `@for` comment above it.
-- Every tag is known and complete; a typo gets a "did you mean".
+- Every tag is known and complete, with nothing after it but ` - ` and its text; a typo gets a
+  "did you mean".
+- A name is well formed (`tone`, `aria-label` for an attribute, `CardHeader` for a component) and
+  declared once per component.
 - A component takes slots or free content, not both.
 - A slot and a `@host` agree: the component in a slot names that host, and a host has a slot
   for each component that names it.
@@ -85,18 +89,24 @@ A `?` after a name makes it optional.
     {
       "name": "Card",
       "file": "components/Card.css",
-      "variants": [{ "name": "tone", "optional": false, "values": ["info", "danger"], "line": 3 }],
-      "flags": [{ "name": "strong", "line": 4 }],
-      "attrs": [{ "name": "id", "optional": true, "type": "string", "line": 5 }],
-      "slots": [{ "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "line": 6 }],
-      "children": "none",
+      "description": "A framed block of content.",
+      "variants": [
+        { "name": "tone", "optional": false, "values": ["info", "danger"], "doc": "The severity.", "line": 3 }
+      ],
+      "flags": [{ "name": "strong", "doc": "", "line": 4 }],
+      "attrs": [{ "name": "id", "optional": true, "type": "string", "doc": "", "line": 5 }],
+      "slots": [
+        { "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "doc": "", "line": 6 }
+      ],
+      "content": "none",
+      "contentDoc": "",
       "hosts": []
     }
   ]
 }
 ```
 
-`children` is `none`, `any` or `text`.
+`content` is `none`, `any` or `text`.
 
 Work in progress: the CSS rules are not read yet, so the comments are not checked against them.
 [example/design](example/design) is a design system to try kachi on.

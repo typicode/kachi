@@ -1,15 +1,15 @@
 /**
  * A button for an action on the page. A form's submit is SubmitButton.
  *
- * @variant variant primary|ghost|danger One primary per view.
+ * @variant kind primary|ghost|danger - One primary per view.
  *   - primary: the view's main action
  *   - ghost: a secondary action, quiet next to the primary
  *   - danger: an action that destroys something, or cannot be undone
  *
- * @children text
+ * @content text
  *
- * @example <button data-component="Button" data-variant="primary">Save</button>
- * @example <button data-component="Button" data-variant="danger">Delete</button>
+ * @example <button data-component="Button" data-kind="primary">Save</button>
+ * @example <button data-component="Button" data-kind="danger">Delete</button>
  */
 button[data-component="Button"] {
   padding: var(--space-sm) var(--space-md);
@@ -17,18 +17,18 @@ button[data-component="Button"] {
   font-size: var(--font-size-md);
   border: 1px solid transparent;
 
-  &[data-variant="primary"] {
+  &[data-kind="primary"] {
     color: var(--color-on-accent);
     background: var(--color-accent);
   }
 
-  &[data-variant="ghost"] {
+  &[data-kind="ghost"] {
     color: var(--color-fg);
     background: var(--color-bg);
     border-color: var(--color-border);
   }
 
-  &[data-variant="danger"] {
+  &[data-kind="danger"] {
     color: var(--color-on-danger);
     background: var(--color-danger);
   }
