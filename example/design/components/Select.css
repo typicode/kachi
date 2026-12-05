@@ -5,6 +5,8 @@
  * @attr aria-describedby? string
  * @attr aria-invalid? boolean
  *
+ * @event change
+ *
  * @slot options SelectOption+
  *
  * @example

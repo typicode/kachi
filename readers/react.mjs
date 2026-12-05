@@ -49,6 +49,23 @@ const REACT_NAMES = {
   spellcheck: "spellCheck", srclang: "srcLang", srcset: "srcSet", tabindex: "tabIndex", usemap: "useMap",
 };
 
+// the events kachi knows, as React names their handlers
+const REACT_EVENTS = {
+  click: "onClick", dblclick: "onDoubleClick", contextmenu: "onContextMenu", mousedown: "onMouseDown", mouseup: "onMouseUp", mouseenter: "onMouseEnter", mouseleave: "onMouseLeave", mousemove: "onMouseMove",
+  pointerdown: "onPointerDown", pointerup: "onPointerUp", pointermove: "onPointerMove", pointerenter: "onPointerEnter", pointerleave: "onPointerLeave", pointercancel: "onPointerCancel",
+  keydown: "onKeyDown", keyup: "onKeyUp", focus: "onFocus", blur: "onBlur",
+  change: "onChange", input: "onInput", beforeinput: "onBeforeInput", submit: "onSubmit", reset: "onReset", invalid: "onInvalid", select: "onSelect",
+  copy: "onCopy", cut: "onCut", paste: "onPaste", scroll: "onScroll", wheel: "onWheel", load: "onLoad", error: "onError",
+  toggle: "onToggle", close: "onClose", cancel: "onCancel", animationend: "onAnimationEnd", transitionend: "onTransitionEnd",
+};
+
+// the handler of an event: click -> onClick
+function handler(event) {
+  const name = REACT_EVENTS[event.name];
+  if (name === undefined) throw new Error(`this reader does not know the event ${event.name}`);
+  return name;
+}
+
 // an HTML attribute as a key of the object given to React: for -> htmlFor, aria-label -> "aria-label"
 const attribute = (name) => key(REACT_NAMES[name] ?? name);
 
@@ -73,6 +90,10 @@ function componentType(component) {
   // a flag is there or not: never required
   for (const flag of component.flags) fields += field(flag.name, true, "boolean", flag.doc);
   for (const attr of component.attrs) fields += field(attr.name, attr.optional, attrType(attr.type), attr.doc);
+  // a handler is typed as React types it for the element: the event of a button's click
+  for (const event of component.events) {
+    fields += field(handler(event), true, `ComponentProps<${JSON.stringify(component.element)}>[${JSON.stringify(handler(event))}]`, event.doc);
+  }
   for (const slot of component.slots) fields += slotField(slot);
   if (component.content === "any") fields += field("children", false, "ReactNode", component.contentDoc);
   if (component.content === "text") fields += field("children", false, "string", component.contentDoc);
@@ -87,6 +108,7 @@ function componentFunction(component) {
   // a flag is an attribute with no value, or no attribute: React leaves out what is undefined
   for (const flag of component.flags) attributes.push(`${JSON.stringify(flag.attribute)}: ${read(flag.name)} ? "" : undefined`);
   for (const attr of component.attrs) attributes.push(`${attribute(attr.name)}: ${read(attr.name)}`);
+  for (const event of component.events) attributes.push(`${handler(event)}: ${read(handler(event))}`);
 
   // what the element holds: its slots in the order of their lines, or its content
   const children = component.slots.map(slotChild);
@@ -111,8 +133,10 @@ export function react(model) {
   const header = "// Written by kachi from the design system: do not edit.\n";
   if (model.components.length === 0) return header;
   // only what is used is imported: an unused import is an error under noUnusedLocals
-  const types = model.components.some((component) => component.content === "any") ? "ReactElement, ReactNode" : "ReactElement";
-  const imports = `import { createElement } from "react";\nimport type { ${types} } from "react";\n`;
+  const types = ["ReactElement"];
+  if (model.components.some((component) => component.events.length > 0)) types.unshift("ComponentProps");
+  if (model.components.some((component) => component.content === "any")) types.push("ReactNode");
+  const imports = `import { createElement } from "react";\nimport type { ${types.join(", ")} } from "react";\n`;
   const components = model.components.map((component) => `${componentType(component)}\n${componentFunction(component)}`);
   return [header + imports, ...components].join("\n");
 }
