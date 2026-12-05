@@ -123,6 +123,15 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, un événement inconnu est refusé.
 - Limites : `@attr checked`/`value` sans `onChange` passé reste accepté par les types et donne un champ en lecture seule (avertissement de React). Un élément vide (`input`) avec `@content` n'est pas refusé. Pas de sortie `.js`.
 
+## Tests d'intégration (`tests/cli.rs`)
+
+- Un fichier dans `tests/` est un programme à part : il ne voit pas l'intérieur de kachi, seulement le binaire, comme un utilisateur.
+- `env!("CARGO_BIN_EXE_kachi")` : le chemin du binaire, que cargo compile avant les tests. `Command::new(…).args(…).output()` le lance et rend sortie, erreurs et code.
+- Vérifié : `check`, `json`, `css` sur `example/design` (code 0) ; sur `tests/broken` (deux erreurs voulues) code 1 et rien sur la sortie standard ; commande inconnue ou dossier sans `tokens.css` : code 2.
+- Pas de couleurs dans les tests : la sortie d'erreur n'est pas un terminal.
+- `cargo test` lance les deux : les tests des modules (79), puis ceux-ci (6).
+- Pas couvert : les lecteurs JS (leurs tests sont à part : `mise exec -- node --test readers/`), le rendu dans un navigateur.
+
 ## Thème et `tokens.css` borné
 
 - Écart avec jig : pas de `global.css`. Son seul contenu dans l'exemple était le thème, qui va avec les tokens qui en dépendent (`light-dark()`).
