@@ -218,20 +218,20 @@ fn component_name_error(file: &str, doc: &DocLine, name: &str) -> Diag {
 // a variant, a flag, an attribute and a slot all become properties of the component:
 // their names are well formed, and each is declared once
 // taken: the names kept so far, with their lines
-fn name_error(
+fn check_name(
     file: &str,
     doc: &DocLine,
     name: &str,
     hyphens: bool,
     taken: &mut Vec<(String, usize)>,
-) -> Option<Diag> {
+) -> Result<(), Diag> {
     if !is_name(name, hyphens) {
         let fix = if hyphens {
             "a name starts with a lowercase letter, then letters, digits and hyphens: aria-label"
         } else {
             "a name starts with a lowercase letter, then letters and digits: tone, fullWidth"
         };
-        return Some(doc_error(
+        return Err(doc_error(
             file,
             doc,
             "invalid-name",
@@ -240,7 +240,7 @@ fn name_error(
         ));
     }
     if let Some((_, line)) = taken.iter().find(|(other, _)| other == name) {
-        return Some(doc_error(
+        return Err(doc_error(
             file,
             doc,
             "duplicate-name",
@@ -249,23 +249,162 @@ fn name_error(
         ));
     }
     taken.push((name.to_string(), doc.line));
-    None
+    Ok(())
+}
+
+// a line of the doc comment that starts with a tag: what it declares is added to the component
+// ? after a call: if it gives an error, read_tag stops and returns that error
+fn read_tag(
+    file: &str,
+    doc: &DocLine,
+    component: &mut Component,
+    taken: &mut Vec<(String, usize)>,
+) -> Result<(), Diag> {
+    // @variant tone info|danger - The severity. -> "@variant", "tone", "info|danger", "-", then free text
+    let mut words = doc.text.split_whitespace();
+    match words.next() {
+        Some("@variant") => {
+            let (Some(name), Some(values)) = (words.next(), words.next()) else {
+                return Err(syntax_error(file, doc, "@variant"));
+            };
+            let text = read_doc(file, doc, words.next(), words)?;
+            let (name, optional) = split_optional(name);
+            check_name(file, doc, name, false, taken)?;
+            component.variants.push(Variant {
+                name: name.to_string(),
+                optional,
+                values: values.split('|').map(|value| value.to_string()).collect(),
+                doc: text,
+                line: doc.line,
+            });
+        }
+        Some("@flag") => {
+            let Some(name) = words.next() else {
+                return Err(syntax_error(file, doc, "@flag"));
+            };
+            let text = read_doc(file, doc, words.next(), words)?;
+            check_name(file, doc, name, false, taken)?;
+            component.flags.push(Flag {
+                name: name.to_string(),
+                doc: text,
+                line: doc.line,
+            });
+        }
+        Some("@attr") => {
+            let (Some(name), Some(kind)) = (words.next(), words.next()) else {
+                return Err(syntax_error(file, doc, "@attr"));
+            };
+            let text = read_doc(file, doc, words.next(), words)?;
+            let (name, optional) = split_optional(name);
+            // an attribute keeps HTML's spelling: aria-label
+            check_name(file, doc, name, true, taken)?;
+            component.attrs.push(Attr {
+                name: name.to_string(),
+                optional,
+                kind: kind.to_string(),
+                doc: text,
+                line: doc.line,
+            });
+        }
+        Some("@slot") => {
+            let (Some(name), Some(target)) = (words.next(), words.next()) else {
+                return Err(syntax_error(file, doc, "@slot"));
+            };
+            if component.content != Content::None {
+                return Err(slots_and_content(file, doc));
+            }
+            let text = read_doc(file, doc, words.next(), words)?;
+            let (name, optional) = split_optional(name);
+            // a + after the component: the slot takes several of them
+            let (target, multiple) = match target.strip_suffix('+') {
+                Some(target) => (target, true),
+                None => (target, false),
+            };
+            if !is_component_name(target) {
+                return Err(component_name_error(file, doc, target));
+            }
+            check_name(file, doc, name, false, taken)?;
+            component.slots.push(Slot {
+                name: name.to_string(),
+                optional,
+                component: target.to_string(),
+                multiple,
+                doc: text,
+                line: doc.line,
+            });
+        }
+        Some("@content") => {
+            // @content text: text only; @content: anything
+            let mut next = words.next();
+            let mut kind = Content::Any;
+            if next == Some("text") {
+                kind = Content::Text;
+                next = words.next();
+            }
+            let text = read_doc(file, doc, next, words)?;
+            if !component.slots.is_empty() {
+                return Err(slots_and_content(file, doc));
+            }
+            component.content = kind;
+            component.content_doc = text;
+        }
+        Some("@host") => {
+            // the hosts and nothing after them: @host has no text
+            let (Some(names), None) = (words.next(), words.next()) else {
+                return Err(syntax_error(file, doc, "@host"));
+            };
+            // one wrong name spoils the line: none of its hosts is kept
+            if let Some(wrong) = names.split('|').find(|name| !is_component_name(name)) {
+                return Err(component_name_error(file, doc, wrong));
+            }
+            component.hosts = names.split('|').map(|name| name.to_string()).collect();
+            component.host_line = doc.line;
+        }
+        // the HTML of an example is not read
+        Some("@example") => {}
+        // any other tag is one kachi does not know
+        Some(word) => {
+            let list = TAGS.join(", ");
+            let fix = match did_you_mean(word, &TAGS) {
+                Some(tag) => format!("did you mean {tag}? the tags are {list}"),
+                None => format!("use one of the tags: {list}"),
+            };
+            return Err(Diag {
+                file: file.to_string(),
+                line: doc.line,
+                code: "unknown-tag",
+                message: format!("{word}: unknown tag"),
+                fix,
+            });
+        }
+        // a line always has a word: the empty ones are not kept
+        None => {}
+    }
+    Ok(())
 }
 
 // the errors found on the way are added to diags
 pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Component {
+    // components/Badge.css -> Badge
+    let name = file.trim_start_matches("components/").trim_end_matches(".css");
+    // starts empty: each line of the doc comment adds to it
+    let mut component = Component {
+        name: name.to_string(),
+        file: file.to_string(),
+        description: String::new(),
+        variants: Vec::new(),
+        flags: Vec::new(),
+        attrs: Vec::new(),
+        slots: Vec::new(),
+        content: Content::None,
+        content_doc: String::new(),
+        hosts: Vec::new(),
+        host_line: 0,
+    };
     let mut description: Vec<String> = Vec::new();
-    let mut variants = Vec::new();
-    let mut flags = Vec::new();
-    let mut attrs = Vec::new();
-    let mut slots = Vec::new();
-    let mut content = Content::None;
-    let mut content_doc = String::new();
-    let mut hosts = Vec::new();
-    let mut host_line = 0;
-    let mut taken = Vec::new();
     // the description stops at the first tag
     let mut in_description = true;
+    let mut taken = Vec::new();
     let items = read_css(file, src, diags);
     // the doc comment is the first /** … */ of the file, outside its rules
     let lines = items
@@ -278,198 +417,17 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
     for doc in lines {
         if doc.text.starts_with('@') {
             in_description = false;
-        }
-        // @variant tone info|danger The severity. -> "@variant", "tone", "info|danger", then free text
-        let mut words = doc.text.split_whitespace();
-        match words.next() {
-            Some("@variant") => {
-                let (Some(name), Some(values)) = (words.next(), words.next()) else {
-                    diags.push(syntax_error(file, &doc, "@variant"));
-                    continue;
-                };
-                let text = match read_doc(file, &doc, words.next(), words) {
-                    Ok(text) => text,
-                    Err(diag) => {
-                        diags.push(diag);
-                        continue;
-                    }
-                };
-                let (name, optional) = split_optional(name);
-                if let Some(diag) = name_error(file, &doc, name, false, &mut taken) {
-                    diags.push(diag);
-                    continue;
-                }
-                variants.push(Variant {
-                    name: name.to_string(),
-                    optional,
-                    values: values.split('|').map(|value| value.to_string()).collect(),
-                    doc: text,
-                    line: doc.line,
-                });
+            // one error at most per line: the line is then left out
+            if let Err(diag) = read_tag(file, &doc, &mut component, &mut taken) {
+                diags.push(diag);
             }
-            Some("@flag") => {
-                let Some(name) = words.next() else {
-                    diags.push(syntax_error(file, &doc, "@flag"));
-                    continue;
-                };
-                let text = match read_doc(file, &doc, words.next(), words) {
-                    Ok(text) => text,
-                    Err(diag) => {
-                        diags.push(diag);
-                        continue;
-                    }
-                };
-                if let Some(diag) = name_error(file, &doc, name, false, &mut taken) {
-                    diags.push(diag);
-                    continue;
-                }
-                flags.push(Flag {
-                    name: name.to_string(),
-                    doc: text,
-                    line: doc.line,
-                });
-            }
-            Some("@attr") => {
-                let (Some(name), Some(kind)) = (words.next(), words.next()) else {
-                    diags.push(syntax_error(file, &doc, "@attr"));
-                    continue;
-                };
-                let text = match read_doc(file, &doc, words.next(), words) {
-                    Ok(text) => text,
-                    Err(diag) => {
-                        diags.push(diag);
-                        continue;
-                    }
-                };
-                let (name, optional) = split_optional(name);
-                // an attribute keeps HTML's spelling: aria-label
-                if let Some(diag) = name_error(file, &doc, name, true, &mut taken) {
-                    diags.push(diag);
-                    continue;
-                }
-                attrs.push(Attr {
-                    name: name.to_string(),
-                    optional,
-                    kind: kind.to_string(),
-                    doc: text,
-                    line: doc.line,
-                });
-            }
-            Some("@slot") => {
-                let (Some(name), Some(target)) = (words.next(), words.next()) else {
-                    diags.push(syntax_error(file, &doc, "@slot"));
-                    continue;
-                };
-                if content != Content::None {
-                    diags.push(slots_and_content(file, &doc));
-                    continue;
-                }
-                let text = match read_doc(file, &doc, words.next(), words) {
-                    Ok(text) => text,
-                    Err(diag) => {
-                        diags.push(diag);
-                        continue;
-                    }
-                };
-                let (name, optional) = split_optional(name);
-                // a + after the component: the slot takes several of them
-                let (component, multiple) = match target.strip_suffix('+') {
-                    Some(component) => (component, true),
-                    None => (target, false),
-                };
-                if !is_component_name(component) {
-                    diags.push(component_name_error(file, &doc, component));
-                    continue;
-                }
-                if let Some(diag) = name_error(file, &doc, name, false, &mut taken) {
-                    diags.push(diag);
-                    continue;
-                }
-                slots.push(Slot {
-                    name: name.to_string(),
-                    optional,
-                    component: component.to_string(),
-                    multiple,
-                    doc: text,
-                    line: doc.line,
-                });
-            }
-            Some("@content") => {
-                // @content text: text only; @content: anything
-                let mut next = words.next();
-                let mut kind = Content::Any;
-                if next == Some("text") {
-                    kind = Content::Text;
-                    next = words.next();
-                }
-                let text = match read_doc(file, &doc, next, words) {
-                    Ok(text) => text,
-                    Err(diag) => {
-                        diags.push(diag);
-                        continue;
-                    }
-                };
-                if !slots.is_empty() {
-                    diags.push(slots_and_content(file, &doc));
-                    continue;
-                }
-                content = kind;
-                content_doc = text;
-            }
-            Some("@host") => {
-                // the hosts and nothing after them: @host has no text
-                let (Some(names), None) = (words.next(), words.next()) else {
-                    diags.push(syntax_error(file, &doc, "@host"));
-                    continue;
-                };
-                // one wrong name spoils the line: none of its hosts is kept
-                if let Some(wrong) = names.split('|').find(|name| !is_component_name(name)) {
-                    diags.push(component_name_error(file, &doc, wrong));
-                    continue;
-                }
-                hosts = names.split('|').map(|name| name.to_string()).collect();
-                host_line = doc.line;
-            }
-            // the HTML of an example is not read
-            Some("@example") => {}
-            // any other word starting with @ is a tag kachi does not know
-            Some(word) if word.starts_with('@') => {
-                let list = TAGS.join(", ");
-                let fix = match did_you_mean(word, &TAGS) {
-                    Some(tag) => format!("did you mean {tag}? the tags are {list}"),
-                    None => format!("use one of the tags: {list}"),
-                };
-                diags.push(Diag {
-                    file: file.to_string(),
-                    line: doc.line,
-                    code: "unknown-tag",
-                    message: format!("{word}: unknown tag"),
-                    fix,
-                });
-            }
-            // text: the description before the first tag; after it, the HTML under @example
-            _ => {
-                if in_description {
-                    description.push(doc.text);
-                }
-            }
+        } else if in_description {
+            // text after the first tag is the HTML under @example: not read
+            description.push(doc.text);
         }
     }
-    // components/Badge.css -> Badge
-    let name = file.trim_start_matches("components/").trim_end_matches(".css");
-    Component {
-        name: name.to_string(),
-        file: file.to_string(),
-        description: description.join(" "),
-        variants,
-        flags,
-        attrs,
-        slots,
-        content,
-        content_doc,
-        hosts,
-        host_line,
-    }
+    component.description = description.join(" ");
+    component
 }
 
 #[cfg(test)]
