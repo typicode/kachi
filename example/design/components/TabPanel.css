@@ -1,0 +1,8 @@
+/**
+ * The content of the selected tab.
+ *
+ * @children
+ */
+div[role="tabpanel"][data-component="TabPanel"] {
+  padding: var(--space-md) 0;
+}

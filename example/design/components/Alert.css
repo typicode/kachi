@@ -1,0 +1,24 @@
+/**
+ * A message about the page or a form: info, or a danger the user must act on.
+ *
+ * @variant tone info|danger Danger is for what the user must act on.
+ *
+ * @children
+ *
+ * @example <p data-component="Alert" data-tone="danger">The changes could not be saved.</p>
+ */
+p[data-component="Alert"] {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+
+  &[data-tone="info"] {
+    color: var(--color-info-fg);
+    background: var(--color-info-bg);
+  }
+
+  &[data-tone="danger"] {
+    color: var(--color-danger-fg);
+    background: var(--color-danger-bg);
+  }
+}

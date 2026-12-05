@@ -49,7 +49,7 @@ phase 5.
 ## Phase 5 : le CSS d'un composant
 
 - [ ] 17. Choisir comment lire le CSS (une bibliothèque Rust ou un petit lecteur maison) : dépendances dans `Cargo.toml`.
-- [ ] 18. Lire la règle racine `span[data-component="Badge"]` : tag, nom, attributs fixes.
+- [ ] 18. Lire la règle racine `span[data-component="Badge"]` : élément (`element` dans le JSON), nom, attributs fixes. Le nom : majuscule au début, lettres et chiffres seulement, et le même que le fichier.
 - [ ] 19. Relever les styles `&[data-tone="info"]`. Le tag et les styles entrent dans le JSON.
 - [ ] 20. Vérification croisée : chaque valeur déclarée a un style, chaque `data-*` stylé est déclaré.
 - [ ] 21. Relever les `var(--x)` : le token existe, et son `@for` couvre la propriété.
@@ -57,9 +57,9 @@ phase 5.
 ## Phase 6 : le projet entier
 
 - [ ] 22. `index.css` : à décider. Piste : kachi l'écrit lui-même (il se déduit de la liste des fichiers) au lieu de le vérifier comme jig.
-- [ ] 23. Les parts : cohérence entre `@parent` et `@children`.
+- [x] 23. Les slots : cohérence entre `@slot` et `@host` (fait en avance, avec la revue du vocabulaire : `@slot`, `@host` au lieu de `@parent`, `Card|Dialog`, `type`, `children` en simple mot) : module `slots`, durée de vie `'a`, `#[serde(skip)]`.
 - [ ] 24. `global.css` : à décider. Dans jig, une seule règle : il ne style aucun composant.
-- [ ] 25. Lancer kachi sur `../jig/example/design` et comparer avec jig : tests d'intégration.
+- [ ] 25. Lancer kachi sur `example/design` (copie adaptée de celui de jig) : tests d'intégration.
 
 ## Phase 7 : plus tard
 

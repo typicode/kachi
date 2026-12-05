@@ -1,0 +1,18 @@
+/**
+ * A text field on several lines.
+ *
+ * @attr value string
+ * @attr aria-describedby? string
+ * @attr aria-invalid? boolean
+ */
+textarea[data-component="TextArea"] {
+  padding: var(--space-sm);
+  color: var(--color-fg);
+  background: var(--color-bg);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+  }
+}

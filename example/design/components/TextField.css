@@ -1,0 +1,22 @@
+/**
+ * A text field on one line.
+ *
+ * @attr value string
+ * @attr placeholder? string
+ * @attr aria-label? string
+ * @attr aria-describedby? string
+ * @attr aria-invalid? boolean
+ *
+ * @example <input data-component="TextField" type="text" value="" placeholder="Search" aria-label="Search">
+ */
+input[type="text"][data-component="TextField"] {
+  padding: var(--space-sm);
+  color: var(--color-fg);
+  background: var(--color-bg);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+  }
+}

@@ -1,0 +1,9 @@
+/**
+ * The row of column names.
+ *
+ * @host TableHead
+ *
+ * @slot cells: TableHeaderCell+
+ */
+tr[data-component="TableHeadRow"] {
+}

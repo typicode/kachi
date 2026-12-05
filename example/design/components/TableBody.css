@@ -1,0 +1,9 @@
+/**
+ * The body of a table: a row per item.
+ *
+ * @host Table
+ *
+ * @slot rows: TableRow*
+ */
+tbody[data-component="TableBody"] {
+}

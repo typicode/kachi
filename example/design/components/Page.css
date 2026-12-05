@@ -1,0 +1,17 @@
+/**
+ * The page's content, centered, no wider than the page's width: one per page, around its sections.
+ * Written by kachi add layout from the tokens, and the design system's own from then on: change it
+ * (its values, its variants, a breakpoint) rather than write another layout component beside it.
+ *
+ * @children
+ *
+ * @example
+ *   <main data-component="Page">
+ *     <p>The content</p>
+ *   </main>
+ */
+main[data-component="Page"] {
+  margin-inline: auto;
+  max-inline-size: var(--size-page);
+  padding-inline: var(--space-gutter);
+}

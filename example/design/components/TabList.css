@@ -1,0 +1,10 @@
+/**
+ * The row of tabs above a tab panel. Its keys come from a hand-written Tabs (React Aria).
+ *
+ * @children
+ */
+div[role="tablist"][data-component="TabList"] {
+  display: flex;
+  gap: var(--space-sm);
+  border-block-end: 1px solid var(--color-border);
+}

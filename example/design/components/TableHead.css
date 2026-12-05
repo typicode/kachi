@@ -1,0 +1,9 @@
+/**
+ * The head of a table: its column names.
+ *
+ * @host Table
+ *
+ * @slot row: TableHeadRow
+ */
+thead[data-component="TableHead"] {
+}

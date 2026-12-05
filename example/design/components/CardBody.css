@@ -1,0 +1,12 @@
+/**
+ * A section of a card's content.
+ *
+ * @host Card
+ *
+ * @children
+ */
+div[data-component="CardBody"] {
+  padding: var(--space-md);
+  display: grid;
+  gap: var(--space-sm);
+}

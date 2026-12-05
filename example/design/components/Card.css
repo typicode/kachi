@@ -1,0 +1,20 @@
+/**
+ * A box that groups a header, one or more bodies and a footer.
+ *
+ * @slot header: CardHeader?
+ * @slot bodies: CardBody+
+ * @slot footer: CardFooter?
+ *
+ * @example
+ *   <section data-component="Card">
+ *     <h2 data-component="CardHeader">Ada Lovelace</h2>
+ *     <div data-component="CardBody"><p>ada@example.com</p></div>
+ *     <footer data-component="CardFooter"><button data-component="Button" data-variant="ghost">Open</button></footer>
+ *   </section>
+ */
+section[data-component="Card"] {
+  color: var(--color-fg);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}

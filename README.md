@@ -16,11 +16,29 @@ span[data-component="Badge"] {
 }
 ```
 
+A slot is a named place for another component, which names its hosts in return:
+
+```css
+/**
+ * @slot header: CardHeader?
+ * @slot bodies: CardBody+
+ */
+section[data-component="Card"] { … }
+```
+
+```css
+/**
+ * @host Card
+ * @children
+ */
+div[data-component="CardBody"] { … }
+```
+
 Tokens are custom properties, each group saying which properties it is for:
 
 ```css
 :root {
-  /** @for padding gap */
+  /** @for padding, gap */
   --space-sm: 8px;
 }
 ```
@@ -37,10 +55,23 @@ kachi json [dir]
 
 `dir` holds `tokens.css` and `components/*.css`. Without it, the current directory.
 
+## Tags
+
+- `@variant tone info|danger`, `@variant size? sm|lg` (optional).
+- `@flag strong`: present or absent.
+- `@attr value string`, `@attr placeholder? string`.
+- `@slot header: CardHeader`, with `?` (zero or one), `+` (one or more), `*` (any number). Rendered
+  in the order of the lines.
+- `@children` (any content) or `@children text`. Not with `@slot`.
+- `@host Card`, `@host Card|Dialog`: only rendered by these components.
+
 ## Checks
 
 - Every token has a `@for` comment above it.
-- Every tag in a component's comment is known and complete; a typo gets a "did you mean".
+- Every tag is known and complete; a typo gets a "did you mean".
+- A component takes slots or free content, not both.
+- A slot and a `@host` agree: the component in a slot names that host, and a host has a slot
+  for each component that names it.
 
 ## JSON
 
@@ -50,16 +81,20 @@ kachi json [dir]
   "tokens": [{ "name": "--space-sm", "value": "8px", "properties": ["padding", "gap"], "line": 3 }],
   "components": [
     {
-      "name": "Badge",
-      "file": "components/Badge.css",
+      "name": "Card",
+      "file": "components/Card.css",
       "variants": [{ "name": "tone", "optional": false, "values": ["info", "danger"], "line": 3 }],
       "flags": [{ "name": "strong", "line": 4 }],
-      "attrs": [],
-      "children": { "kind": "nothing" },
-      "parents": []
+      "attrs": [{ "name": "id", "optional": true, "type": "string", "line": 5 }],
+      "slots": [{ "name": "header", "component": "CardHeader", "count": "zeroOrOne", "line": 6 }],
+      "children": "none",
+      "hosts": []
     }
   ]
 }
 ```
 
+`count` is `one`, `zeroOrOne`, `oneOrMore` or `zeroOrMore`; `children` is `none`, `any` or `text`.
+
 Work in progress: the CSS rules are not read yet, so the comments are not checked against them.
+[example/design](example/design) is a design system to try kachi on.

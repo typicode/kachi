@@ -2,9 +2,10 @@ use std::env;
 use std::process;
 
 mod component;
-mod design;
 mod diag;
 mod model;
+mod slots;
+mod sources;
 mod suggest;
 mod tokens;
 
@@ -31,8 +32,8 @@ fn main() {
 
 // reads and checks the design system; with an error, prints it and stops the program
 fn load(dir: &str) -> model::Model {
-    let design = match design::read_design(dir) {
-        Ok(design) => design,
+    let sources = match sources::read_sources(dir) {
+        Ok(sources) => sources,
         // a file that cannot be read: its path and the system's message, exit code 2
         Err(error) => {
             eprintln!("kachi: {error}");
@@ -40,7 +41,7 @@ fn load(dir: &str) -> model::Model {
         }
     };
     let mut diags = Vec::new();
-    let model = model::build_model(&design, &mut diags);
+    let model = model::build_model(&sources, &mut diags);
     for diag in &diags {
         eprintln!("{diag}");
     }

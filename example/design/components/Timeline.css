@@ -1,0 +1,18 @@
+/**
+ * Events in order, one per item.
+ *
+ * @slot items: TimelineItem*
+ *
+ * @example
+ *   <ol data-component="Timeline">
+ *     <li data-component="TimelineItem"><p>Created</p></li>
+ *     <li data-component="TimelineItem"><p>Updated</p></li>
+ *   </ol>
+ */
+ol[data-component="Timeline"] {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-md);
+  list-style: none;
+}

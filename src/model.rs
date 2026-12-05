@@ -1,8 +1,9 @@
 use serde::Serialize;
 
 use crate::component::{Component, parse_component};
-use crate::design::Design;
 use crate::diag::Diag;
+use crate::slots::check_slots;
+use crate::sources::Sources;
 use crate::tokens::{Token, check_tokens, parse_tokens};
 
 // what kachi understood of the design system: written as JSON by kachi json
@@ -16,14 +17,16 @@ pub struct Model {
 }
 
 // the errors found on the way are added to diags
-pub fn build_model(design: &Design, diags: &mut Vec<Diag>) -> Model {
-    let tokens = parse_tokens(&design.tokens);
+pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
+    let tokens = parse_tokens(&sources.tokens);
     // append takes the errors out of the list check_tokens made
     diags.append(&mut check_tokens(&tokens));
     let mut components = Vec::new();
-    for file in &design.components {
+    for file in &sources.components {
         components.push(parse_component(&file.file, &file.source, diags));
     }
+    // what links several components is checked once they are all read
+    check_slots(&components, diags);
     Model {
         version: 1,
         tokens,
@@ -34,20 +37,34 @@ pub fn build_model(design: &Design, diags: &mut Vec<Diag>) -> Model {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::design::ComponentFile;
+    use crate::sources::ComponentFile;
     use serde_json::json;
+
+    // a design system with one token and the given components, as (file, source)
+    fn sources(components: &[(&str, &str)]) -> Sources {
+        Sources {
+            tokens: ":root {\n  /** @for gap */\n  --space-sm: 8px;\n}\n".to_string(),
+            components: components
+                .iter()
+                .map(|(file, source)| ComponentFile {
+                    file: file.to_string(),
+                    source: source.to_string(),
+                })
+                .collect(),
+        }
+    }
 
     #[test]
     fn writes_the_model_as_json() {
-        let design = Design {
-            tokens: ":root {\n  /** @for gap */\n  --space-sm: 8px;\n}\n".to_string(),
-            components: vec![ComponentFile {
-                file: "components/Card.css".to_string(),
-                source: "/**\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n * @children header: CardHeader?\n * @parent Page\n */\n".to_string(),
-            }],
-        };
+        let sources = sources(&[
+            (
+                "components/Card.css",
+                "/**\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n * @slot header: CardHeader?\n */\n",
+            ),
+            ("components/CardHeader.css", "/**\n * @host Card\n * @children text\n */\n"),
+        ]);
         let mut diags = Vec::new();
-        let model = build_model(&design, &mut diags);
+        let model = build_model(&sources, &mut diags);
         assert_eq!(diags.len(), 0);
         assert_eq!(
             serde_json::to_value(&model).unwrap(),
@@ -56,38 +73,46 @@ mod tests {
                 "tokens": [
                     { "name": "--space-sm", "value": "8px", "properties": ["gap"], "line": 3 }
                 ],
-                "components": [{
-                    "name": "Card",
-                    "file": "components/Card.css",
-                    "variants": [
-                        { "name": "tone", "optional": true, "values": ["info", "danger"], "line": 2 }
-                    ],
-                    "flags": [{ "name": "strong", "line": 3 }],
-                    "attrs": [{ "name": "id", "optional": false, "kind": "string", "line": 4 }],
-                    "children": {
-                        "kind": "parts",
-                        "parts": [
-                            { "field": "header", "component": "CardHeader", "count": "zeroOrOne", "line": 5 }
-                        ]
+                "components": [
+                    {
+                        "name": "Card",
+                        "file": "components/Card.css",
+                        "variants": [
+                            { "name": "tone", "optional": true, "values": ["info", "danger"], "line": 2 }
+                        ],
+                        "flags": [{ "name": "strong", "line": 3 }],
+                        "attrs": [{ "name": "id", "optional": false, "type": "string", "line": 4 }],
+                        "slots": [
+                            { "name": "header", "component": "CardHeader", "count": "zeroOrOne", "line": 5 }
+                        ],
+                        "children": "none",
+                        "hosts": []
                     },
-                    "parents": ["Page"]
-                }]
+                    {
+                        "name": "CardHeader",
+                        "file": "components/CardHeader.css",
+                        "variants": [],
+                        "flags": [],
+                        "attrs": [],
+                        "slots": [],
+                        "children": "text",
+                        "hosts": ["Card"]
+                    }
+                ]
             })
         );
     }
 
     #[test]
     fn collects_the_errors_of_tokens_and_components() {
-        let design = Design {
-            tokens: ":root {\n  --space-sm: 8px;\n}\n".to_string(),
-            components: vec![ComponentFile {
-                file: "components/Badge.css".to_string(),
-                source: "/**\n * @flag\n */\n".to_string(),
-            }],
-        };
+        let mut sources = sources(&[
+            ("components/Badge.css", "/**\n * @flag\n */\n"),
+            ("components/Card.css", "/**\n * @slot header: CardHeader\n */\n"),
+        ]);
+        sources.tokens = ":root {\n  --space-sm: 8px;\n}\n".to_string();
         let mut diags = Vec::new();
-        build_model(&design, &mut diags);
+        build_model(&sources, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
-        assert_eq!(codes, ["token-without-for", "flag-syntax"]);
+        assert_eq!(codes, ["token-without-for", "flag-syntax", "unknown-component"]);
     }
 }

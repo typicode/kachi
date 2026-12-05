@@ -1,0 +1,47 @@
+/**
+ * Elements one below the other, with a gap: the sections of a page, the fields of a form.
+ * Written by kachi add layout from the tokens, and the design system's own from then on: change it
+ * (its values, its variants, a breakpoint) rather than write another layout component beside it.
+ *
+ * @variant gap xs|sm|md|lg The space between the elements.
+ * @variant align? start|center|end Where each element sits across; by default, it fills the width.
+ *
+ * @children
+ *
+ * @example
+ *   <div data-component="Stack" data-gap="xs">
+ *     <p>First</p>
+ *     <p>Second</p>
+ *   </div>
+ */
+div[data-component="Stack"] {
+  display: grid;
+
+  &[data-gap="xs"] {
+    gap: var(--space-xs);
+  }
+
+  &[data-gap="sm"] {
+    gap: var(--space-sm);
+  }
+
+  &[data-gap="md"] {
+    gap: var(--space-md);
+  }
+
+  &[data-gap="lg"] {
+    gap: var(--space-lg);
+  }
+
+  &[data-align="start"] {
+    justify-items: start;
+  }
+
+  &[data-align="center"] {
+    justify-items: center;
+  }
+
+  &[data-align="end"] {
+    justify-items: end;
+  }
+}

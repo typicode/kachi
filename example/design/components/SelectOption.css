@@ -1,0 +1,11 @@
+/**
+ * One option of a Select.
+ *
+ * @host Select
+ *
+ * @attr value string
+ *
+ * @children text
+ */
+option[data-component="SelectOption"] {
+}
