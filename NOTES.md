@@ -188,6 +188,17 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
   - Un champ avec `value`/`checked` devrait-il exiger `@event change` ?
   - Hors `close`/`cancel`, aucune vérification que l'événement a un sens pour l'élément (`submit` sur un `span`).
 
+## Publication (npm)
+
+- Six paquets : `kachi` (le script `bin/kachi.js`, rien de natif) et un paquet par plateforme, `@typicode/kachi-<os>-<cpu>`, qui ne contient que le binaire. `kachi` les liste en `optionalDependencies` ; npm n'installe que celui dont `os` et `cpu` correspondent à la machine.
+- Cinq plateformes : darwin-arm64, darwin-x64, linux-arm64, linux-x64 (Linux en musl : un binaire statique, pour Debian comme pour Alpine), win32-x64.
+- Un seul numéro de version, celui de `Cargo.toml`. Les `package.json` restent à `0.0.0` dans git : `npm/version.js` y écrit la version au moment de publier.
+- `.github/workflows/release.yml` : à chaque tag `v*`, compile les cinq cibles, lance chaque binaire une fois sur `example/design`, puis publie les paquets de plateforme et enfin `kachi`. Lancé à la main (sans tag) : tout pareil, mais `npm publish --dry-run`.
+- Le tag doit être la version (`v0.1.0` pour `0.1.0`), sinon rien n'est publié.
+- Publier une version : changer `version` dans `Cargo.toml`, `cargo check` (met `Cargo.lock` à jour, le workflow compile avec `--locked`), commit, tag, push du tag.
+- Pas de jeton npm dans GitHub : npm fait confiance au workflow (« trusted publishing »). À régler une fois, pour chacun des six paquets : `npm trust github <paquet> --file release.yml --repo typicode/kachi --allow-publish`. Le paquet doit déjà exister sur npm, et la première publication doit suivre dans les 2 jours.
+- Coût : `bin/kachi.js` ajoute le démarrage de Node, environ 25 ms par lancement.
+
 ## Code
 
 - `src/main.rs` : les paramètres, `load` (lit, vérifie, s'arrête s'il y a des erreurs), `check`, `json`, `css`.
