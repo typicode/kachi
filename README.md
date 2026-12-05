@@ -38,8 +38,16 @@ Tokens are custom properties, each group saying which properties it is for:
 
 ```css
 :root {
+  color-scheme: light dark;
+
   /** @for padding, gap */
   --space-sm: 8px;
+  /** @for color */
+  --color-fg: light-dark(#1b1f24, #e8eae6);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 ```
 
@@ -88,6 +96,8 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
   (`@variant tone` is `data-tone`, `@flag fullWidth` is `data-full-width`), and every `data-*`
   styled is declared, with a value that exists. `&:not([data-tone])` needs `tone` to be optional.
 - An attribute fixed in the selector is not also an `@attr`.
+- `tokens.css` holds `:root` with the tokens and `color-scheme`, and a `:root[data-theme="dark"]`
+  rule with `color-scheme` for each theme a page forces. Nothing else.
 - Every token has a `@for` comment above it.
 - A `var(--x)` in a component reads a token, in a property its `@for` lists: `--space-sm` goes in
   `padding`, not in `color`. No fallback value, and no custom property declared in a component
@@ -203,6 +213,4 @@ import { Card } from "./design";
 ```
 
 An `@event click` is an `onClick` prop, typed as React types it for the element.
-
-Work in progress: `global.css` is not read yet.
 [example/design](example/design) is a design system to try kachi on.
