@@ -1,0 +1,13 @@
+/**
+ * A person's picture, small and rounded.
+ *
+ * @attr src string
+ * @attr alt string
+ *
+ * @example <img data-component="Avatar" src="https://example.com/ada.png" alt="Ada Lovelace">
+ */
+img[data-component="Avatar"] {
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-md);
+}

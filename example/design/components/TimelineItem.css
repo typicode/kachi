@@ -1,0 +1,13 @@
+/**
+ * One event of a timeline.
+ *
+ * @host Timeline
+ *
+ * @children
+ */
+li[data-component="TimelineItem"] {
+  padding-inline-start: var(--space-md);
+  border-inline-start: 2px solid var(--color-border);
+  display: grid;
+  gap: var(--space-xs);
+}

@@ -1,0 +1,20 @@
+/**
+ * A form field: its label, around the control, and its error.
+ *
+ * @slot label: FieldLabel
+ * @slot error: FieldError?
+ *
+ * @example
+ *   <div data-component="Field">
+ *     <label data-component="FieldLabel">Message <textarea data-component="TextArea" value="" aria-describedby="message-error" aria-invalid></textarea></label>
+ *     <p data-component="FieldError" id="message-error">The message is empty</p>
+ *   </div>
+ */
+div[data-component="Field"] {
+  display: grid;
+  gap: var(--space-xs);
+
+  &:has(:user-invalid) {
+    color: var(--color-danger);
+  }
+}

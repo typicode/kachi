@@ -1,0 +1,13 @@
+/**
+ * A card's title.
+ *
+ * @host Card
+ *
+ * @children text
+ */
+h2[data-component="CardHeader"] {
+  margin: 0;
+  font-size: var(--font-size-md);
+  padding: var(--space-md);
+  font-weight: var(--font-weight-strong);
+}

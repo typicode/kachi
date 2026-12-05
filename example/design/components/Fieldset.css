@@ -1,0 +1,21 @@
+/**
+ * A group of choices, like radio buttons, with its name.
+ *
+ * @slot legend: FieldsetLegend
+ * @slot options: FieldsetOption+
+ *
+ * @example
+ *   <fieldset data-component="Fieldset">
+ *     <legend data-component="FieldsetLegend">Priority</legend>
+ *     <label data-component="FieldsetOption"><input data-component="Radio" type="radio" value="low" name="priority" checked> Low</label>
+ *     <label data-component="FieldsetOption"><input data-component="Radio" type="radio" value="high" name="priority"> High</label>
+ *   </fieldset>
+ */
+fieldset[data-component="Fieldset"] {
+  margin: 0;
+  padding: var(--space-sm);
+  display: grid;
+  gap: var(--space-xs);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}

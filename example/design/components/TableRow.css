@@ -1,0 +1,9 @@
+/**
+ * The row of one item.
+ *
+ * @host TableBody
+ *
+ * @slot cells: TableCell+
+ */
+tr[data-component="TableRow"] {
+}

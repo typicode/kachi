@@ -1,0 +1,36 @@
+/**
+ * Elements in columns of the same width, as many as fit, wrapping to fewer on a narrow screen:
+ * cards, stats, a gallery.
+ * Written by kachi add layout from the tokens, and the design system's own from then on: change it
+ * (its values, its variants, a breakpoint) rather than write another layout component beside it.
+ *
+ * @variant gap xs|sm|md|lg The space between the elements.
+ *
+ * @children
+ *
+ * @example
+ *   <div data-component="Grid" data-gap="xs">
+ *     <p>First</p>
+ *     <p>Second</p>
+ *   </div>
+ */
+div[data-component="Grid"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--size-column), 100%), 1fr));
+
+  &[data-gap="xs"] {
+    gap: var(--space-xs);
+  }
+
+  &[data-gap="sm"] {
+    gap: var(--space-sm);
+  }
+
+  &[data-gap="md"] {
+    gap: var(--space-md);
+  }
+
+  &[data-gap="lg"] {
+    gap: var(--space-lg);
+  }
+}

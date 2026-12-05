@@ -1,0 +1,11 @@
+/**
+ * The name of a group of choices.
+ *
+ * @host Fieldset
+ *
+ * @children text
+ */
+legend[data-component="FieldsetLegend"] {
+  padding: 0 var(--space-xs);
+  font-weight: var(--font-weight-strong);
+}

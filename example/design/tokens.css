@@ -1,0 +1,48 @@
+/* The design tokens. Colors follow the theme through light-dark(): see global.css. */
+:root {
+  /** @for color, background, border, border-color, border-block-start, border-block-end, border-inline-start, outline, accent-color */
+  --color-fg: light-dark(#1b1f24, #e8eae6);
+  --color-bg: light-dark(#ffffff, #15181b);
+  --color-border: light-dark(#d0d5dd, #343a40);
+  --color-input-border: light-dark(#6b7280, #8b949e);
+  --color-accent: light-dark(#1d4ed8, #93c5fd);
+  --color-on-accent: light-dark(#ffffff, #0b1220);
+  --color-danger: light-dark(#b42318, #fca5a5);
+  --color-on-danger: light-dark(#ffffff, #1a0505);
+  --color-focus: light-dark(#c2410c, #f08c4a);
+  --color-info-bg: light-dark(#e0ecff, #1e3a5f);
+  --color-info-fg: light-dark(#1e40af, #dbeafe);
+  --color-success-bg: light-dark(#dcfce7, #14532d);
+  --color-success-fg: light-dark(#166534, #dcfce7);
+  --color-warning-bg: light-dark(#fef3c7, #713f12);
+  --color-warning-fg: light-dark(#92400e, #fef3c7);
+  --color-danger-bg: light-dark(#fee2e2, #7f1d1d);
+  --color-danger-fg: light-dark(#991b1b, #fee2e2);
+
+  /** @for padding, padding-inline-start, gap */
+  --space-xs: 2px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 24px;
+
+  /** @for border-radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+
+  /** @for font-size */
+  --font-size-sm: 13px;
+  --font-size-md: 15px;
+  --font-size-lg: 20px;
+
+  /** @for font-weight */
+  --font-weight-strong: 600;
+
+  /** @for max-inline-size */
+  --size-page: 64rem;
+
+  /** @for padding-inline */
+  --space-gutter: 16px;
+
+  /** @for grid-template-columns */
+  --size-column: 16rem;
+}

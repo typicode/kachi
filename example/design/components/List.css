@@ -1,0 +1,17 @@
+/**
+ * A list of items, one below the other.
+ *
+ * @slot items: ListItem*
+ *
+ * @example
+ *   <ul data-component="List">
+ *     <li data-component="ListItem">billing</li>
+ *     <li data-component="ListItem">refund</li>
+ *   </ul>
+ */
+ul[data-component="List"] {
+  margin: 0;
+  padding-inline-start: var(--space-lg);
+  display: grid;
+  gap: var(--space-xs);
+}

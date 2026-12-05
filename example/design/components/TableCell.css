@@ -1,0 +1,11 @@
+/**
+ * A cell of a row.
+ *
+ * @host TableRow
+ *
+ * @children
+ */
+td[data-component="TableCell"] {
+  padding: var(--space-sm);
+  border-block-end: 1px solid var(--color-border);
+}

@@ -1,0 +1,12 @@
+/**
+ * One choice of a group, with its control inside.
+ *
+ * @host Fieldset
+ *
+ * @children
+ */
+label[data-component="FieldsetOption"] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}

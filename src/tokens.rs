@@ -18,11 +18,17 @@ pub fn parse_tokens(src: &str) -> Vec<Token> {
     let mut properties: Vec<String> = Vec::new();
     for (index, line) in src.lines().enumerate() {
         let line = line.trim();
-        // a group starts with a comment on one line: /** @for padding gap */
+        // a group starts with a comment on one line: /** @for padding, gap */
         if let Some(comment) = line.strip_prefix("/**") {
             let comment = comment.trim_end_matches("*/");
             if let Some(names) = comment.trim().strip_prefix("@for") {
-                properties = names.split_whitespace().map(|name| name.to_string()).collect();
+                // a list, written as in CSS: commas, with or without spaces around them
+                properties = names
+                    .split(',')
+                    .map(|name| name.trim().to_string())
+                    // an empty @for, or two commas in a row, name no property
+                    .filter(|name| !name.is_empty())
+                    .collect();
             }
         }
         // a token is a custom property, one per line: --space-sm: 8px;
@@ -52,7 +58,7 @@ pub fn check_tokens(tokens: &[Token]) -> Vec<Diag> {
                 line: token.line,
                 code: "token-without-for",
                 message: format!("{}: no @for, so kachi cannot tell where it goes", token.name),
-                fix: "add a comment above it listing the properties it is for: /** @for padding margin gap */".to_string(),
+                fix: "add a comment above it listing the properties it is for: /** @for padding, margin, gap */".to_string(),
             });
         }
     }
@@ -78,7 +84,7 @@ mod tests {
 
     #[test]
     fn reads_for_groups() {
-        let src = ":root {\n  /** @for padding gap */\n  --space-sm: 8px;\n  --space-lg: 24px;\n\n  /** @for border-radius */\n  --radius-sm: 4px;\n}\n";
+        let src = ":root {\n  /** @for padding, gap */\n  --space-sm: 8px;\n  --space-lg: 24px;\n\n  /** @for border-radius */\n  --radius-sm: 4px;\n}\n";
         let tokens = parse_tokens(src);
         assert_eq!(tokens[0].properties, ["padding", "gap"]);
         assert_eq!(tokens[1].properties, ["padding", "gap"]);
@@ -92,5 +98,12 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].code, "token-without-for");
         assert_eq!(diags[0].line, 2);
+    }
+
+    #[test]
+    fn reports_a_token_under_an_empty_for() {
+        let src = ":root {\n  /** @for */\n  --space-sm: 8px;\n}\n";
+        let diags = check_tokens(&parse_tokens(src));
+        assert_eq!(diags.len(), 1);
     }
 }

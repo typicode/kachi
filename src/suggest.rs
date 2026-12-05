@@ -18,7 +18,8 @@ pub fn distance(a: &str, b: &str) -> usize {
 }
 
 // the closest word of the list, when it is close enough to be a typo
-pub fn did_you_mean(word: &str, words: &[&'static str]) -> Option<&'static str> {
+// 'a: the word returned is one of the list, so it lives as long as the list's words
+pub fn did_you_mean<'a>(word: &str, words: &[&'a str]) -> Option<&'a str> {
     let mut best = None;
     // two letters off at most: further than that, it is another word
     let mut best_distance = 3;

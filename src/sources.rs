@@ -9,7 +9,7 @@ pub struct ComponentFile {
 }
 
 // the design system's files, read from disk
-pub struct Design {
+pub struct Sources {
     // the content of tokens.css
     pub tokens: String,
     // sorted by file name
@@ -21,7 +21,7 @@ fn read_file(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-pub fn read_design(dir: &str) -> Result<Design, String> {
+pub fn read_sources(dir: &str) -> Result<Sources, String> {
     let dir = Path::new(dir);
     // tokens.css is required: nothing can be checked without the tokens
     let tokens = read_file(&dir.join("tokens.css"))?;
@@ -41,5 +41,5 @@ pub fn read_design(dir: &str) -> Result<Design, String> {
     }
     // read_dir gives the files in no particular order
     components.sort_by(|a, b| a.file.cmp(&b.file));
-    Ok(Design { tokens, components })
+    Ok(Sources { tokens, components })
 }

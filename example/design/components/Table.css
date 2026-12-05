@@ -1,0 +1,27 @@
+/**
+ * A table: a head row, then a row per item.
+ *
+ * @slot head: TableHead
+ * @slot body: TableBody
+ *
+ * @example
+ *   <table data-component="Table">
+ *     <thead data-component="TableHead">
+ *       <tr data-component="TableHeadRow">
+ *         <th data-component="TableHeaderCell">Name</th>
+ *         <th data-component="TableHeaderCell">Status</th>
+ *       </tr>
+ *     </thead>
+ *     <tbody data-component="TableBody">
+ *       <tr data-component="TableRow">
+ *         <td data-component="TableCell">Ada Lovelace</td>
+ *         <td data-component="TableCell"><span data-component="Badge" data-tone="success">Active</span></td>
+ *       </tr>
+ *     </tbody>
+ *   </table>
+ */
+table[data-component="Table"] {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
