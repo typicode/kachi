@@ -293,6 +293,105 @@ pub fn read_selector(text: &str) -> Option<Selector> {
     })
 }
 
+// a condition on the component's element, in a selector nested in its rule
+#[derive(Debug, PartialEq)]
+pub struct Condition {
+    pub attribute: String,
+    // None for [data-strong], which only asks for the attribute to be there
+    pub value: Option<String>,
+    // inside :not()
+    pub not: bool,
+}
+
+// after a [ : name or name="value", and nothing else in the brackets
+fn read_attribute(parser: &mut Parser) -> Option<(String, Option<String>)> {
+    let attribute = parser.parse_nested_block(|parser| -> Result<_, ParseError<()>> {
+        let name = parser.expect_ident()?.to_string();
+        if parser.is_exhausted() {
+            return Ok((name, None));
+        }
+        parser.expect_delim('=')?;
+        let value = parser.expect_string()?.to_string();
+        Ok((name, Some(value)))
+    });
+    attribute.ok()
+}
+
+// after a token that opens ( : is there a [ in what it holds, however deep?
+fn holds_brackets(parser: &mut Parser) -> bool {
+    let mut found = false;
+    let _ = parser.parse_nested_block(|parser| -> Result<(), ParseError<()>> {
+        while let Ok(token) = parser.next().cloned() {
+            if token == Token::SquareBracketBlock || (opens(&token) && holds_brackets(parser)) {
+                found = true;
+            }
+        }
+        Ok(())
+    });
+    found
+}
+
+// The selector of a rule nested in a component's rule: & (the component's element) and what is
+// asked of it, &[data-tone="info"]:hover; several can be separated by commas.
+// Gives the attributes it asks for, or what kachi cannot read in it.
+pub fn read_conditions(text: &str) -> Result<Vec<Condition>, &'static str> {
+    let attribute_form = "an attribute is written [name] or [name=\"value\"]";
+    let mut parser = Parser::new(text);
+    let mut conditions = Vec::new();
+    loop {
+        // each selector of the list starts with &
+        parser.skip_whitespace();
+        if parser.next_including_whitespace().cloned() != Ok(Token::Delim('&')) {
+            return Err("it does not start with &");
+        }
+        loop {
+            match parser.next_including_whitespace().cloned() {
+                // the end of the text
+                Err(_) => return Ok(conditions),
+                // the next selector of the list
+                Ok(Token::Comma) => break,
+                Ok(Token::SquareBracketBlock) => {
+                    let (attribute, value) = read_attribute(&mut parser).ok_or(attribute_form)?;
+                    conditions.push(Condition { attribute, value, not: false });
+                }
+                Ok(Token::Colon) => {
+                    // :hover, or a second colon: ::before
+                    let mut token = parser.next_including_whitespace().cloned();
+                    if token == Ok(Token::Colon) {
+                        token = parser.next_including_whitespace().cloned();
+                    }
+                    match token {
+                        Ok(Token::Ident(_)) => {}
+                        // :not([data-tone]): one attribute, alone
+                        Ok(Token::Function(name)) if name.eq_ignore_ascii_case("not") => {
+                            let inside = parser.parse_nested_block(|parser| -> Result<_, ParseError<()>> {
+                                parser.expect_square_bracket_block()?;
+                                Ok(read_attribute(parser))
+                            });
+                            let (attribute, value) = inside
+                                .ok()
+                                .flatten()
+                                .ok_or(":not() holds one attribute, alone: :not([data-tone])")?;
+                            conditions.push(Condition { attribute, value, not: true });
+                        }
+                        // :has(…), :nth-child(…): left to the browser, unless an attribute hides in it
+                        Ok(Token::Function(_)) => {
+                            if holds_brackets(&mut parser) {
+                                return Err("an attribute inside (…): kachi reads it only as &[name], &[name=\"value\"] or &:not([name])");
+                            }
+                        }
+                        _ => return Err("a colon is followed by a name: :hover, ::before"),
+                    }
+                }
+                Ok(Token::WhiteSpace(_)) | Ok(Token::Delim('>' | '+' | '~')) => {
+                    return Err("it styles another element than the component's");
+                }
+                Ok(_) => return Err("it is not & and what is asked of it"),
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -497,6 +596,57 @@ mod tests {
             "*[data-component=\"Badge\"]",
         ] {
             assert!(selector(text).is_none(), "{text}");
+        }
+    }
+
+    // the conditions of a nested selector, as (attribute, value, not)
+    fn conditions(text: &str) -> Vec<(String, Option<String>, bool)> {
+        let conditions = read_conditions(text).unwrap();
+        conditions.into_iter().map(|c| (c.attribute, c.value, c.not)).collect()
+    }
+
+    #[test]
+    fn reads_the_attributes_a_nested_selector_asks_for() {
+        let tone = |value: &str| ("data-tone".to_string(), Some(value.to_string()), false);
+        assert_eq!(conditions("&[data-tone=\"info\"]"), [tone("info")]);
+        assert_eq!(conditions("&[data-strong]"), [("data-strong".to_string(), None, false)]);
+        assert_eq!(conditions("&:not([data-tone])"), [("data-tone".to_string(), None, true)]);
+        assert_eq!(
+            conditions("&[data-tone=\"info\"]:hover,\n  &[data-tone='danger']::before"),
+            [tone("info"), tone("danger")]
+        );
+    }
+
+    #[test]
+    fn reads_no_attribute_in_states_and_pseudo_elements() {
+        for text in ["&", "&:hover", "&:focus-visible", "&::before", "&:has(:user-invalid)", "&:nth-child(2n + 1)", "&:hover, &:active"] {
+            assert_eq!(conditions(text).len(), 0, "{text}");
+        }
+    }
+
+    #[test]
+    fn reads_no_other_nested_selector() {
+        for text in [
+            "[data-tone=\"info\"]",
+            ":hover",
+            "svg",
+            "& svg",
+            "& > svg",
+            "&+ &",
+            "&.active",
+            "&#main",
+            "&[data-tone=info]",
+            "&[data-tone^=\"in\"]",
+            "&[data-tone=\"info\" i]",
+            "&:not([data-tone], [data-size])",
+            "&:not(:hover)",
+            "&:is([data-tone=\"info\"])",
+            "&:has(> [data-strong])",
+            "&:",
+            "&:hover,",
+            "&:hover , &:active",
+        ] {
+            assert!(read_conditions(text).is_err(), "{text}");
         }
     }
 }

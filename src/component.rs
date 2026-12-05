@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::css::{Item, read_css, read_selector};
+use crate::css::{Item, read_conditions, read_css, read_selector};
 use crate::diag::Diag;
 use crate::doc::{DocLine, doc_lines};
 use crate::suggest::did_you_mean;
@@ -83,6 +83,17 @@ pub struct Fixed {
     pub value: String,
 }
 
+// an attribute the CSS styles: &[data-tone="info"] { … }
+#[derive(Debug, PartialEq)]
+pub struct Styled {
+    pub attribute: String,
+    // None for &[data-strong]
+    pub value: Option<String>,
+    // &:not([data-tone]): the style of the element without the attribute
+    pub not: bool,
+    pub line: usize,
+}
+
 // what kachi understood of a component's file
 #[derive(Serialize)]
 pub struct Component {
@@ -110,6 +121,10 @@ pub struct Component {
     // the line of @host, for the errors about it: not in the JSON
     #[serde(skip)]
     pub host_line: usize,
+    // not checked against the doc comment yet: the next step does
+    #[allow(dead_code)]
+    #[serde(skip)]
+    pub styled: Vec<Styled>,
 }
 
 // size? -> ("size", true): a ? after a name makes it optional
@@ -464,6 +479,43 @@ fn read_root(file: &str, prelude: &str, line: usize, component: &mut Component) 
     Ok(())
 }
 
+// the rules nested in the component's rule: each is about the component's own element
+fn read_styles(file: &str, items: &[Item], component: &mut Component, diags: &mut Vec<Diag>) {
+    for item in items {
+        let Item::Block { prelude, line, items } = item else {
+            continue;
+        };
+        // @media (…) { … } is no selector: only what it holds is read
+        if !prelude.starts_with('@') {
+            match read_conditions(prelude) {
+                Ok(conditions) => {
+                    for condition in conditions {
+                        component.styled.push(Styled {
+                            attribute: condition.attribute,
+                            value: condition.value,
+                            not: condition.not,
+                            line: *line,
+                        });
+                    }
+                }
+                Err(problem) => {
+                    // a selector on several lines is shown on one
+                    let selector = prelude.split_whitespace().collect::<Vec<&str>>().join(" ");
+                    diags.push(rule_error(
+                        file,
+                        *line,
+                        "style-syntax",
+                        format!("{selector}: {problem}"),
+                        "a nested selector is & (the component's element) and what is asked of it: &[data-tone=\"info\"], &[data-strong], &:not([data-tone]), &:hover, &::before; to style another element, give it its own component",
+                    ));
+                }
+            }
+        }
+        // a rule in a rule: read the same way
+        read_styles(file, items, component, diags);
+    }
+}
+
 // a component's CSS is one rule, for its own element: the errors are added to diags
 fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: &mut Vec<Diag>) {
     let mut found = false;
@@ -497,11 +549,12 @@ fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: &mut
                 format!("{prelude}: a second rule"),
                 "nest it inside the component's rule, starting with &: &[data-tone=\"info\"] { … }, &:hover { … }; to style another element, give it its own component",
             )),
-            Item::Block { prelude, line, .. } => {
+            Item::Block { prelude, line, items } => {
                 found = true;
                 if let Err(diag) = read_root(file, prelude, *line, component) {
                     diags.push(diag);
                 }
+                read_styles(file, items, component, diags);
             }
         }
     }
@@ -535,6 +588,7 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
         content_doc: String::new(),
         hosts: Vec::new(),
         host_line: 0,
+        styled: Vec::new(),
     };
     let mut description: Vec<String> = Vec::new();
     // the description stops at the first tag
@@ -839,5 +893,31 @@ mod tests {
         }
         assert_eq!(rule("section[data-component=\"card\"]"), ["invalid-name"]);
         assert_eq!(rule("section[data-component=\"Badge\"]"), ["wrong-name"]);
+    }
+
+    #[test]
+    fn reads_the_attributes_the_css_styles() {
+        let (component, codes) = parse_file("section[data-component=\"Card\"] {\n  gap: 0;\n  &[data-tone=\"info\"] {\n    &:hover { color: red; }\n    &[data-strong] { color: blue; }\n  }\n  @media (width < 600px) {\n    &:not([data-tone]) { gap: 1px; }\n  }\n}\n");
+        assert_eq!(codes.len(), 0);
+        let styled = |attribute: &str, value: Option<&str>, not: bool, line: usize| Styled {
+            attribute: attribute.to_string(),
+            value: value.map(|value| value.to_string()),
+            not,
+            line,
+        };
+        assert_eq!(
+            component.styled,
+            [
+                styled("data-tone", Some("info"), false, 3),
+                styled("data-strong", None, false, 5),
+                styled("data-tone", None, true, 8),
+            ]
+        );
+    }
+
+    #[test]
+    fn reports_a_nested_selector_kachi_does_not_read() {
+        let (_, codes) = parse_file("section[data-component=\"Card\"] {\n  svg { color: red; }\n  & > h2 { color: red; }\n  @media print {\n    &[data-tone^=\"in\"] { gap: 0; }\n  }\n  &:hover { color: red; }\n}\n");
+        assert_eq!(codes, ["style-syntax"; 3]);
     }
 }

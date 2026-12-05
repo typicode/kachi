@@ -50,7 +50,7 @@ phase 5 (fait : `cssparser`).
 
 - [x] 17. Lire le CSS avec `cssparser` (le découpage de la norme, celui de Servo), isolé dans le module `css` qui ne rend que des commentaires, des déclarations et des blocs. Ce que kachi ne sait pas lire est une erreur (`css-syntax`), jamais une lecture approximative. Deux passes (vérifier, regrouper), une seule erreur de syntaxe par fichier. `tokens.css` et le commentaire de doc passent par lui : `impl`, méthodes, `find_map`.
 - [x] 18. Lire la règle racine `span[data-component="Badge"]` : élément (`element` dans le JSON), nom, attributs fixes (`fixed`). Le nom : majuscule au début, lettres et chiffres seulement, et le même que le fichier. Une seule règle par composant : closures, `Result` rendu par `read_css`.
-- [ ] 19. Relever les styles `&[data-tone="info"]`. Les styles entrent dans le JSON.
+- [x] 19. Relever les styles `&[data-tone="info"]`, `&[data-strong]`, `&:not([data-tone])` ; les autres formes de sélecteur imbriqué sont bornées (`style-syntax`). Pas dans le JSON pour l'instant : `Result<_, &str>`, `ok_or`, récursion.
 - [ ] 20. Vérification croisée : chaque valeur déclarée a un style, chaque `data-*` stylé est déclaré.
 - [ ] 21. Relever les `var(--x)` : le token existe, et son `@for` couvre la propriété.
 
