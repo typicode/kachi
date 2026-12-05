@@ -43,14 +43,14 @@ phase 5 (fait : `cssparser`).
 - [x] 15. `kachi json [dir]` écrit en JSON ce que kachi a compris (tokens, composants : variants,
   flags, attrs, children, parents) : premières dépendances (`serde`, `serde_json`),
   `derive(Serialize)`, `struct Model`. Avec `"version": 1`. S'il y a des erreurs : pas de JSON, code 1.
-- [ ] 16. Un premier lecteur en JS : générer les types React à partir du format. (Peut attendre
-  que le CSS soit lu : il manque encore le tag.)
+- [ ] 16. Un premier lecteur en JS : générer les types React à partir du format. (Possible
+  maintenant : l'élément est dans le JSON.)
 
 ## Phase 5 : le CSS d'un composant
 
 - [x] 17. Lire le CSS avec `cssparser` (le découpage de la norme, celui de Servo), isolé dans le module `css` qui ne rend que des commentaires, des déclarations et des blocs. Ce que kachi ne sait pas lire est une erreur (`css-syntax`), jamais une lecture approximative. Deux passes (vérifier, regrouper), une seule erreur de syntaxe par fichier. `tokens.css` et le commentaire de doc passent par lui : `impl`, méthodes, `find_map`.
-- [ ] 18. Lire la règle racine `span[data-component="Badge"]` : élément (`element` dans le JSON), nom, attributs fixes. Le nom : majuscule au début, lettres et chiffres seulement, et le même que le fichier.
-- [ ] 19. Relever les styles `&[data-tone="info"]`. Le tag et les styles entrent dans le JSON.
+- [x] 18. Lire la règle racine `span[data-component="Badge"]` : élément (`element` dans le JSON), nom, attributs fixes (`fixed`). Le nom : majuscule au début, lettres et chiffres seulement, et le même que le fichier. Une seule règle par composant : closures, `Result` rendu par `read_css`.
+- [ ] 19. Relever les styles `&[data-tone="info"]`. Les styles entrent dans le JSON.
 - [ ] 20. Vérification croisée : chaque valeur déclarée a un style, chaque `data-*` stylé est déclaré.
 - [ ] 21. Relever les `var(--x)` : le token existe, et son `@for` couvre la propriété.
 

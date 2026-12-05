@@ -17,11 +17,15 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Une seule `css-syntax` par fichier, et rien d'autre n'est lu dans ce fichier. Si quelque chose n'est pas fermé, c'est lui qui est signalé (le plus à l'intérieur).
 - Limite : un composant en erreur de syntaxe n'a plus ni slot ni host, donc les liens slot/host des autres fichiers peuvent se plaindre aussi.
 - Une propriété = un seul nom, suivi de `:`.
+- `no-rule` : un fichier de composant sans règle.
+- `one-rule` : à côté de la règle du composant : une deuxième règle, une déclaration, ou un `@…` autre que `@keyframes`, `@property`, `@font-face`.
+- `root-syntax` : le sélecteur de la règle n'est pas `element[attr="valeur"]…[data-component="Nom"]`. Refusés : valeur sans guillemets, `data-component` pas en dernier, attribut écrit deux fois, élément en majuscules, tout le reste (`:hover`, `.classe`, espace, virgule).
+- `wrong-name` : le nom dans le sélecteur n'est pas celui du fichier.
 - `token-without-for` : token sans `@for` au-dessus de lui.
 - `unknown-tag` : tag inconnu dans un commentaire de doc (`@varient`) ; propose le plus proche à 2 lettres près.
 - `variant-syntax`, `flag-syntax`, `attr-syntax`, `slot-syntax`, `host-syntax` : ligne que kachi ne sait pas lire (`@variant tone`, `@flag`, `@slot header` sans composant, `@host` seul).
 - `doc-syntax` : du texte après la déclaration sans ` - ` (`@variant tone info | danger`, `@flag strong Draws the eye.`), ou un ` - ` sans texte.
-- `invalid-name` : nom mal formé. Variant, flag, slot : minuscule puis lettres et chiffres. Attribut : tirets permis (`aria-label`). Composant (dans `@slot`, `@host`) : majuscule puis lettres et chiffres.
+- `invalid-name` : nom mal formé (aussi pour le nom dans le sélecteur). Variant, flag, slot : minuscule puis lettres et chiffres. Attribut : tirets permis (`aria-label`). Composant (dans `@slot`, `@host`) : majuscule puis lettres et chiffres.
 - `duplicate-name` : nom déjà déclaré dans le composant (variants, flags, attributs et slots partagent leurs noms). Pas de noms réservés : React n'est pas la seule cible.
 - `slots-and-content` : `@slot` et `@content` sur le même composant.
 - `unknown-component` : un slot ou un `@host` cite un composant qui n'existe pas (did you mean).
@@ -59,19 +63,23 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Slots ou contenu libre, pas les deux. Contenu libre au milieu de slots = un slot dont le composant prend `@content`.
 - Garde-fou : tout composant dans un slot déclare `@host`, et tout `@host` a son slot. Pas de composant public dans un slot.
 - `@example` et son HTML : pas lus.
-- `check` lit chaque composant ; seule la syntaxe du commentaire est vérifiée, pas encore le CSS.
+- `check` lit chaque composant : le commentaire et la règle racine. Les styles dans la règle : pas encore.
+- Règle racine : `span[data-component="Badge"]`. Les attributs avant `data-component` sont fixes (`type`, `role`, `aria-…`) : sur chaque instance, jamais une prop.
+- Guillemets simples ou doubles acceptés (même sens en CSS) ; sans guillemets : refusé.
+- Les `@keyframes`, `@property`, `@font-face` à côté de la règle sont acceptés mais pas lus.
+- À faire : un attribut fixe et un `@attr` du même nom (étape 20).
 
 ## JSON
 
 - `{ "version": 1, "tokens": […], "components": […] }`.
 - Token : `name`, `value`, `properties`, `line`.
-- Composant : `name` (`Badge`), `file`, `description`, `variants`, `flags`, `attrs`, `slots`, `content`, `hosts`.
+- Composant : `name` (`Badge`), `file`, `element` (`span`), `fixed` (`[{ name, value }]`), `description`, `variants`, `flags`, `attrs`, `slots`, `content`, `hosts`.
 - Attribut : `name`, `optional`, `type`, `line`.
 - `content` : `"none"`, `"any"` ou `"text"`.
 - Slot : `name`, `optional`, `component`, `multiple`, `doc`, `line`.
 - `doc` aussi sur variant, flag, attribut (vide s'il n'y a pas de texte).
 - Les numéros de ligne sont dans le JSON (utile pour pointer vers la source).
-- Manque encore : l'élément (`span`) et les styles. Viendront avec la lecture du CSS.
+- Manque encore : les styles.
 - Le format découle des `struct` (`derive(Serialize)`) : changer une `struct` change le format.
 
 ## Code
@@ -82,7 +90,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `src/tokens.rs` : `Token`, `parse_tokens`, `check_tokens`, les tests.
 - `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Count`, `parse_component` ; `read_tag` lit une ligne de tag et rend `Result<(), Diag>` (opérateur `?`) ; les tests.
 - `src/slots.rs` : `check_slots`, les liens slot/host entre composants.
-- `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend des `Item` (`Comment`, `Declaration`, `Block`).
+- `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend `Result<Vec<Item>, Diag>` (`Item` : `Comment`, `Declaration`, `Block`) ; `read_selector` lit `element[attr="valeur"]…`.
 - `src/doc.rs` : `doc_lines`, les lignes d'un `/** … */`.
 - `src/diag.rs` : `Diag`, une erreur et son affichage.
 - `src/suggest.rs` : `distance` entre deux mots, `did_you_mean`.

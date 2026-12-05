@@ -10,8 +10,6 @@ use cssparser::{ParseError, Parser, Token};
 use crate::diag::Diag;
 
 // what a stylesheet or a block holds, in the order it is written
-// (a block's prelude and line are not read yet: the next step reads a component's rule)
-#[allow(dead_code)]
 #[derive(Debug)]
 pub enum Item {
     // /* text */, when it stands on its own (not inside a declaration or a selector)
@@ -235,9 +233,9 @@ fn read_statement(
     })
 }
 
-// A file with an error gives one error and no item: what follows a syntax error cannot be
-// trusted, so nothing else of the file is read.
-pub fn read_css(file: &str, src: &str, diags: &mut Vec<Diag>) -> Vec<Item> {
+// A file with an error gives that one error and no item: what follows a syntax error cannot
+// be trusted, so nothing else of the file is read.
+pub fn read_css(file: &str, src: &str) -> Result<Vec<Item>, Diag> {
     let mut problems = Vec::new();
     let mut items = Vec::new();
     check(&mut Parser::new(src), src, &mut problems);
@@ -246,17 +244,53 @@ pub fn read_css(file: &str, src: &str, diags: &mut Vec<Diag>) -> Vec<Item> {
     }
     // the innermost thing left open is found first; without one, the first problem met
     let cause = problems.iter().find(|problem| problem.unclosed).or(problems.first());
-    let Some(cause) = cause else {
-        return items;
+    match cause {
+        None => Ok(items),
+        Some(cause) => Err(Diag {
+            file: file.to_string(),
+            line: cause.line,
+            code: "css-syntax",
+            message: cause.message.clone(),
+            fix: cause.fix.clone(),
+        }),
+    }
+}
+
+// a selector kachi reads: an element and the attributes it has, span[data-component="Badge"]
+pub struct Selector {
+    pub element: String,
+    // (name, value), in the order they are written
+    pub attributes: Vec<(String, String)>,
+}
+
+// None when the text is not written element[name="value"]…, with nothing else
+pub fn read_selector(text: &str) -> Option<Selector> {
+    let mut parser = Parser::new(text);
+    let Ok(Token::Ident(element)) = parser.next_including_whitespace().cloned() else {
+        return None;
     };
-    diags.push(Diag {
-        file: file.to_string(),
-        line: cause.line,
-        code: "css-syntax",
-        message: cause.message.clone(),
-        fix: cause.fix.clone(),
-    });
-    Vec::new()
+    let mut attributes = Vec::new();
+    loop {
+        match parser.next_including_whitespace().cloned() {
+            Ok(Token::SquareBracketBlock) => {
+                // [name="value"]: a name, =, a string, and the block ends
+                let attribute = parser.parse_nested_block(|parser| -> Result<_, ParseError<()>> {
+                    let name = parser.expect_ident()?.to_string();
+                    parser.expect_delim('=')?;
+                    let value = parser.expect_string()?.to_string();
+                    Ok((name, value))
+                });
+                attributes.push(attribute.ok()?);
+            }
+            // the end of the text
+            Err(_) => break,
+            Ok(_) => return None,
+        }
+    }
+    Some(Selector {
+        element: element.to_string(),
+        attributes,
+    })
 }
 
 #[cfg(test)]
@@ -265,9 +299,10 @@ mod tests {
 
     // the items, and the lines of the errors found while reading
     fn read(src: &str) -> (Vec<Item>, Vec<usize>) {
-        let mut diags = Vec::new();
-        let items = read_css("a.css", src, &mut diags);
-        (items, diags.iter().map(|diag| diag.line).collect())
+        match read_css("a.css", src) {
+            Ok(items) => (items, Vec::new()),
+            Err(diag) => (Vec::new(), vec![diag.line]),
+        }
     }
 
     // the items of a stylesheet that is one block, read without error
@@ -425,5 +460,43 @@ mod tests {
         assert_eq!(read("a {\n  color red: blue;\n}\n").1, [2]);
         assert_eq!(read("a {\n  [x]: blue;\n}\n").1, [2]);
         assert_eq!(read("@import \"a.css\";\n").1, [1]);
+    }
+
+    // (element, attributes) of a selector, None when kachi does not read it
+    fn selector(text: &str) -> Option<(String, Vec<(String, String)>)> {
+        read_selector(text).map(|selector| (selector.element, selector.attributes))
+    }
+
+    #[test]
+    fn reads_an_element_and_its_attributes() {
+        let pair = |name: &str, value: &str| (name.to_string(), value.to_string());
+        assert_eq!(
+            selector("span[data-component=\"Badge\"]"),
+            Some(("span".to_string(), vec![pair("data-component", "Badge")]))
+        );
+        assert_eq!(
+            selector("input[type=\"text\"][data-component='TextField']"),
+            Some(("input".to_string(), vec![pair("type", "text"), pair("data-component", "TextField")]))
+        );
+        assert_eq!(selector("span"), Some(("span".to_string(), Vec::new())));
+    }
+
+    #[test]
+    fn reads_no_other_selector() {
+        for text in [
+            "[data-component=\"Badge\"]",
+            "span[data-component=Badge]",
+            "span[data-component]",
+            "span[data-component=\"Badge\" i]",
+            "span[data-component^=\"Badge\"]",
+            "span [data-component=\"Badge\"]",
+            "span[data-component=\"Badge\"]:hover",
+            "span[data-component=\"Badge\"], div",
+            "div span[data-component=\"Badge\"]",
+            ".badge",
+            "*[data-component=\"Badge\"]",
+        ] {
+            assert!(selector(text).is_none(), "{text}");
+        }
     }
 }

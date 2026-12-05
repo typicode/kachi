@@ -17,7 +17,14 @@ pub struct Token {
 // the errors found while reading the CSS are added to diags
 pub fn parse_tokens(src: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
     let mut tokens = Vec::new();
-    for item in read_css("tokens.css", src, diags) {
+    let items = match read_css("tokens.css", src) {
+        Ok(items) => items,
+        Err(diag) => {
+            diags.push(diag);
+            return tokens;
+        }
+    };
+    for item in items {
         // the tokens are in the rules of tokens.css: :root { … }
         let Item::Block { items, .. } = item else {
             continue;

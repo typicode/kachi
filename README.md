@@ -71,6 +71,9 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 ## Checks
 
 - The CSS is well formed: nothing left open, nothing that is neither a declaration nor a rule. One such error per file.
+- A component's CSS is one rule, written `element[data-component="Name"]`, with the name of its
+  file. An attribute before `data-component` is fixed: `input[type="checkbox"][data-component="Checkbox"]`.
+  Only `@keyframes`, `@property` and `@font-face` go beside the rule.
 - Every token has a `@for` comment above it.
 - Every tag is known and complete, with nothing after it but ` - ` and its text; a typo gets a
   "did you mean".
@@ -90,6 +93,8 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
     {
       "name": "Card",
       "file": "components/Card.css",
+      "element": "section",
+      "fixed": [],
       "description": "A framed block of content.",
       "variants": [
         { "name": "tone", "optional": false, "values": ["info", "danger"], "doc": "The severity.", "line": 3 }
@@ -107,7 +112,7 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 }
 ```
 
-`content` is `none`, `any` or `text`.
+`content` is `none`, `any` or `text`. `fixed` holds the attributes written in the selector, as `{ "name": "type", "value": "checkbox" }`.
 
-Work in progress: the CSS rules are not read yet, so the comments are not checked against them.
+Work in progress: the styles inside the rule are not read yet, so the comments are not checked against them.
 [example/design](example/design) is a design system to try kachi on.

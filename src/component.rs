@@ -1,9 +1,12 @@
 use serde::Serialize;
 
-use crate::css::{Item, read_css};
+use crate::css::{Item, read_css, read_selector};
 use crate::diag::Diag;
 use crate::doc::{DocLine, doc_lines};
 use crate::suggest::did_you_mean;
+
+// the at-rules that go beside a component's rule: what they declare is global to the page
+const GLOBAL_AT_RULES: [&str; 3] = ["@keyframes", "@property", "@font-face"];
 
 // the tags a doc comment can use
 const TAGS: [&str; 7] = [
@@ -73,6 +76,13 @@ pub enum Content {
     Text,
 }
 
+// an attribute written in the component's selector: every instance has it, with that value
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Fixed {
+    pub name: String,
+    pub value: String,
+}
+
 // what kachi understood of a component's file
 #[derive(Serialize)]
 pub struct Component {
@@ -80,6 +90,10 @@ pub struct Component {
     pub name: String,
     // its name in the design system: components/Badge.css
     pub file: String,
+    // the HTML element it renders: span
+    pub element: String,
+    // input[type="checkbox"][data-component="Checkbox"]: type is fixed
+    pub fixed: Vec<Fixed>,
     // the text before the first tag
     pub description: String,
     pub variants: Vec<Variant>,
@@ -383,6 +397,125 @@ fn read_tag(
     Ok(())
 }
 
+// an error on the CSS of a component, outside its doc comment
+fn rule_error(file: &str, line: usize, code: &'static str, message: String, fix: &str) -> Diag {
+    Diag {
+        file: file.to_string(),
+        line,
+        code,
+        message,
+        fix: fix.to_string(),
+    }
+}
+
+// the selector of the component's rule: its element, its fixed attributes, then its name
+// input[type="checkbox"][data-component="Checkbox"]
+fn read_root(file: &str, prelude: &str, line: usize, component: &mut Component) -> Result<(), Diag> {
+    let syntax_error = |problem: &str| {
+        rule_error(
+            file,
+            line,
+            "root-syntax",
+            format!("{prelude}: {problem}"),
+            "write the element, then the component: span[data-component=\"Badge\"]; an attribute every instance has goes between them: input[type=\"checkbox\"][data-component=\"Checkbox\"]",
+        )
+    };
+    let Some(mut selector) = read_selector(prelude) else {
+        return Err(syntax_error("not an element and its component"));
+    };
+    let lowercase = |letter: char| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-';
+    if !selector.element.chars().all(lowercase) {
+        return Err(syntax_error("the element is not in lowercase"));
+    }
+    // the last attribute names the component
+    let name = match selector.attributes.pop() {
+        Some((attribute, name)) if attribute == "data-component" => name,
+        _ => return Err(syntax_error("data-component is not the last attribute")),
+    };
+    // the ones before it are fixed, each written once
+    let mut fixed: Vec<Fixed> = Vec::new();
+    for (name, value) in selector.attributes {
+        if name == "data-component" || fixed.iter().any(|other| other.name == name) {
+            return Err(syntax_error(&format!("{name} is written twice")));
+        }
+        fixed.push(Fixed { name, value });
+    }
+    if !is_component_name(&name) {
+        return Err(rule_error(
+            file,
+            line,
+            "invalid-name",
+            format!("{prelude}: \"{name}\" is not a component's name"),
+            "a component's name starts with a capital letter, then letters and digits: CardHeader",
+        ));
+    }
+    // the file is named after its component: components/Badge.css
+    if name != component.name {
+        return Err(rule_error(
+            file,
+            line,
+            "wrong-name",
+            format!("{prelude}: the rule is for {name}, in the file of {}", component.name),
+            &format!("give both the same name: rename the file {name}.css, or write [data-component=\"{}\"]", component.name),
+        ));
+    }
+    component.element = selector.element;
+    component.fixed = fixed;
+    Ok(())
+}
+
+// a component's CSS is one rule, for its own element: the errors are added to diags
+fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: &mut Vec<Diag>) {
+    let mut found = false;
+    for item in items {
+        match item {
+            Item::Comment { .. } => {}
+            Item::Declaration { property, line, .. } => diags.push(rule_error(
+                file,
+                *line,
+                "one-rule",
+                format!("{property}: a declaration outside the component's rule"),
+                "move it inside the rule",
+            )),
+            Item::Block { prelude, line, .. } if prelude.starts_with('@') => {
+                // @property --progress -> @property
+                let at = prelude.split_whitespace().next().unwrap_or_default();
+                if !GLOBAL_AT_RULES.contains(&at) {
+                    diags.push(rule_error(
+                        file,
+                        *line,
+                        "one-rule",
+                        format!("{at} beside the component's rule: only {} go there", GLOBAL_AT_RULES.join(", ")),
+                        "move it inside the rule: CSS nesting reads @media (…) { … } there",
+                    ));
+                }
+            }
+            Item::Block { prelude, line, .. } if found => diags.push(rule_error(
+                file,
+                *line,
+                "one-rule",
+                format!("{prelude}: a second rule"),
+                "nest it inside the component's rule, starting with &: &[data-tone=\"info\"] { … }, &:hover { … }; to style another element, give it its own component",
+            )),
+            Item::Block { prelude, line, .. } => {
+                found = true;
+                if let Err(diag) = read_root(file, prelude, *line, component) {
+                    diags.push(diag);
+                }
+            }
+        }
+    }
+    if !found {
+        diags.push(rule_error(
+            file,
+            1,
+            "no-rule",
+            format!("{}: no rule for its element", component.name),
+            &format!("write the element it renders and its name: span[data-component=\"{}\"] {{ … }}", component.name),
+        ));
+    }
+}
+
 // the errors found on the way are added to diags
 pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Component {
     // components/Badge.css -> Badge
@@ -391,6 +524,8 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
     let mut component = Component {
         name: name.to_string(),
         file: file.to_string(),
+        element: String::new(),
+        fixed: Vec::new(),
         description: String::new(),
         variants: Vec::new(),
         flags: Vec::new(),
@@ -405,7 +540,14 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
     // the description stops at the first tag
     let mut in_description = true;
     let mut taken = Vec::new();
-    let items = read_css(file, src, diags);
+    // a file whose CSS is not well formed gives that error and nothing else
+    let items = match read_css(file, src) {
+        Ok(items) => items,
+        Err(diag) => {
+            diags.push(diag);
+            return component;
+        }
+    };
     // the doc comment is the first /** … */ of the file, outside its rules
     let lines = items
         .iter()
@@ -427,6 +569,7 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
         }
     }
     component.description = description.join(" ");
+    read_rules(file, &items, &mut component, diags);
     component
 }
 
@@ -434,11 +577,16 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
 mod tests {
     use super::*;
 
-    // the component and the codes of the errors found while reading it
-    fn parse(src: &str) -> (Component, Vec<&'static str>) {
+    // the component of components/Card.css and the codes of the errors found while reading it
+    fn parse_file(src: &str) -> (Component, Vec<&'static str>) {
         let mut diags = Vec::new();
         let component = parse_component("components/Card.css", src, &mut diags);
         (component, diags.iter().map(|diag| diag.code).collect())
+    }
+
+    // the same, from the doc comment alone: the rule of Card is added after it
+    fn parse(doc: &str) -> (Component, Vec<&'static str>) {
+        parse_file(&format!("{doc}section[data-component=\"Card\"] {{\n}}\n"))
     }
 
     #[test]
@@ -551,7 +699,7 @@ mod tests {
 
     #[test]
     fn reports_text_without_a_hyphen() {
-        let src = "/**\n * @variant tone info | danger\n * @flag strong Draws the eye.\n * @attr value string number\n * @slot header CardHeader CardBody\n * @content The content.\n * @flag wide -\n */\n";
+        let src = "/**\n * @variant tone info | danger\n * @flag strong Draws the eye.\n * @attr value string number\n * @slot header CardHeader CardBody\n * @content The content.\n * @flag wide -\n */\nsection[data-component=\"Card\"] {\n}\n";
         let mut diags = Vec::new();
         let component = parse_component("components/Card.css", src, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
@@ -579,7 +727,7 @@ mod tests {
 
     #[test]
     fn reports_a_name_declared_twice() {
-        let src = "/**\n * @variant size sm|lg\n * @attr size number\n * @slot size CardHeader\n * @flag size\n * @flag strong\n */\n";
+        let src = "/**\n * @variant size sm|lg\n * @attr size number\n * @slot size CardHeader\n * @flag size\n * @flag strong\n */\nsection[data-component=\"Card\"] {\n}\n";
         let mut diags = Vec::new();
         let component = parse_component("components/Card.css", src, &mut diags);
         assert_eq!(diags.len(), 3);
@@ -604,7 +752,7 @@ mod tests {
 
     #[test]
     fn reports_an_unknown_tag() {
-        let src = "/**\n * A badge.\n * @varient tone info|danger\n * @something\n */\n";
+        let src = "/**\n * A badge.\n * @varient tone info|danger\n * @something\n */\nspan[data-component=\"Badge\"] {\n}\n";
         let mut diags = Vec::new();
         parse_component("components/Badge.css", src, &mut diags);
         assert_eq!(diags.len(), 2);
@@ -627,12 +775,69 @@ mod tests {
 
     #[test]
     fn reads_the_first_doc_comment_outside_the_rules() {
-        let (component, codes) = parse("/* a plain comment */\n\n/**\n * A badge.\n * @flag strong\n */\nspan {\n}\n");
+        let (component, codes) = parse("/* a plain comment */\n\n/**\n * A card.\n * @flag strong\n */\n");
         assert_eq!(codes.len(), 0);
-        assert_eq!(component.description, "A badge.");
+        assert_eq!(component.description, "A card.");
         assert_eq!(component.flags.len(), 1);
         // a /** inside a string or inside a rule is not the file's doc comment
-        let (component, _) = parse("span {\n  content: \"/** @flag fake */\";\n  /** @flag inner */\n}\n");
+        let (component, codes) = parse_file("section[data-component=\"Card\"] {\n  content: \"/** @flag fake */\";\n  /** @flag inner */\n}\n");
+        assert_eq!(codes.len(), 0);
         assert_eq!(component.flags.len(), 0);
+    }
+
+    #[test]
+    fn reads_the_element_and_the_fixed_attributes() {
+        let (component, codes) = parse_file("section[data-component=\"Card\"] {\n  color: red;\n}\n");
+        assert_eq!(codes.len(), 0);
+        assert_eq!(component.element, "section");
+        assert_eq!(component.fixed.len(), 0);
+        let (component, codes) = parse_file("div[role=\"tab\"][aria-live=\"off\"][data-component=\"Card\"] {\n}\n");
+        assert_eq!(codes.len(), 0);
+        assert_eq!(component.element, "div");
+        assert_eq!(
+            component.fixed,
+            [
+                Fixed { name: "role".to_string(), value: "tab".to_string() },
+                Fixed { name: "aria-live".to_string(), value: "off".to_string() },
+            ]
+        );
+    }
+
+    #[test]
+    fn accepts_global_at_rules_beside_the_rule() {
+        let (_, codes) = parse_file("@property --progress {\n  syntax: \"<number>\";\n}\n@keyframes spin {\n  to { rotate: 1turn; }\n}\nsection[data-component=\"Card\"] {\n  @media (width < 600px) { gap: 0; }\n}\n");
+        assert_eq!(codes.len(), 0);
+    }
+
+    #[test]
+    fn reports_css_that_is_not_one_rule() {
+        assert_eq!(parse_file("/**\n * A card.\n */\n").1, ["no-rule"]);
+        assert_eq!(parse("").1.len(), 0);
+        assert_eq!(parse("section[data-component=\"Card\"] {\n}\n").1, ["one-rule"]);
+        assert_eq!(parse_file("h2 {\n}\n").1, ["root-syntax"]);
+        assert_eq!(parse("color: red;\n").1, ["one-rule"]);
+        assert_eq!(parse("@media (width < 600px) {\n}\n").1, ["one-rule"]);
+        // a file that is not well formed gives that error alone
+        assert_eq!(parse_file("section[data-component=\"Card\"] {\n").1, ["css-syntax"]);
+    }
+
+    #[test]
+    fn reports_a_selector_that_is_not_the_component() {
+        let rule = |selector: &str| parse_file(&format!("{selector} {{\n}}\n")).1;
+        for selector in [
+            "section",
+            "[data-component=\"Card\"]",
+            ".card",
+            "section[data-component=Card]",
+            "section[data-component=\"Card\"][role=\"tab\"]",
+            "section[role=\"tab\"][role=\"tab\"][data-component=\"Card\"]",
+            "section[data-component=\"Card\"]:hover",
+            "div section[data-component=\"Card\"]",
+            "SECTION[data-component=\"Card\"]",
+        ] {
+            assert_eq!(rule(selector), ["root-syntax"], "{selector}");
+        }
+        assert_eq!(rule("section[data-component=\"card\"]"), ["invalid-name"]);
+        assert_eq!(rule("section[data-component=\"Badge\"]"), ["wrong-name"]);
     }
 }
