@@ -2,7 +2,9 @@ use std::env;
 use std::process;
 
 mod component;
+mod css;
 mod diag;
+mod doc;
 mod model;
 mod slots;
 mod sources;
