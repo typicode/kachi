@@ -3,7 +3,7 @@
  *
  * @host Timeline
  *
- * @children
+ * @content
  */
 li[data-component="TimelineItem"] {
   padding-inline-start: var(--space-md);

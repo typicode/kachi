@@ -1,7 +1,7 @@
 /**
  * The row of tabs above a tab panel. Its keys come from a hand-written Tabs (React Aria).
  *
- * @children
+ * @content
  */
 div[role="tablist"][data-component="TabList"] {
   display: flex;

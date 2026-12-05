@@ -3,7 +3,7 @@
  *
  * @attr action? string
  *
- * @children
+ * @content
  *
  * @example
  *   <form data-component="Form" action="/save">

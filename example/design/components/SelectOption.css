@@ -5,7 +5,7 @@
  *
  * @attr value string
  *
- * @children text
+ * @content text
  */
 option[data-component="SelectOption"] {
 }

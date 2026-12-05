@@ -3,11 +3,11 @@
  * Written by kachi add layout from the tokens, and the design system's own from then on: change it
  * (its values, its variants, a breakpoint) rather than write another layout component beside it.
  *
- * @variant gap xs|sm|md|lg The space between the elements.
- * @variant align? start|end|baseline|stretch How the elements line up; by default, centered.
- * @variant justify? center|end|between Where the elements go along the line; by default, at its start.
+ * @variant gap xs|sm|md|lg - The space between the elements.
+ * @variant align? start|end|baseline|stretch - How the elements line up; by default, centered.
+ * @variant justify? center|end|between - Where the elements go along the line; by default, at its start.
  *
- * @children
+ * @content
  *
  * @example
  *   <div data-component="Inline" data-gap="xs">

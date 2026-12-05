@@ -107,7 +107,7 @@ mod tests {
     fn accepts_a_slot_and_its_host() {
         let diags = check(&[
             ("Card", " * @slot header? CardHeader"),
-            ("CardHeader", " * @host Card\n * @children text"),
+            ("CardHeader", " * @host Card\n * @content text"),
         ]);
         assert_eq!(diags.len(), 0);
     }
@@ -126,7 +126,7 @@ mod tests {
 
     #[test]
     fn reports_a_slot_whose_component_has_no_host() {
-        let diags = check(&[("Card", " * @slot action? Button"), ("Button", " * @children text")]);
+        let diags = check(&[("Card", " * @slot action? Button"), ("Button", " * @content text")]);
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].code, "slot-without-host");
         assert_eq!(diags[0].file, "components/Card.css");
@@ -148,7 +148,7 @@ mod tests {
     #[test]
     fn reports_a_host_that_is_missing_or_has_no_slot() {
         let diags = check(&[
-            ("Card", " * @children"),
+            ("Card", " * @content"),
             ("CardHeader", " * @host Card"),
             ("CardFooter", " * @host Crad"),
         ]);

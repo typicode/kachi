@@ -3,7 +3,7 @@
  *
  * @host Fieldset
  *
- * @children text
+ * @content text
  */
 legend[data-component="FieldsetLegend"] {
   padding: 0 var(--space-xs);

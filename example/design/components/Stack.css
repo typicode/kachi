@@ -3,10 +3,10 @@
  * Written by kachi add layout from the tokens, and the design system's own from then on: change it
  * (its values, its variants, a breakpoint) rather than write another layout component beside it.
  *
- * @variant gap xs|sm|md|lg The space between the elements.
- * @variant align? start|center|end Where each element sits across; by default, it fills the width.
+ * @variant gap xs|sm|md|lg - The space between the elements.
+ * @variant align? start|center|end - Where each element sits across; by default, it fills the width.
  *
- * @children
+ * @content
  *
  * @example
  *   <div data-component="Stack" data-gap="xs">

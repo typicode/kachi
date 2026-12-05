@@ -9,7 +9,7 @@
  *   <section data-component="Card">
  *     <h2 data-component="CardHeader">Ada Lovelace</h2>
  *     <div data-component="CardBody"><p>ada@example.com</p></div>
- *     <footer data-component="CardFooter"><button data-component="Button" data-variant="ghost">Open</button></footer>
+ *     <footer data-component="CardFooter"><button data-component="Button" data-kind="ghost">Open</button></footer>
  *   </section>
  */
 section[data-component="Card"] {

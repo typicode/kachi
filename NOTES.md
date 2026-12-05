@@ -15,8 +15,11 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Format : `fichier:ligne  message [code]` puis `  fix: …`.
 - `token-without-for` : token sans `@for` au-dessus de lui.
 - `unknown-tag` : tag inconnu dans un commentaire de doc (`@varient`) ; propose le plus proche à 2 lettres près.
-- `variant-syntax`, `flag-syntax`, `attr-syntax`, `slot-syntax`, `children-syntax`, `host-syntax` : ligne que kachi ne sait pas lire (`@variant tone`, `@flag`, `@slot header` sans composant, `@children` suivi de texte, `@host` seul).
-- `slots-and-children` : `@slot` et `@children` sur le même composant.
+- `variant-syntax`, `flag-syntax`, `attr-syntax`, `slot-syntax`, `host-syntax` : ligne que kachi ne sait pas lire (`@variant tone`, `@flag`, `@slot header` sans composant, `@host` seul).
+- `doc-syntax` : du texte après la déclaration sans ` - ` (`@variant tone info | danger`, `@flag strong Draws the eye.`), ou un ` - ` sans texte.
+- `invalid-name` : nom mal formé. Variant, flag, slot : minuscule puis lettres et chiffres. Attribut : tirets permis (`aria-label`). Composant (dans `@slot`, `@host`) : majuscule puis lettres et chiffres.
+- `duplicate-name` : nom déjà déclaré dans le composant (variants, flags, attributs et slots partagent leurs noms). Pas de noms réservés : React n'est pas la seule cible.
+- `slots-and-content` : `@slot` et `@content` sur le même composant.
 - `unknown-component` : un slot ou un `@host` cite un composant qui n'existe pas (did you mean).
 - `slot-without-host` : le composant d'un slot ne déclare pas cet hôte.
 - `host-without-slot` : l'hôte n'a pas de slot pour ce composant.
@@ -42,13 +45,13 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Lu en lignes : texte sans le `*` du début, numéro de ligne ; lignes vides ignorées.
 - `@variant tone info|danger` : nom, valeurs séparées par `|`. `@variant size? sm|lg` : optionnel.
 - `@flag strong` : nom.
-- Le texte libre après (`The severity.`) n'est pas gardé pour l'instant.
+- Le texte d'un tag va après un tiret : `@variant tone info|danger - The severity.` Gardé dans `doc`. Sans tiret : erreur. `@host` ne prend pas de texte. Le texte avant le premier tag : `description` du composant, lignes jointes par un espace.
 - Ligne incomplète ou tag inconnu : une erreur (voir Erreurs), la ligne n'est pas gardée.
 - `@attr value string`, `@attr placeholder? string`, `@attr loading? lazy|eager` : nom, optionnel ou non, type tel qu'écrit.
 - `@host Card` ou `@host Card|Dialog` : les seuls composants qui le rendent (il est privé).
-- `@children` : tout contenu, sans texte après. `@children text` : texte seul. Sans ligne `@children` : rien.
+- `@content` : tout contenu. `@content text` : texte seul. Les deux peuvent avoir ` - texte` (`contentDoc` dans le JSON). Sans ligne `@content` : rien.
 - `@slot header CardHeader` : une place nommée. `header?` : peut rester vide. `CardBody+` : en prend plusieurs. Les deux ensemble (`@slot items? ListItem+`) : zéro ou plus. Ordre des lignes = ordre de rendu.
-- Slots ou contenu libre, pas les deux. Contenu libre au milieu de slots = un slot dont le composant prend `@children`.
+- Slots ou contenu libre, pas les deux. Contenu libre au milieu de slots = un slot dont le composant prend `@content`.
 - Garde-fou : tout composant dans un slot déclare `@host`, et tout `@host` a son slot. Pas de composant public dans un slot.
 - `@example` et son HTML : pas lus.
 - `check` lit chaque composant ; seule la syntaxe du commentaire est vérifiée, pas encore le CSS.
@@ -57,12 +60,13 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 
 - `{ "version": 1, "tokens": […], "components": […] }`.
 - Token : `name`, `value`, `properties`, `line`.
-- Composant : `name` (`Badge`), `file`, `variants`, `flags`, `attrs`, `slots`, `children`, `hosts`.
+- Composant : `name` (`Badge`), `file`, `description`, `variants`, `flags`, `attrs`, `slots`, `content`, `hosts`.
 - Attribut : `name`, `optional`, `type`, `line`.
-- `children` : `"none"`, `"any"` ou `"text"`.
-- Slot : `name`, `optional`, `component`, `multiple`, `line`.
+- `content` : `"none"`, `"any"` ou `"text"`.
+- Slot : `name`, `optional`, `component`, `multiple`, `doc`, `line`.
+- `doc` aussi sur variant, flag, attribut (vide s'il n'y a pas de texte).
 - Les numéros de ligne sont dans le JSON (utile pour pointer vers la source).
-- Manque encore : le tag (`span`), les styles, le texte de doc. Viendront avec la lecture du CSS.
+- Manque encore : l'élément (`span`) et les styles. Viendront avec la lecture du CSS.
 - Le format découle des `struct` (`derive(Serialize)`) : changer une `struct` change le format.
 
 ## Code
@@ -71,7 +75,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `src/model.rs` : `Model` (tokens + composants), `build_model`.
 - `src/sources.rs` : `read_sources` donne des `Sources` : le texte de `tokens.css` + les fichiers de composants (`file`, `source`), triés.
 - `src/tokens.rs` : `Token`, `parse_tokens`, `check_tokens`, les tests.
-- `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Children`, `Count`, `parse_component` ; `doc_lines` en interne ; les tests.
+- `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Count`, `parse_component` ; `doc_lines` en interne ; les tests.
 - `src/slots.rs` : `check_slots`, les liens slot/host entre composants.
 - `src/diag.rs` : `Diag`, une erreur et son affichage.
 - `src/suggest.rs` : `distance` entre deux mots, `did_you_mean`.
@@ -87,7 +91,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 
 - `tokens.css` manquant : erreur immédiate (jig : un diagnostic parmi d'autres).
 - `index.css` : peut-être écrit par kachi au lieu d'être vérifié.
-- `@slot` au lieu de `@children champ: Composant` ; `@children` ne sert qu'au contenu libre.
+- `@slot` au lieu de `@children champ: Composant` ; `@content` ne sert qu'au contenu libre.
 - `@host Card|Dialog` au lieu de `Card or Dialog`.
 - Un slot ne prend que des composants privés (jig accepte aussi un composant sans `@parent`).
 - Mots : « tag » = `@variant`… ; le tag HTML s'appellera `element`.
@@ -95,3 +99,6 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `@host` au lieu de `@parent` : le mot qui va avec « slot » (Web Components). Vue/Svelte appellent « parent » celui qui fournit le contenu : l'inverse.
 - Séparateurs : `|` entre des choix (`info|danger`, `Card|Dialog`), `,` entre les éléments d'une liste (`@for padding, gap`, comme en CSS). jig : espaces pour `@for`.
 - `?` toujours sur le nom (`size?`, `placeholder?`, `header?`) ; pas de `:` ni de `*` dans `@slot`. jig : `@children header: CardHeader?`, `ListItem*`.
+- `@content` au lieu de `@children` (jig) : va avec slot/host, et n'est pas lié à React.
+- Exemple : le variant de `Button` s'appelle `kind` (jig : `variant`, d'où `@variant variant`).
+- Tiret obligatoire avant le texte d'un tag (comme TSDoc : `@param x - …`). jig : texte libre sans séparateur.

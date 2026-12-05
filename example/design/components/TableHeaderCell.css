@@ -3,7 +3,7 @@
  *
  * @host TableHeadRow
  *
- * @children text
+ * @content text
  */
 th[data-component="TableHeaderCell"] {
   padding: var(--space-sm);

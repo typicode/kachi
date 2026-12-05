@@ -3,7 +3,7 @@
  *
  * @host Card
  *
- * @children text
+ * @content text
  */
 h2[data-component="CardHeader"] {
   margin: 0;

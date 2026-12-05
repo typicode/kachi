@@ -3,7 +3,7 @@
  * Written by kachi add layout from the tokens, and the design system's own from then on: change it
  * (its values, its variants, a breakpoint) rather than write another layout component beside it.
  *
- * @children
+ * @content
  *
  * @example
  *   <main data-component="Page">
