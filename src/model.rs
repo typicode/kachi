@@ -90,9 +90,9 @@ mod tests {
                         "fixed": [],
                         "description": "A card.",
                         "variants": [
-                            { "name": "tone", "optional": true, "values": ["info", "danger"], "doc": "", "line": 3 }
+                            { "name": "tone", "attribute": "data-tone", "optional": true, "values": ["info", "danger"], "doc": "", "line": 3 }
                         ],
-                        "flags": [{ "name": "strong", "doc": "", "line": 4 }],
+                        "flags": [{ "name": "strong", "attribute": "data-strong", "doc": "", "line": 4 }],
                         "attrs": [{ "name": "id", "optional": false, "type": "string", "doc": "", "line": 5 }],
                         "slots": [
                             { "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "doc": "", "line": 6 }

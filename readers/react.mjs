@@ -1,0 +1,126 @@
+// Reads the JSON of `kachi json` and writes the design system as React components, in
+// TypeScript: a props type per component, and the function that renders it.
+//
+//   kachi json design | node readers/react.mjs > design.ts
+
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+// the version of kachi's JSON this reader understands
+const VERSION = 1;
+
+// a name as a key of a type: quoted when it is not an identifier (aria-label)
+const key = (name) => (/^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name));
+
+// info, danger -> "info" | "danger"
+const union = (values) => values.map((value) => JSON.stringify(value)).join(" | ");
+
+// the type of an attribute: string, number, boolean, or its values: lazy|eager
+const attrType = (type) => (["string", "number", "boolean"].includes(type) ? type : union(type.split("|")));
+
+// a text as a doc comment on its own line, or nothing when there is no text
+const docComment = (doc, indent = "") => (doc === "" ? "" : `${indent}/** ${doc.replaceAll("*/", "*\\/")} */\n`);
+
+// a field of a props type, with its text as a doc comment above it
+function field(name, optional, type, doc) {
+  return `${docComment(doc, "  ")}  ${key(name)}${optional ? "?" : ""}: ${type};\n`;
+}
+
+// A slot takes the props of its component, not an element: the host renders it, so nothing
+// else can go there.
+function slotField(slot) {
+  const props = `${slot.component}Props`;
+  if (!slot.multiple) return field(slot.name, slot.optional, props, slot.doc);
+  // several: an array; when the slot is required, with one of them at least
+  const type = slot.optional ? `readonly ${props}[]` : `readonly [${props}, ...${props}[]]`;
+  return field(slot.name, slot.optional, type, slot.doc);
+}
+
+// the HTML attributes React spells its own way
+const REACT_NAMES = {
+  "accept-charset": "acceptCharset", accesskey: "accessKey", allowfullscreen: "allowFullScreen", autocapitalize: "autoCapitalize",
+  autocomplete: "autoComplete", autocorrect: "autoCorrect", autofocus: "autoFocus", autoplay: "autoPlay", charset: "charSet",
+  class: "className", colspan: "colSpan", contenteditable: "contentEditable", crossorigin: "crossOrigin", datetime: "dateTime",
+  enctype: "encType", enterkeyhint: "enterKeyHint", fetchpriority: "fetchPriority", for: "htmlFor", formaction: "formAction",
+  formenctype: "formEncType", formmethod: "formMethod", formnovalidate: "formNoValidate", formtarget: "formTarget",
+  hreflang: "hrefLang", "http-equiv": "httpEquiv", inputmode: "inputMode", ismap: "isMap", maxlength: "maxLength",
+  minlength: "minLength", novalidate: "noValidate", playsinline: "playsInline", popovertarget: "popoverTarget",
+  popovertargetaction: "popoverTargetAction", readonly: "readOnly", referrerpolicy: "referrerPolicy", rowspan: "rowSpan",
+  spellcheck: "spellCheck", srclang: "srcLang", srcset: "srcSet", tabindex: "tabIndex", usemap: "useMap",
+};
+
+// an HTML attribute as a key of the object given to React: for -> htmlFor, aria-label -> "aria-label"
+const attribute = (name) => key(REACT_NAMES[name] ?? name);
+
+// a prop as the function reads it: props.tone, props["aria-label"]
+const read = (name) => (key(name) === name ? `props.${name}` : `props[${JSON.stringify(name)}]`);
+
+// a slot as a child of its host: the host renders the component, with the props the view gave
+function slotChild(slot) {
+  const prop = read(slot.name);
+  if (slot.multiple) {
+    // an array of elements needs keys; the place in the slot is the only one there is
+    const items = slot.optional ? `${prop}?` : prop;
+    return `${items}.map((item, index) => createElement(${slot.component}, { ...item, key: index }))`;
+  }
+  const element = `createElement(${slot.component}, ${prop})`;
+  return slot.optional ? `${prop} && ${element}` : element;
+}
+
+function componentType(component) {
+  let fields = "";
+  for (const variant of component.variants) fields += field(variant.name, variant.optional, union(variant.values), variant.doc);
+  // a flag is there or not: never required
+  for (const flag of component.flags) fields += field(flag.name, true, "boolean", flag.doc);
+  for (const attr of component.attrs) fields += field(attr.name, attr.optional, attrType(attr.type), attr.doc);
+  for (const slot of component.slots) fields += slotField(slot);
+  if (component.content === "any") fields += field("children", false, "ReactNode", component.contentDoc);
+  if (component.content === "text") fields += field("children", false, "string", component.contentDoc);
+  return `${docComment(component.description)}export type ${component.name}Props = {\n${fields}};\n`;
+}
+
+function componentFunction(component) {
+  // what the element carries: its name, what the selector fixes, then what the view chose
+  const attributes = [`"data-component": ${JSON.stringify(component.name)}`];
+  for (const fixed of component.fixed) attributes.push(`${attribute(fixed.name)}: ${JSON.stringify(fixed.value)}`);
+  for (const variant of component.variants) attributes.push(`${JSON.stringify(variant.attribute)}: ${read(variant.name)}`);
+  // a flag is an attribute with no value, or no attribute: React leaves out what is undefined
+  for (const flag of component.flags) attributes.push(`${JSON.stringify(flag.attribute)}: ${read(flag.name)} ? "" : undefined`);
+  for (const attr of component.attrs) attributes.push(`${attribute(attr.name)}: ${read(attr.name)}`);
+
+  // what the element holds: its slots in the order of their lines, or its content
+  const children = component.slots.map(slotChild);
+  if (component.content !== "none") children.push(read("children"));
+
+  const lines = [JSON.stringify(component.element), `{ ${attributes.join(", ")} }`, ...children];
+  const body = lines.map((line) => `    ${line},\n`).join("");
+  // a parameter nothing reads is an error under noUnusedParameters
+  const params = body.includes("props") ? `props: ${component.name}Props` : "";
+  // a component with hosts is rendered by them only: its function is not exported
+  const head = component.hosts.length === 0 ? `${docComment(component.description)}export function` : "function";
+  return `${head} ${component.name}(${params}): ReactElement {\n  return createElement(\n${body}  );\n}\n`;
+}
+
+// the whole design.ts, from the model kachi wrote
+export function react(model) {
+  if (model.version !== VERSION) {
+    throw new Error(`this reader understands version ${VERSION} of kachi's JSON, not version ${model.version}`);
+  }
+  const header = "// Written by kachi from the design system: do not edit.\n";
+  if (model.components.length === 0) return header;
+  // only what is used is imported: an unused import is an error under noUnusedLocals
+  const types = model.components.some((component) => component.content === "any") ? "ReactElement, ReactNode" : "ReactElement";
+  const imports = `import { createElement } from "react";\nimport type { ${types} } from "react";\n`;
+  const components = model.components.map((component) => `${componentType(component)}\n${componentFunction(component)}`);
+  return [header + imports, ...components].join("\n");
+}
+
+// run as a script: the JSON on the standard input, design.ts on the standard output
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    process.stdout.write(react(JSON.parse(readFileSync(0, "utf8"))));
+  } catch (error) {
+    console.error(`react: ${error.message}`);
+    process.exit(1);
+  }
+}
