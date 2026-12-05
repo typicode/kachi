@@ -14,6 +14,48 @@ pub struct Token {
     pub line: usize,
 }
 
+// what tokens.css holds, said in every error about its form
+const FORM: &str = "tokens.css holds :root { … } with the tokens and color-scheme, and :root[data-theme=\"dark\"] { color-scheme: dark; } for a theme a page forces";
+
+// something in tokens.css that is not a form kachi reads
+fn syntax_error(line: usize, problem: &str) -> Diag {
+    Diag::new("tokens.css", line, "tokens-syntax", problem, FORM)
+}
+
+// :root[data-theme="dark"]: the rule of a theme a page forces
+fn is_theme(prelude: &str) -> bool {
+    let Some(value) = prelude.strip_prefix(":root[data-theme=").and_then(|rest| rest.strip_suffix("]")) else {
+        return false;
+    };
+    // the name in quotes, single or double: letters, digits and hyphens
+    let name = value
+        .strip_prefix('"')
+        .and_then(|rest| rest.strip_suffix('"'))
+        .or_else(|| value.strip_prefix('\'').and_then(|rest| rest.strip_suffix('\'')));
+    match name {
+        Some(name) => !name.is_empty() && name.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '-'),
+        None => false,
+    }
+}
+
+// the properties a doc comment lists: /** @for padding, gap */
+// None for a comment that has no @for
+fn read_for(text: &str, line: usize) -> Option<Vec<String>> {
+    // the last @for of the comment is the one that holds
+    let names = doc_lines(text, line)?
+        .iter()
+        .rev()
+        .find_map(|doc| doc.text.strip_prefix("@for").map(|names| names.to_string()))?;
+    // a list, written as in CSS: commas, with or without spaces around them
+    let properties = names
+        .split(',')
+        .map(|name| name.trim().to_string())
+        // an empty @for, or two commas in a row, name no property
+        .filter(|name| !name.is_empty())
+        .collect();
+    Some(properties)
+}
+
 // the errors found while reading the CSS are added to diags
 pub fn parse_tokens(src: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
     let mut tokens = Vec::new();
@@ -25,29 +67,28 @@ pub fn parse_tokens(src: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
         }
     };
     for item in items {
-        // the tokens are in the rules of tokens.css: :root { … }
-        let Item::Block { items, .. } = item else {
-            continue;
+        let (prelude, line, items) = match item {
+            Item::Comment { .. } => continue,
+            Item::Declaration { property, line, .. } => {
+                diags.push(syntax_error(line, &format!("{property}: a declaration outside a rule")));
+                continue;
+            }
+            Item::Block { prelude, line, items } => (prelude, line, items),
         };
+        // the tokens are in :root; a theme's rule only says which color scheme it is
+        let root = prelude == ":root";
+        if !root && !is_theme(&prelude) {
+            diags.push(syntax_error(line, &format!("{prelude}: not a rule of tokens.css")));
+            continue;
+        }
         // the properties of the last @for comment: they hold until the next one, in the same rule
         let mut properties: Vec<String> = Vec::new();
         for item in items {
             match item {
                 // a group starts with a doc comment: /** @for padding, gap */
                 Item::Comment { text, line } => {
-                    let Some(lines) = doc_lines(&text, line) else {
-                        continue;
-                    };
-                    for doc in lines {
-                        if let Some(names) = doc.text.strip_prefix("@for") {
-                            // a list, written as in CSS: commas, with or without spaces around them
-                            properties = names
-                                .split(',')
-                                .map(|name| name.trim().to_string())
-                                // an empty @for, or two commas in a row, name no property
-                                .filter(|name| !name.is_empty())
-                                .collect();
-                        }
+                    if let Some(found) = read_for(&text, line) {
+                        properties = found;
                     }
                 }
                 // a token is a custom property: --space-sm: 8px;
@@ -55,13 +96,27 @@ pub fn parse_tokens(src: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
                     property,
                     value,
                     line,
-                } if property.starts_with("--") => tokens.push(Token {
-                    name: property,
-                    value,
-                    properties: properties.clone(),
-                    line,
-                }),
-                _ => {}
+                } if property.starts_with("--") => {
+                    if root {
+                        tokens.push(Token {
+                            name: property,
+                            value,
+                            properties: properties.clone(),
+                            line,
+                        });
+                    } else {
+                        // one value per token: light-dark() gives a color for each scheme
+                        diags.push(syntax_error(line, &format!("{property}: a token in a theme's rule")));
+                    }
+                }
+                // what makes light-dark() choose: the page's scheme, or the one a theme forces
+                Item::Declaration { property, .. } if property == "color-scheme" => {}
+                Item::Declaration { property, line, .. } => {
+                    diags.push(syntax_error(line, &format!("{property}: not a token, and not color-scheme")));
+                }
+                Item::Block { prelude, line, .. } => {
+                    diags.push(syntax_error(line, &format!("{prelude}: a rule inside a rule")));
+                }
             }
         }
     }
@@ -147,6 +202,27 @@ mod tests {
         assert_eq!(tokens[2].properties, ["font-family"]);
         assert_eq!(tokens[2].line, 5);
         assert_eq!(tokens[3].value, "url(data:image/svg+xml;utf8,x)");
+    }
+
+    #[test]
+    fn reads_the_theme() {
+        let src = ":root {\n  color-scheme: light dark;\n  /** @for gap */\n  --a: 1px;\n}\n\n:root[data-theme=\"dark\"] {\n  color-scheme: dark;\n}\n:root[data-theme='high-contrast'] { color-scheme: dark; }\n";
+        assert_eq!(parse(src).len(), 1);
+    }
+
+    #[test]
+    fn refuses_what_is_not_a_form_of_tokens_css() {
+        let src = "body {\n  margin: 0;\n}\n:root {\n  margin: 0;\n  & a { gap: 0; }\n}\n:root[data-theme=\"dark\"] {\n  --a: 1px;\n}\n:root[data-theme=dark] {}\n@media print { :root { --b: 1px; } }\n";
+        let mut diags = Vec::new();
+        let tokens = parse_tokens(src, &mut diags);
+        assert_eq!(tokens.len(), 0);
+        let lines: Vec<usize> = diags.iter().map(|diag| diag.line).collect();
+        assert_eq!(lines, [1, 5, 6, 9, 11, 12]);
+        assert!(diags.iter().all(|diag| diag.code == "tokens-syntax"));
+        assert_eq!(diags[0].message, "body: not a rule of tokens.css");
+        assert_eq!(diags[1].message, "margin: not a token, and not color-scheme");
+        assert_eq!(diags[2].message, "& a: a rule inside a rule");
+        assert_eq!(diags[3].message, "--a: a token in a theme's rule");
     }
 
     #[test]

@@ -48,7 +48,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 
 - `tokens.css` : obligatoire.
 - `components/*.css` : un fichier par composant ; le reste du dossier est ignoré.
-- `global.css`, `index.css` : pas lus, à décider.
+- `global.css`, `index.css` : n'existent pas dans kachi (voir « Thème » et « Feuille de style »).
 - Fichier illisible : `kachi: <chemin>: <erreur>`, code 2, pas de panic.
 
 ## Tokens
@@ -123,6 +123,21 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, un événement inconnu est refusé.
 - Limites : `@attr checked`/`value` sans `onChange` passé reste accepté par les types et donne un champ en lecture seule (avertissement de React). Un élément vide (`input`) avec `@content` n'est pas refusé. Pas de sortie `.js`.
 
+## Thème et `tokens.css` borné
+
+- Écart avec jig : pas de `global.css`. Son seul contenu dans l'exemple était le thème, qui va avec les tokens qui en dépendent (`light-dark()`).
+- `tokens.css` était le dernier fichier non borné : tout ce qui n'était pas un token passait en silence. Maintenant (`tokens-syntax`) :
+  - `:root { … }` : des tokens (`--x`), `color-scheme`, des commentaires.
+  - `:root[data-theme="dark"] { color-scheme: dark; }` : un thème forcé par la page. Pas de token dedans : une valeur par token, `light-dark()` donne une couleur par schéma.
+  - Rien d'autre : pas d'autre sélecteur, pas de règle imbriquée, pas d'at-rule.
+- Vérifié dans un navigateur : `data-theme="dark"` sur la racine change bien les couleurs.
+- Questions ouvertes :
+  - `body` (police, fond, marge) et le reset (`box-sizing`) restent au CSS de la page. À revoir en branchant kachi dans une vraie application : un fichier global manque-t-il vraiment ?
+  - Un thème qui change autre chose qu'une couleur (un espacement) n'a pas de forme.
+  - Les `@font-face` partagés n'ont pas de place.
+  - Les thèmes ne sont pas dans le JSON.
+  - Un token déclaré deux fois n'est pas signalé.
+
 ## Feuille de style (`kachi css`)
 
 - Écart avec jig : pas d'`index.css` écrit à la main puis vérifié. Il se déduit des fichiers, donc kachi l'écrit : rien à vérifier, il ne peut pas être faux.
@@ -132,7 +147,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Comme `kachi json` : rien n'est écrit s'il y a une erreur.
 - `load` rend un tuple `(Sources, Model)` : `check` et `json` prennent le modèle, `css` les fichiers.
 - Vérifié à la main dans un navigateur : une page faite de `design.ts` (rendu par `react-dom/server`) et de `design.css` s'affiche, les couches sont lues (1 règle + 44).
-- Pas fait : `global.css` (pas de police sur la page pour l'instant), minification, `kachi css` ne lit pas le fichier de sortie lui-même (le `@layer a, b;` n'est pas une forme que `read_css` accepte).
+- Pas fait : minification ; `kachi css` ne lit pas le fichier de sortie lui-même (le `@layer a, b;` n'est pas une forme que `read_css` accepte).
 
 ## Événements (`@event`) : à rediscuter
 
