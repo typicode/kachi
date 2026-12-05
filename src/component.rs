@@ -12,7 +12,7 @@ const TAGS: [&str; 7] = [
 ];
 
 // fullWidth -> data-full-width: the attribute a variant or a flag is written as
-pub fn attribute_of(name: &str) -> String {
+fn attribute_of(name: &str) -> String {
     let mut attribute = String::from("data-");
     for letter in name.chars() {
         if letter.is_ascii_uppercase() {
@@ -494,6 +494,12 @@ mod tests {
     // the same, from the doc comment alone: the rule of Card is added after it
     fn parse(doc: &str) -> (Component, Vec<&'static str>) {
         parse_file(&format!("{doc}section[data-component=\"Card\"] {{\n}}\n"))
+    }
+
+    #[test]
+    fn writes_a_name_as_an_attribute() {
+        assert_eq!(attribute_of("tone"), "data-tone");
+        assert_eq!(attribute_of("fullWidth"), "data-full-width");
     }
 
     #[test]

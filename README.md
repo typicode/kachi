@@ -134,7 +134,7 @@ kachi json design | node readers/react.mjs > design.ts
 
 ```ts
 import { createElement } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 
 /** A framed block of content. */
 export type CardProps = {
@@ -152,18 +152,6 @@ export function Card(props: CardProps): ReactElement {
     { "data-component": "Card", "data-tone": props.tone, "data-strong": props.strong ? "" : undefined, id: props.id },
     props.header && createElement(CardHeader, props.header),
     props.bodies.map((item, index) => createElement(CardBody, { ...item, key: index })),
-  );
-}
-
-export type CardBodyProps = {
-  children: ReactNode;
-};
-
-function CardBody(props: CardBodyProps): ReactElement {
-  return createElement(
-    "div",
-    { "data-component": "CardBody" },
-    props.children,
   );
 }
 ```

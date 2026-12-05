@@ -94,8 +94,10 @@ function componentFunction(component) {
 
   const lines = [JSON.stringify(component.element), `{ ${attributes.join(", ")} }`, ...children];
   const body = lines.map((line) => `    ${line},\n`).join("");
-  // a parameter nothing reads is an error under noUnusedParameters
-  const params = body.includes("props") ? `props: ${component.name}Props` : "";
+  // only the name and the fixed attributes are not read from the props; a parameter nothing
+  // reads is an error under noUnusedParameters
+  const reads = attributes.length > 1 + component.fixed.length || children.length > 0;
+  const params = reads ? `props: ${component.name}Props` : "";
   // a component with hosts is rendered by them only: its function is not exported
   const head = component.hosts.length === 0 ? `${docComment(component.description)}export function` : "function";
   return `${head} ${component.name}(${params}): ReactElement {\n  return createElement(\n${body}  );\n}\n`;
