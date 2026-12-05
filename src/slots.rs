@@ -95,7 +95,7 @@ mod tests {
         let mut components = Vec::new();
         for (name, tags) in files {
             let file = format!("components/{name}.css");
-            let src = format!("/**\n{tags}\n */\n");
+            let src = format!("/**\n{tags}\n */\ndiv[data-component=\"{name}\"] {{\n}}\n");
             components.push(parse_component(&file, &src, &mut diags));
         }
         assert_eq!(diags.len(), 0);
