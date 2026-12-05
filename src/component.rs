@@ -121,8 +121,7 @@ pub struct Component {
     // the line of @host, for the errors about it: not in the JSON
     #[serde(skip)]
     pub host_line: usize,
-    // not checked against the doc comment yet: the next step does
-    #[allow(dead_code)]
+    // the attributes the CSS styles, checked against the doc comment: not in the JSON
     #[serde(skip)]
     pub styled: Vec<Styled>,
 }

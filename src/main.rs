@@ -8,6 +8,7 @@ mod doc;
 mod model;
 mod slots;
 mod sources;
+mod style;
 mod suggest;
 mod tokens;
 

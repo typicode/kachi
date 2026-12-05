@@ -4,6 +4,7 @@ use crate::component::{Component, parse_component};
 use crate::diag::Diag;
 use crate::slots::check_slots;
 use crate::sources::Sources;
+use crate::style::check_styles;
 use crate::tokens::{Token, check_tokens, parse_tokens};
 
 // what kachi understood of the design system: written as JSON by kachi json
@@ -23,7 +24,13 @@ pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
     diags.append(&mut check_tokens(&tokens));
     let mut components = Vec::new();
     for file in &sources.components {
-        components.push(parse_component(&file.file, &file.source, diags));
+        let before = diags.len();
+        let component = parse_component(&file.file, &file.source, diags);
+        // the doc comment and the CSS are compared when both are read without error
+        if diags.len() == before {
+            check_styles(&component, diags);
+        }
+        components.push(component);
     }
     // what links several components is checked once they are all read
     check_slots(&components, diags);
@@ -59,7 +66,7 @@ mod tests {
         let sources = sources(&[
             (
                 "components/Card.css",
-                "/**\n * A card.\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n * @slot header? CardHeader\n */\nsection[data-component=\"Card\"] {\n}\n",
+                "/**\n * A card.\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n * @slot header? CardHeader\n */\nsection[data-component=\"Card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"], &[data-strong] { gap: 0; }\n}\n",
             ),
             ("components/CardHeader.css", "/**\n * @host Card\n * @content text\n */\nh2[data-component=\"CardHeader\"] {\n}\n"),
         ]);
