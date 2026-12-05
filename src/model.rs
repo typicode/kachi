@@ -6,6 +6,7 @@ use crate::slots::check_slots;
 use crate::sources::Sources;
 use crate::style::check_styles;
 use crate::tokens::{Token, check_tokens, parse_tokens};
+use crate::vars::check_vars;
 
 // what kachi understood of the design system: written as JSON by kachi json
 #[derive(Serialize)]
@@ -26,9 +27,10 @@ pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
     for file in &sources.components {
         let before = diags.len();
         let component = parse_component(&file.file, &file.source, diags);
-        // the doc comment and the CSS are compared when both are read without error
+        // the comment, the CSS and the tokens are compared when the file is read without error
         if diags.len() == before {
             check_styles(&component, diags);
+            check_vars(&component, &tokens, diags);
         }
         components.push(component);
     }

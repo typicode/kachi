@@ -52,7 +52,7 @@ phase 5 (fait : `cssparser`).
 - [x] 18. Lire la règle racine `span[data-component="Badge"]` : élément (`element` dans le JSON), nom, attributs fixes (`fixed`). Le nom : majuscule au début, lettres et chiffres seulement, et le même que le fichier. Une seule règle par composant : closures, `Result` rendu par `read_css`.
 - [x] 19. Relever les styles `&[data-tone="info"]`, `&[data-strong]`, `&:not([data-tone])` ; les autres formes de sélecteur imbriqué sont bornées (`style-syntax`). Pas dans le JSON pour l'instant : `Result<_, &str>`, `ok_or`, récursion.
 - [x] 20. Vérification croisée : chaque valeur déclarée a un style, chaque `data-*` stylé est déclaré, avec une valeur qui existe ; un `@attr` n'est pas aussi fixé dans le sélecteur : module `style`, closure `mut`, `if let … else if`.
-- [ ] 21. Relever les `var(--x)` : le token existe, et son `@for` couvre la propriété.
+- [x] 21. Relever les `var(--x)` : le token existe, et son `@for` couvre la propriété. Pas de valeur de repli, pas de propriété locale (pour l'instant) : module `vars`, `matches!`, `while let`.
 
 ## Phase 6 : le projet entier
 

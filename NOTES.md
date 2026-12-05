@@ -26,6 +26,10 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `wrong-style` : le style ne va pas avec ce qui est déclaré : variant sans valeur (`&[data-tone]`), `&:not([data-tone])` sur un variant obligatoire, flag avec une valeur.
 - `unstyled` : une valeur de `@variant` ou un `@flag` sans style.
 - `fixed-attr` : un `@attr` déjà fixé dans le sélecteur.
+- `unknown-token` : `var(--x)` qui n'est ni un token ni un `@property` du fichier (did you mean).
+- `token-not-for` : un token dans une propriété que son `@for` ne liste pas ; le fix cite les tokens faits pour cette propriété.
+- `var-syntax` : un `var()` qui n'est pas `var(--nom)` : valeur de repli (`var(--x, 8px)`), vide, pas un nom.
+- `local-property` : une propriété personnalisée déclarée dans un composant (`--card-gap: 8px;`).
 - `wrong-name` : le nom dans le sélecteur n'est pas celui du fichier.
 - `token-without-for` : token sans `@for` au-dessus de lui.
 - `unknown-tag` : tag inconnu dans un commentaire de doc (`@varient`) ; propose le plus proche à 2 lettres près.
@@ -80,6 +84,11 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Nom → attribut : `tone` → `data-tone`, `fullWidth` → `data-full-width`.
 - Seuls les `data-*` sont comparés ; `&[aria-selected="true"]` et autres : pas vérifiés (à décider).
 - Toute valeur d'un variant doit avoir un style, même le look « de base » (comme jig). Un `:not([data-tone="info"])` ne compte pas comme style de `info` ; un `:not([data-strong])` compte comme style du flag.
+- `var()` (`src/vars.rs`) : relevés dans toutes les déclarations du fichier, à toute profondeur (`calc(var(--a) * 2)`, `@media`, `@keyframes`). Pas dans une chaîne ni dans `url()`.
+- Pas de valeur de repli : un token a toujours une valeur.
+- Propriétés locales refusées pour l'instant : elles permettraient de contourner le `@for` (`--pad: var(--color-fg); padding: var(--pad)`). À décider : les lire et suivre l'indirection, ou rester sans.
+- `@property --progress` à côté de la règle : utilisable en `var()` dans ce fichier seulement, sans contrôle de propriété. (jig : global à la page.)
+- Pas fait : `var()` dans les valeurs de `tokens.css` (un token qui en cite un autre) ; valeur littérale là où des tokens existent (`padding: 13px`).
 - Pas fait : valeurs d'un variant mal formées ou en double ; un variant ou flag dont l'attribut est fixé dans le sélecteur.
 
 ## JSON
@@ -103,9 +112,10 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `src/tokens.rs` : `Token`, `parse_tokens`, `check_tokens`, les tests.
 - `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Count`, `parse_component` ; `read_tag` lit une ligne de tag et rend `Result<(), Diag>` (opérateur `?`) ; les tests.
 - `src/slots.rs` : `check_slots`, les liens slot/host entre composants.
-- `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend `Result<Vec<Item>, Diag>` (`Item` : `Comment`, `Declaration`, `Block`) ; `read_selector` lit `element[attr="valeur"]…`, `read_styled` un sélecteur imbriqué (`&[…]:hover`) et rend les attributs stylés (`Styled`).
+- `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend `Result<Vec<Item>, Diag>` (`Item` : `Comment`, `Declaration`, `Block`) ; `read_selector` lit `element[attr="valeur"]…`, `read_vars` les `var(--x)` d'une valeur, `read_styled` un sélecteur imbriqué (`&[…]:hover`) et rend les attributs stylés (`Styled`).
 - `src/doc.rs` : `doc_lines`, les lignes d'un `/** … */`.
 - `src/style.rs` : `check_styles`, le commentaire comparé au CSS.
+- `src/vars.rs` : `check_vars`, les `var()` comparés à `tokens.css`.
 - `src/diag.rs` : `Diag`, une erreur et son affichage ; `Diag::new` pour en créer une.
 - `src/suggest.rs` : `distance` entre deux mots, `did_you_mean`.
 
