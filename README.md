@@ -200,4 +200,6 @@ import { Card } from "./design";
 ```
 
 An `@event click` is an `onClick` prop, typed as React types it for the element.
-[example/design](example/design) is a design system to try kachi on.
+[example/design](example/design) is a design system to try kachi on, and
+[example/app](example/app) a small Vite and React application that uses it: `npm install`, then
+`npm run dev`.

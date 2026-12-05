@@ -123,6 +123,21 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, un événement inconnu est refusé.
 - Limites : `@attr checked`/`value` sans `onChange` passé reste accepté par les types et donne un champ en lecture seule (avertissement de React). Un élément vide (`input`) avec `@content` n'est pas refusé. Pas de sortie `.js`.
 
+## Ce que l'application a montré (`example/app`)
+
+- Vite 8 + React 19 + tsc 7, réglages stricts. `npm run design` lance `kachi css` et `kachi json | react.mjs` ; `dev`, `typecheck` et `build` le lancent d'abord. Les deux fichiers générés ne sont pas commités.
+- Ce qui marche sans rien ajouter : les types (aucune erreur du premier coup), les événements (saisie, case à cocher, select, envoi du formulaire), le thème (`data-theme` sur la racine), les slots (tableau, carte). Aucun avertissement de React.
+- Ce qui manque, par ordre d'importance :
+  1. `ProgressBar` reste vide : son remplissage est `--progress`, un `@property` posé par `style="--progress: 40"` dans son `@example`. Aucune prop ne peut le poser. jig avait des props typées d'après `syntax` (`<number>`, `<length>`). C'est le seul composant de l'exemple qui ne marche pas.
+  2. Le reset et le `body` : `src/page.css` a dû écrire `box-sizing`, la marge, la police, le fond et la couleur (12 lignes), avec des `var(--color-bg)` que kachi ne vérifie pas. L'aspect des composants dépend donc d'un fichier hors du design system : la question de `global.css` est réelle.
+  3. Modifier un CSS demande de relancer `npm run design` : pas de rechargement à chaud. C'est le rôle d'un plugin Vite.
+  4. `event.currentTarget.value as Priority` dans le `onChange` du select : le `onValueChange` typé de jig évitait ce `as`.
+  5. Les slots multiples prennent `key: index` : si la liste change d'ordre, React confond les lignes. jig avait `Keyed` (une `key` donnée par la vue).
+  6. Les slots en objets sont verbeux pour un tableau : `cells: [{ children: … }]` à chaque cellule.
+  7. Une case à cocher seule n'a pas de nom accessible ; rien ne l'exige.
+- Le CSS de la page, hors couche, gagne sur les couches de kachi : voulu pour `body`, mais une vue peut aussi écraser un composant par là.
+- `.claude/launch.json` : lance le serveur de l'application pour l'aperçu.
+
 ## Tests d'intégration (`tests/cli.rs`)
 
 - Un fichier dans `tests/` est un programme à part : il ne voit pas l'intérieur de kachi, seulement le binaire, comme un utilisateur.
