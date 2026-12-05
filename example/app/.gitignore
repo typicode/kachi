@@ -1,0 +1,5 @@
+node_modules
+dist
+# written by kachi from ../design: npm run design
+src/design.css
+src/design.ts
