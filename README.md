@@ -123,5 +123,86 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 
 `content` is `none`, `any` or `text`. `fixed` holds the attributes written in the selector, as `{ "name": "type", "value": "checkbox" }`.
 
+## React types
+
+A reader of the JSON, in JavaScript, with no dependency:
+
+```
+kachi json design | node readers/react-types.mjs > design.d.ts
+```
+
+```ts
+/** A framed block of content. */
+export type CardProps = {
+  /** The severity. */
+  tone: "info" | "danger";
+  strong?: boolean;
+  header?: CardHeaderProps;
+  bodies: readonly [CardBodyProps, ...CardBodyProps[]];
+};
+export declare function Card(props: CardProps): ReactElement;
+```
+
+A slot takes the props of its component: the host renders it. A component with `@host` has
+props and no function.
+
+## React components (planned)
+
+Not built yet. The reader will write one `design.ts`, the types above with the functions
+themselves:
+
+```ts
+import { createElement } from "react";
+import type { ReactElement, ReactNode } from "react";
+
+/** A framed block of content. */
+export type CardProps = {
+  /** The severity. */
+  tone: "info" | "danger";
+  strong?: boolean;
+  id?: string;
+  header?: CardHeaderProps;
+  bodies: readonly [CardBodyProps, ...CardBodyProps[]];
+};
+
+export function Card(props: CardProps): ReactElement {
+  return createElement(
+    "section",
+    {
+      "data-component": "Card",
+      "data-tone": props.tone,
+      "data-strong": props.strong ? "" : undefined,
+      id: props.id,
+    },
+    props.header && createElement(CardHeader, props.header),
+    ...props.bodies.map((body) => createElement(CardBody, body)),
+  );
+}
+
+export type CardBodyProps = {
+  children: ReactNode;
+};
+
+// Not exported: only Card renders it.
+function CardBody(props: CardBodyProps): ReactElement {
+  return createElement("div", { "data-component": "CardBody" }, props.children);
+}
+```
+
+A view imports it and cannot write a component another way than the design system allows:
+
+```tsx
+import { Card } from "./design";
+
+<Card tone="info" header={{ children: "Invoice 42" }} bodies={[{ children: "Paid." }]} />
+```
+
+```html
+<section data-component="Card" data-tone="info">
+  <h2 data-component="CardHeader">Invoice 42</h2>
+  <div data-component="CardBody">Paid.</div>
+</section>
+```
+
 Work in progress: `index.css` and `global.css` are not read yet.
 [example/design](example/design) is a design system to try kachi on.

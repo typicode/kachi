@@ -8,11 +8,12 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `kachi json [dir]` : écrit le modèle en JSON sur la sortie standard. S'il y a des erreurs : les erreurs, pas de JSON, code 1.
 - Autre commande ou rien : message d'usage, code 2.
 - `check` sans erreur : `ok: 43 components, 30 tokens`, code 0.
-- Avec erreurs : chacune sur deux lignes, puis `N error(s)`, code 1.
+- Avec erreurs : chacune sur trois lignes, une ligne vide entre elles, puis `N errors` (`1 error`), code 1.
 
 ## Erreurs
 
-- Format : `fichier:ligne  message [code]` puis `  fix: …`.
+- Format : `fichier:ligne`, puis `  error  message  [code]`, puis `  fix    …`.
+- Couleurs seulement si la sortie d'erreur est un terminal et que `NO_COLOR` n'est pas défini.
 - `css-syntax` : CSS que kachi ne sait pas lire : bloc, chaîne, commentaire ou parenthèse non fermés, `}` en trop, ni déclaration ni règle (`color red;`, `color red: blue;`, `@import "a.css";`).
 - Une seule `css-syntax` par fichier, et rien d'autre n'est lu dans ce fichier. Si quelque chose n'est pas fermé, c'est lui qui est signalé (le plus à l'intérieur).
 - Limite : un composant en erreur de syntaxe n'a plus ni slot ni host, donc les liens slot/host des autres fichiers peuvent se plaindre aussi.
@@ -104,6 +105,17 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Les styles ne sont pas dans le JSON (décision à revoir si un lecteur en a besoin).
 - Le format découle des `struct` (`derive(Serialize)`) : changer une `struct` change le format.
 
+## Lecteur React (`readers/react-types.mjs`)
+
+- JS sans dépendance, Node via mise (`mise.toml` du projet). Lit le JSON sur l'entrée standard, écrit un `.d.ts`.
+- Par composant : `export type CardProps = { … }` ; `export declare function Card(…)` seulement s'il n'a pas de `@host`.
+- Variant → union de chaînes ; flag → `boolean` toujours optionnel ; attr → `string`/`number`/`boolean` ou union (`lazy|eager`) ; nom avec tiret entre guillemets.
+- Slot → les props du composant du slot (pas un élément React : tsc ne sait pas vérifier le type d'un élément JSX). Plusieurs : tableau ; obligatoire et plusieurs : au moins un (`readonly [T, ...T[]]`).
+- `@content` → `children: ReactNode` ; `@content text` → `children: string`. Obligatoire dans les deux cas.
+- Refuse une `version` du JSON qu'il ne connaît pas.
+- Tests : `mise exec -- node --test readers/`. Vérifié à la main avec tsc 5.9 (celui de jig) sur `example/design` : bons usages acceptés, mauvais refusés.
+- Pas fait : les composants eux-mêmes (le code qui rend le HTML) ; il leur faudra l'attribut (`data-tone`) dans le JSON. `element` et `fixed` ne servent pas encore aux types.
+
 ## Code
 
 - `src/main.rs` : les paramètres, `load` (lit, vérifie, s'arrête s'il y a des erreurs), `check`, `json`.
@@ -117,7 +129,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `src/doc.rs` : `doc_lines`, les lignes d'un `/** … */`.
 - `src/style.rs` : `check_styles`, le commentaire comparé au CSS.
 - `src/vars.rs` : `check_vars`, les `var()` comparés à `tokens.css`.
-- `src/diag.rs` : `Diag`, une erreur et son affichage ; `Diag::new` pour en créer une.
+- `src/diag.rs` : `Diag`, une erreur ; `Diag::new` pour en créer une, `render` pour l'afficher (avec ou sans couleurs), `summary` pour la dernière ligne.
 - `src/suggest.rs` : `distance` entre deux mots, `did_you_mean`.
 
 ## Direction

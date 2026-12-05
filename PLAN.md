@@ -43,8 +43,8 @@ phase 5 (fait : `cssparser`).
 - [x] 15. `kachi json [dir]` écrit en JSON ce que kachi a compris (tokens, composants : variants,
   flags, attrs, children, parents) : premières dépendances (`serde`, `serde_json`),
   `derive(Serialize)`, `struct Model`. Avec `"version": 1`. S'il y a des erreurs : pas de JSON, code 1.
-- [ ] 16. Un premier lecteur en JS : générer les types React à partir du format. (Possible
-  maintenant : l'élément est dans le JSON.)
+- [x] 16. Un premier lecteur en JS : `readers/react-types.mjs` génère les types React à partir du
+  format (`kachi json design | node readers/react-types.mjs`). Sans dépendance, tests avec `node --test`.
 
 ## Phase 5 : le CSS d'un composant
 
@@ -60,6 +60,18 @@ phase 5 (fait : `cssparser`).
 - [x] 23. Les slots : cohérence entre `@slot` et `@host` (fait en avance, avec la revue du vocabulaire : `@slot`, `@host` au lieu de `@parent`, `Card|Dialog`, `type`, `children` en simple mot) : module `slots`, durée de vie `'a`, `#[serde(skip)]`.
 - [ ] 24. `global.css` : à décider. Dans jig, une seule règle : il ne style aucun composant.
 - [ ] 25. Lancer kachi sur `example/design` (copie adaptée de celui de jig) : tests d'intégration.
+
+## Publication (npm)
+
+Le paquet `kachi` liste un paquet par plateforme en `optionalDependencies` ; chacun contient le
+binaire et déclare `os` et `cpu`. Un script `bin` trouve le binaire installé et le lance.
+
+- [x] P1. Le paquet de plateforme de ce Mac : `npm/darwin-arm64`, binaire copié à la main.
+- [ ] P2. Le paquet principal `npm/kachi` et son script `bin/kachi.js`.
+- [ ] P3. Essai en local : installer les deux paquets dans un dossier vide, lancer `npx kachi check`.
+- [ ] P4. Les autres plateformes : darwin-x64, linux-x64 (musl), win32-x64.
+- [ ] P5. Un workflow GitHub qui compile chaque cible à chaque tag `v*`.
+- [ ] P6. Le workflow publie sur npm ; un seul numéro de version pour `Cargo.toml` et les paquets.
 
 ## Phase 7 : plus tard
 
