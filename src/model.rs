@@ -6,6 +6,7 @@ use crate::slots::check_slots;
 use crate::sources::Sources;
 use crate::style::check_styles;
 use crate::tokens::{Token, check_tokens, parse_tokens};
+use crate::values::{check_registered, check_values};
 use crate::vars::check_vars;
 
 // what kachi understood of the design system: written as JSON by kachi json
@@ -31,11 +32,13 @@ pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
         if diags.len() == before {
             check_styles(&component, diags);
             check_vars(&component, &tokens, diags);
+            check_values(&component, &tokens, diags);
         }
         components.push(component);
     }
     // what links several components is checked once they are all read
     check_slots(&components, diags);
+    check_registered(&components, diags);
     Model {
         version: 1,
         tokens,
@@ -94,6 +97,7 @@ mod tests {
                         ],
                         "flags": [{ "name": "strong", "attribute": "data-strong", "doc": "", "line": 4 }],
                         "attrs": [{ "name": "id", "optional": false, "type": "string", "doc": "", "line": 5 }],
+                        "values": [],
                         "events": [],
                         "slots": [
                             { "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "doc": "", "line": 6 }
@@ -111,6 +115,7 @@ mod tests {
                         "variants": [],
                         "flags": [],
                         "attrs": [],
+                        "values": [],
                         "events": [],
                         "slots": [],
                         "content": "text",

@@ -14,6 +14,7 @@ const component = (fields) => ({
   variants: [],
   flags: [],
   attrs: [],
+  values: [],
   events: [],
   slots: [],
   content: "none",
@@ -92,6 +93,17 @@ test("writes an event as a handler, typed for the element", () => {
   assert.match(out, /import type \{ ComponentProps, ReactElement \} from "react";/);
   assert.match(out, /  \/\*\* When pressed\. \*\/\n  onClick\?: ComponentProps<"button">\["onClick"\];\n  onKeyDown\?: ComponentProps<"button">\["onKeyDown"\];\n/);
   assert.match(out, /\{ "data-component": "Button", onClick: props\.onClick, onKeyDown: props\.onKeyDown \},/);
+});
+
+test("writes a value as a custom property in the style", () => {
+  const values = [
+    { name: "progress", property: "--progress", optional: false, type: "number", doc: "How far.", line: 3 },
+    { name: "maxWidth", property: "--max-width", optional: true, type: "number", doc: "", line: 4 },
+  ];
+  const out = react({ version: 1, tokens: [], components: [component({ values })] });
+  assert.match(out, /import type \{ CSSProperties, ReactElement \} from "react";/);
+  assert.match(out, /  \/\*\* How far\. \*\/\n  progress: number;\n  maxWidth\?: number;\n/);
+  assert.match(out, /\{ "data-component": "Card", style: \{ "--progress": props\.progress, "--max-width": props\.maxWidth \} as CSSProperties \},/);
 });
 
 test("knows every event kachi knows", () => {

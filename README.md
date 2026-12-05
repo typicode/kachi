@@ -72,6 +72,8 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - `@variant tone info|danger`, `@variant size? sm|lg`.
 - `@flag strong`: present or absent.
 - `@attr value string`, `@attr placeholder? string`.
+- `@value progress number`: a free value given to each instance, written on the element as the
+  custom property `--progress`. `number` is the only type for now.
 - `@event click`: an event of its element a view can listen to; any other is refused. kachi knows
   the common ones: `click`, `dblclick`, `contextmenu`, `mouse…` and `pointer…` (`down`, `up`,
   `move`, `enter`, `leave`), `pointercancel`, `keydown`, `keyup`, `focus`, `blur`, `change`,
@@ -94,6 +96,9 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
   (`@variant tone` is `data-tone`, `@flag fullWidth` is `data-full-width`), and every `data-*`
   styled is declared, with a value that exists. `&:not([data-tone])` needs `tone` to be optional.
 - An attribute fixed in the selector is not also an `@attr`.
+- A `@value progress` has its `@property --progress` beside the rule, with a number as its syntax,
+  and a `var(--progress)` reads it. Its name is not a token's, and a `@property` is registered by
+  one component only: it is global to the page.
 - `tokens.css` holds `:root` with the tokens and `color-scheme`, and a `:root[data-theme="dark"]`
   rule with `color-scheme` for each theme a page forces. Nothing else.
 - Every token has a `@for` comment above it.
@@ -120,8 +125,9 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
     "variants": [{ "name": "tone", "attribute": "data-tone", "optional": false, "values": ["info", "danger"], "doc": "The severity.", "line": 3 }],
     "flags": [{ "name": "strong", "attribute": "data-strong", "doc": "", "line": 4 }],
     "attrs": [{ "name": "id", "optional": true, "type": "string", "doc": "", "line": 5 }],
-    "events": [{ "name": "click", "doc": "", "line": 6 }],
-    "slots": [{ "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "doc": "", "line": 7 }],
+    "values": [{ "name": "progress", "property": "--progress", "optional": false, "type": "number", "doc": "", "line": 6 }],
+    "events": [{ "name": "click", "doc": "", "line": 7 }],
+    "slots": [{ "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "doc": "", "line": 8 }],
     "content": "none", "contentDoc": "", "hosts": []
   }]
 }
@@ -199,7 +205,8 @@ import { Card } from "./design";
 </section>
 ```
 
-An `@event click` is an `onClick` prop, typed as React types it for the element.
+An `@event click` is an `onClick` prop, typed as React types it for the element. A
+`@value progress number` is a `progress` prop, written as `style={{ "--progress": 40 }}`.
 [example/design](example/design) is a design system to try kachi on, and
 [example/app](example/app) a small Vite and React application that uses it: `npm install`, then
 `npm run dev`.

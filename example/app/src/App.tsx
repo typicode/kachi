@@ -58,7 +58,7 @@ export function App() {
         <Card
           header={{ children: "Progress" }}
           bodies={[
-            { children: <ProgressBar aria-valuenow={share} aria-label="Tickets done" /> },
+            { children: <ProgressBar progress={share} aria-valuenow={share} aria-label="Tickets done" /> },
             { children: `${done} of ${tickets.length} done` },
           ]}
         />

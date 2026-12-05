@@ -14,6 +14,7 @@ mod style;
 mod stylesheet;
 mod suggest;
 mod tokens;
+mod values;
 mod vars;
 
 const USAGE: &str = "usage: kachi <check|json|css> [dir]";

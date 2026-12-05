@@ -74,12 +74,13 @@ binaire et déclare `os` et `cpu`. Un script `bin` trouve le binaire installé e
 - [x] P3. Essai en local : les deux `.tgz` de `npm pack` dépliés dans un `node_modules`, puis `npx kachi check`. (Pas par `npm install` : `allow-file = none` dans `~/.npmrc`. Le choix du paquet par `os`/`cpu` se vérifiera à la première publication.)
 - [x] P4. Les autres plateformes : darwin-x64, linux-x64 et linux-arm64 (musl), win32-x64. Sans binaire pour l'instant : la CI les compile (P5).
 - [x] P5. Un workflow GitHub qui compile chaque cible à chaque tag `v*` : `.github/workflows/release.yml`. Lancé sur le tag d'essai `v0.1.0-test2` : cinq jobs verts, chaque binaire répond `ok` sur `example/design`, un artefact par paquet.
-- [ ] P6. Le workflow publie sur npm ; un seul numéro de version pour `Cargo.toml` et les paquets (`npm/version.js`). Écrit, rejoué à blanc en local sur les six paquets. Reste : le lancement à blanc sur GitHub, créer les cinq paquets de plateforme sur npm, `npm trust` pour les six, puis le premier tag.
+- [ ] P6. Le workflow publie sur npm ; un seul numéro de version pour `Cargo.toml` et les paquets (`npm/version.js`). Lancé à blanc sur GitHub (à la main, sans tag) : six jobs verts, `npm publish --dry-run` réussi pour les six paquets. Reste, pour la première vraie version : créer les cinq paquets de plateforme sur npm, `npm trust` pour les six, puis le premier tag.
 
 ## Phase 6b : une vraie application
 
 - [x] 26. `example/app` : une petite application Vite + React qui utilise `example/design` (`npm run design` écrit `src/design.css` et `src/design.ts`). Ce qu'elle a montré est dans NOTES.
-- [ ] 27. À décider d'après NOTES : une prop qui pose une propriété (`--progress`), la place du reset et du `body`, un plugin Vite.
+- [x] 27. `@value progress number` : une valeur libre, posée sur l'élément comme `--progress`. Vérifiée contre son `@property` (`unregistered-value`, `wrong-syntax`, `unstyled`), sans collision avec un token ni entre composants (`duplicate-name`) : module `values`.
+- [ ] 28. À décider d'après NOTES : la place du reset et du `body`, un plugin Vite.
 
 ## Phase 7 : plus tard
 
