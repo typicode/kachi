@@ -10,7 +10,7 @@ ensuite le format.
 
 Chaque étape donne quelque chose qui se lance, et introduit une ou deux notions de Rust. L'ordre
 va du plus simple à écrire au plus difficile : d'abord du texte pur, le vrai parsing CSS à la
-phase 5.
+phase 5 (fait : `cssparser`).
 
 ## Phase 0 : les bases de la CLI
 
@@ -48,7 +48,7 @@ phase 5.
 
 ## Phase 5 : le CSS d'un composant
 
-- [ ] 17. Choisir comment lire le CSS (une bibliothèque Rust ou un petit lecteur maison) : dépendances dans `Cargo.toml`.
+- [x] 17. Lire le CSS avec `cssparser` (le découpage de la norme, celui de Servo), isolé dans le module `css` qui ne rend que des commentaires, des déclarations et des blocs. Ce que kachi ne sait pas lire est une erreur (`css-syntax`), jamais une lecture approximative. Deux passes (vérifier, regrouper), une seule erreur de syntaxe par fichier. `tokens.css` et le commentaire de doc passent par lui : `impl`, méthodes, `find_map`.
 - [ ] 18. Lire la règle racine `span[data-component="Badge"]` : élément (`element` dans le JSON), nom, attributs fixes. Le nom : majuscule au début, lettres et chiffres seulement, et le même que le fichier.
 - [ ] 19. Relever les styles `&[data-tone="info"]`. Le tag et les styles entrent dans le JSON.
 - [ ] 20. Vérification croisée : chaque valeur déclarée a un style, chaque `data-*` stylé est déclaré.

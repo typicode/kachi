@@ -1,6 +1,8 @@
 use serde::Serialize;
 
+use crate::css::{Item, read_css};
 use crate::diag::Diag;
+use crate::doc::{DocLine, doc_lines};
 use crate::suggest::did_you_mean;
 
 // the tags a doc comment can use
@@ -264,7 +266,16 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
     let mut taken = Vec::new();
     // the description stops at the first tag
     let mut in_description = true;
-    for doc in doc_lines(src) {
+    let items = read_css(file, src, diags);
+    // the doc comment is the first /** … */ of the file, outside its rules
+    let lines = items
+        .iter()
+        .find_map(|item| match item {
+            Item::Comment { text, line } => doc_lines(text, *line),
+            _ => None,
+        })
+        .unwrap_or_default();
+    for doc in lines {
         if doc.text.starts_with('@') {
             in_description = false;
         }
@@ -461,69 +472,9 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
     }
 }
 
-// a line of a component's doc comment, without the * that starts it
-struct DocLine {
-    text: String,
-    // in the component's file, from 1
-    line: usize,
-}
-
-fn doc_lines(src: &str) -> Vec<DocLine> {
-    // the doc comment is the first /** … */ of the file; without one, there are no lines
-    let Some(start) = src.find("/**") else {
-        return Vec::new();
-    };
-    let body = &src[start + 3..];
-    // a comment left open runs to the end of the file
-    let body = match body.find("*/") {
-        Some(end) => &body[..end],
-        None => body,
-    };
-    // the comment's first line is one more than the line breaks before it
-    let first = src[..start].matches('\n').count() + 1;
-    let mut lines = Vec::new();
-    for (index, text) in body.lines().enumerate() {
-        let text = text.trim().trim_start_matches('*').trim();
-        // empty lines only space the comment out
-        if !text.is_empty() {
-            lines.push(DocLine {
-                text: text.to_string(),
-                line: first + index,
-            });
-        }
-    }
-    lines
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn reads_doc_lines() {
-        let src = "/**\n * A short status label.\n *\n * @variant tone info|danger\n */\nspan[data-component=\"Badge\"] {\n}\n";
-        let lines = doc_lines(src);
-        assert_eq!(lines.len(), 2);
-        assert_eq!(lines[0].text, "A short status label.");
-        assert_eq!(lines[0].line, 2);
-        assert_eq!(lines[1].text, "@variant tone info|danger");
-        assert_eq!(lines[1].line, 4);
-    }
-
-    #[test]
-    fn reads_no_line_without_a_doc_comment() {
-        let src = "span[data-component=\"Badge\"] {\n}\n";
-        assert_eq!(doc_lines(src).len(), 0);
-    }
-
-    #[test]
-    fn skips_a_plain_comment_before_the_doc_comment() {
-        let src = "/* a plain comment */\n\n/**\n * A badge.\n * @flag strong\n */\nspan[data-component=\"Badge\"] {\n}\n";
-        let lines = doc_lines(src);
-        assert_eq!(lines[0].text, "A badge.");
-        assert_eq!(lines[0].line, 4);
-        assert_eq!(lines[1].text, "@flag strong");
-    }
 
     // the component and the codes of the errors found while reading it
     fn parse(src: &str) -> (Component, Vec<&'static str>) {
@@ -714,5 +665,16 @@ mod tests {
         assert_eq!(codes.len(), 0);
         assert_eq!(component.flags.len(), 1);
         assert_eq!(component.description, "");
+    }
+
+    #[test]
+    fn reads_the_first_doc_comment_outside_the_rules() {
+        let (component, codes) = parse("/* a plain comment */\n\n/**\n * A badge.\n * @flag strong\n */\nspan {\n}\n");
+        assert_eq!(codes.len(), 0);
+        assert_eq!(component.description, "A badge.");
+        assert_eq!(component.flags.len(), 1);
+        // a /** inside a string or inside a rule is not the file's doc comment
+        let (component, _) = parse("span {\n  content: \"/** @flag fake */\";\n  /** @flag inner */\n}\n");
+        assert_eq!(component.flags.len(), 0);
     }
 }

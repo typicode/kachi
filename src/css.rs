@@ -1,0 +1,429 @@
+// The only module that talks to cssparser. cssparser cuts the text into tokens the way the CSS
+// specification says (strings, comments, urls, escapes). This module reads them twice: once to
+// check that the CSS is well formed, once to group it into the few things kachi reads:
+// comments, declarations and blocks, each with its line.
+//
+// What it does not read is an error, never a guess.
+
+use cssparser::{ParseError, Parser, Token};
+
+use crate::diag::Diag;
+
+// what a stylesheet or a block holds, in the order it is written
+// (a block's prelude and line are not read yet: the next step reads a component's rule)
+#[allow(dead_code)]
+#[derive(Debug)]
+pub enum Item {
+    // /* text */, when it stands on its own (not inside a declaration or a selector)
+    Comment { text: String, line: usize },
+    // property: value;
+    Declaration {
+        // one name
+        property: String,
+        // as written, without the comments inside it
+        value: String,
+        line: usize,
+    },
+    // prelude { items }: a rule and its selector, or an at-rule and what follows its name
+    Block {
+        prelude: String,
+        line: usize,
+        items: Vec<Item>,
+    },
+}
+
+// something kachi cannot read
+struct Problem {
+    line: usize,
+    message: String,
+    fix: String,
+    // something is left open: what comes after it is misread, so it explains the other problems
+    unclosed: bool,
+}
+
+fn unclosed(line: usize, what: &str, closer: &str) -> Problem {
+    Problem {
+        line,
+        message: format!("{what} is not closed"),
+        fix: format!("add the missing {closer}"),
+        unclosed: true,
+    }
+}
+
+fn problem(line: usize, message: &str, fix: &str) -> Problem {
+    Problem {
+        line,
+        message: message.to_string(),
+        fix: fix.to_string(),
+        unclosed: false,
+    }
+}
+
+// the line the parser is at, from 1 (cssparser counts from 0)
+fn line_of(parser: &Parser) -> usize {
+    parser.current_source_location().line as usize + 1
+}
+
+// the tokens that open something closed further on: ( [ { and function(
+fn opens(token: &Token) -> bool {
+    matches!(
+        token,
+        Token::Function(_)
+            | Token::ParenthesisBlock
+            | Token::SquareBracketBlock
+            | Token::CurlyBracketBlock
+    )
+}
+
+// first pass: is the CSS well formed? Walks every token, down into what ( [ { open
+fn check(parser: &mut Parser, src: &str, problems: &mut Vec<Problem>) {
+    loop {
+        let line = line_of(parser);
+        let start = parser.position();
+        // the token is cloned to let go of the parser before it is used again
+        let Ok(token) = parser.next_including_whitespace_and_comments().cloned() else {
+            break;
+        };
+        let text = parser.slice_from(start);
+        match token {
+            // CSS closes a comment and a string at the end of the file: kachi asks for the end
+            Token::Comment(_) if text.len() < 4 || !text.ends_with("*/") => {
+                problems.push(unclosed(line, "a comment", "*/"));
+            }
+            Token::QuotedString(_) if text.len() < 2 || !text.ends_with(&text[..1]) => {
+                problems.push(unclosed(line, "a string", "quote"));
+            }
+            Token::BadString(_) => problems.push(problem(
+                line,
+                "a string is not closed before the end of its line",
+                "close it with the quote it starts with",
+            )),
+            Token::BadUrl(_) => problems.push(problem(
+                line,
+                "url(…) is not written correctly",
+                "write url(\"…\"), with the address between quotes",
+            )),
+            Token::CloseParenthesis | Token::CloseSquareBracket | Token::CloseCurlyBracket => {
+                problems.push(problem(
+                    line,
+                    "a closing ), ] or } with nothing to close",
+                    "remove it, or add the opening one",
+                ));
+            }
+            _ if opens(&token) => {
+                let closer = match token {
+                    Token::SquareBracketBlock => "]",
+                    Token::CurlyBracketBlock => "}",
+                    _ => ")",
+                };
+                // the closure cannot fail: its error type is never built
+                let _ = parser.parse_nested_block(|parser| -> Result<(), ParseError<()>> {
+                    check(parser, src, problems);
+                    // the content is read: what follows is the closer, unless the file ended
+                    if !src[parser.position().byte_index()..].starts_with(closer) {
+                        problems.push(unclosed(line, &format!("the {text} that opens here"), closer));
+                    }
+                    Ok(())
+                });
+            }
+            _ => {}
+        }
+    }
+}
+
+// second pass, on well formed CSS: the items of the stylesheet, or of the block the parser is in
+fn read_items(parser: &mut Parser, problems: &mut Vec<Problem>) -> Vec<Item> {
+    let mut items = Vec::new();
+    loop {
+        let line = line_of(parser);
+        let start = parser.position();
+        let Ok(token) = parser.next_including_whitespace_and_comments().cloned() else {
+            break;
+        };
+        match token {
+            Token::WhiteSpace(_) | Token::Semicolon => {}
+            Token::Comment(text) => items.push(Item::Comment {
+                text: text.to_string(),
+                line,
+            }),
+            // anything else starts a declaration or a block
+            _ => {
+                skip_content(parser, &token);
+                let first = parser.slice_from(start).to_string();
+                if let Some(item) = read_statement(parser, &token, first, line, problems) {
+                    items.push(item);
+                }
+            }
+        }
+    }
+    items
+}
+
+// after a token that opens ( [ { : moves the parser past what it holds and its closer
+fn skip_content(parser: &mut Parser, token: &Token) {
+    if opens(token) {
+        let _ = parser.parse_nested_block(|parser| -> Result<(), ParseError<()>> {
+            while parser.next().is_ok() {}
+            Ok(())
+        });
+    }
+}
+
+// a declaration (name: value;) or a block (prelude { … }), whose first token is read
+fn read_statement(
+    parser: &mut Parser,
+    first: &Token,
+    // the text read so far, without comments: it starts as the first token
+    mut text: String,
+    line: usize,
+    problems: &mut Vec<Problem>,
+) -> Option<Item> {
+    // a declaration starts with a name; the text of the first token is that name
+    let name = match first {
+        Token::Ident(_) => text.clone(),
+        _ => String::new(),
+    };
+    // a custom property can hold anything, a { } block too: --x: { a: b };
+    let custom = name.starts_with("--");
+    // where the colon of a declaration is in text
+    let mut colon = None;
+    loop {
+        let start = parser.position();
+        let Ok(token) = parser.next_including_whitespace_and_comments().cloned() else {
+            break;
+        };
+        match token {
+            Token::Semicolon => break,
+            // a comment inside a declaration or a selector separates like a space
+            Token::Comment(_) => text.push(' '),
+            Token::CurlyBracketBlock if !custom => {
+                let mut items = Vec::new();
+                let _ = parser.parse_nested_block(|parser| -> Result<(), ParseError<()>> {
+                    items = read_items(parser, problems);
+                    Ok(())
+                });
+                return Some(Item::Block {
+                    prelude: text.trim().to_string(),
+                    line,
+                    items,
+                });
+            }
+            // a colon right after the name, with nothing but spaces between them
+            Token::Colon if colon.is_none() && !name.is_empty() && text.trim() == name => {
+                colon = Some(text.len());
+                text.push(':');
+            }
+            _ => {
+                skip_content(parser, &token);
+                text.push_str(parser.slice_from(start));
+            }
+        }
+    }
+    // no block was met: it is a declaration, or nothing kachi reads
+    let Some(colon) = colon else {
+        problems.push(problem(
+            line,
+            &format!("{}: not a declaration and not a rule", text.trim()),
+            "write a declaration (property: value;) or a rule (selector { … })",
+        ));
+        return None;
+    };
+    Some(Item::Declaration {
+        property: name,
+        value: text[colon + 1..].trim().to_string(),
+        line,
+    })
+}
+
+// A file with an error gives one error and no item: what follows a syntax error cannot be
+// trusted, so nothing else of the file is read.
+pub fn read_css(file: &str, src: &str, diags: &mut Vec<Diag>) -> Vec<Item> {
+    let mut problems = Vec::new();
+    let mut items = Vec::new();
+    check(&mut Parser::new(src), src, &mut problems);
+    if problems.is_empty() {
+        items = read_items(&mut Parser::new(src), &mut problems);
+    }
+    // the innermost thing left open is found first; without one, the first problem met
+    let cause = problems.iter().find(|problem| problem.unclosed).or(problems.first());
+    let Some(cause) = cause else {
+        return items;
+    };
+    diags.push(Diag {
+        file: file.to_string(),
+        line: cause.line,
+        code: "css-syntax",
+        message: cause.message.clone(),
+        fix: cause.fix.clone(),
+    });
+    Vec::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // the items, and the lines of the errors found while reading
+    fn read(src: &str) -> (Vec<Item>, Vec<usize>) {
+        let mut diags = Vec::new();
+        let items = read_css("a.css", src, &mut diags);
+        (items, diags.iter().map(|diag| diag.line).collect())
+    }
+
+    // the items of a stylesheet that is one block, read without error
+    fn block(src: &str) -> Vec<Item> {
+        let (mut items, errors) = read(src);
+        assert_eq!(errors.len(), 0);
+        assert_eq!(items.len(), 1);
+        match items.remove(0) {
+            Item::Block { items, .. } => items,
+            other => panic!("expected a block, got {other:?}"),
+        }
+    }
+
+    // the (property, value) of the declarations among the items
+    fn declarations(items: &[Item]) -> Vec<(&str, &str)> {
+        let mut found = Vec::new();
+        for item in items {
+            if let Item::Declaration { property, value, .. } = item {
+                found.push((property.as_str(), value.as_str()));
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn reads_a_rule_and_its_declarations() {
+        let (items, errors) = read("span[data-component=\"Badge\"] {\n  color: red;\n  gap: 1px\n}\n");
+        assert_eq!(errors.len(), 0);
+        let Item::Block { prelude, line, items } = &items[0] else {
+            panic!("expected a block");
+        };
+        assert_eq!(prelude, "span[data-component=\"Badge\"]");
+        assert_eq!(*line, 1);
+        // the last declaration needs no semicolon
+        assert_eq!(declarations(items), [("color", "red"), ("gap", "1px")]);
+        let Item::Declaration { line, .. } = &items[1] else {
+            panic!("expected a declaration");
+        };
+        assert_eq!(*line, 3);
+    }
+
+    #[test]
+    fn reads_nested_rules_and_at_rules() {
+        let items = block("a {\n  &[data-tone=\"info\"] { color: red; }\n  &:hover { color: blue }\n  @media (width < 600px) { gap: 1px; }\n}\n");
+        let mut preludes = Vec::new();
+        for item in &items {
+            if let Item::Block { prelude, items, .. } = item {
+                preludes.push(prelude.as_str());
+                assert_eq!(declarations(items).len(), 1);
+            }
+        }
+        assert_eq!(preludes, ["&[data-tone=\"info\"]", "&:hover", "@media (width < 600px)"]);
+    }
+
+    #[test]
+    fn keeps_what_looks_like_an_end_inside_a_string_or_a_url() {
+        let items = block("a {\n  background: url(data:image/png;base64,AAA=);\n  content: \"} ; /* no */ →\";\n  quotes: 'a\\'b' \"x\";\n}\n");
+        assert_eq!(
+            declarations(&items),
+            [
+                ("background", "url(data:image/png;base64,AAA=)"),
+                ("content", "\"} ; /* no */ →\""),
+                ("quotes", "'a\\'b' \"x\""),
+            ]
+        );
+    }
+
+    #[test]
+    fn reads_a_value_on_several_lines() {
+        let items = block("a {\n  grid-template-areas:\n    \"head head\"\n    \"side main\";\n  gap: 1px;\n}\n");
+        let found = declarations(&items);
+        assert_eq!(found[0].1, "\"head head\"\n    \"side main\"");
+        assert_eq!(found[1], ("gap", "1px"));
+    }
+
+    #[test]
+    fn reads_comments_with_their_lines() {
+        let (items, errors) = read("/**\n * Été → doc.\n */\na {\n  /** @for gap */\n  --x: 1px;\n  color: /* was blue */ red;\n}\n");
+        assert_eq!(errors.len(), 0);
+        let Item::Comment { text, line } = &items[0] else {
+            panic!("expected a comment");
+        };
+        assert_eq!(text, "*\n * Été → doc.\n ");
+        assert_eq!(*line, 1);
+        let Item::Block { items, .. } = &items[1] else {
+            panic!("expected a block");
+        };
+        let Item::Comment { text, line } = &items[0] else {
+            panic!("expected a comment");
+        };
+        assert_eq!(text, "* @for gap ");
+        assert_eq!(*line, 5);
+        // a comment inside a value is not an item, and not in the value
+        assert_eq!(items.len(), 3);
+        assert_eq!(declarations(items), [("--x", "1px"), ("color", "red")]);
+    }
+
+    #[test]
+    fn reads_a_block_in_a_custom_property() {
+        let items = block("a {\n  --x: { a: b };\n  --empty: ;\n  color: red;\n}\n");
+        assert_eq!(
+            declarations(&items),
+            [("--x", "{ a: b }"), ("--empty", ""), ("color", "red")]
+        );
+    }
+
+    #[test]
+    fn reads_windows_line_ends() {
+        let (items, errors) = read("a {\r\n  color: red;\r\n  gap: 1px;\r\n}\r\n");
+        assert_eq!(errors.len(), 0);
+        let Item::Block { items, .. } = &items[0] else {
+            panic!("expected a block");
+        };
+        let Item::Declaration { line, .. } = &items[1] else {
+            panic!("expected a declaration");
+        };
+        assert_eq!(*line, 3);
+    }
+
+    #[test]
+    fn reports_what_is_not_closed() {
+        // a block, a string, a comment, each left open
+        assert_eq!(read("a {\n  color: red;\n").1, [1]);
+        assert_eq!(read("a {\n  content: \"oops\n}\n").1, [2]);
+        assert_eq!(read("a {\n  content: \"oops").1, [2]);
+        assert_eq!(read("a { }\n/* oops").1, [2]);
+        assert_eq!(read("a { color: red; }\n}\n").1, [2]);
+    }
+
+    #[test]
+    fn reports_one_error_and_reads_nothing_else() {
+        // the innermost thing left open: the block in the block, the parenthesis in the block
+        assert_eq!(read("a {\n  b { color: red }").1, [1]);
+        assert_eq!(read("a {\n  b {\n color: red").1, [2]);
+        let (items, errors) = read("a { }\nb {\n  width: calc(1px + 2px;\n}");
+        assert_eq!(errors, [3]);
+        assert_eq!(items.len(), 0);
+    }
+
+    #[test]
+    fn reads_what_parentheses_and_brackets_hold() {
+        let (items, errors) = read("a:is(b, c)[x=\"{\"] {\n  width: calc((1px + 2px) * 2);\n  gap: 1px;\n}\n");
+        assert_eq!(errors.len(), 0);
+        let Item::Block { prelude, items, .. } = &items[0] else {
+            panic!("expected a block");
+        };
+        assert_eq!(prelude, "a:is(b, c)[x=\"{\"]");
+        assert_eq!(declarations(items), [("width", "calc((1px + 2px) * 2)"), ("gap", "1px")]);
+    }
+
+    #[test]
+    fn reports_what_is_not_a_declaration_or_a_rule() {
+        assert_eq!(read("a {\n  color red;\n}\n").1, [2]);
+        // a property is one name
+        assert_eq!(read("a {\n  color red: blue;\n}\n").1, [2]);
+        assert_eq!(read("a {\n  [x]: blue;\n}\n").1, [2]);
+        assert_eq!(read("@import \"a.css\";\n").1, [1]);
+    }
+}

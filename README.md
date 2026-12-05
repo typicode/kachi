@@ -70,6 +70,7 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 
 ## Checks
 
+- The CSS is well formed: nothing left open, nothing that is neither a declaration nor a rule. One such error per file.
 - Every token has a `@for` comment above it.
 - Every tag is known and complete, with nothing after it but ` - ` and its text; a typo gets a
   "did you mean".

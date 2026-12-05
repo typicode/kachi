@@ -18,7 +18,7 @@ pub struct Model {
 
 // the errors found on the way are added to diags
 pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
-    let tokens = parse_tokens(&sources.tokens);
+    let tokens = parse_tokens(&sources.tokens, diags);
     // append takes the errors out of the list check_tokens made
     diags.append(&mut check_tokens(&tokens));
     let mut components = Vec::new();

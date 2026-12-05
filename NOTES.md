@@ -13,6 +13,10 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 ## Erreurs
 
 - Format : `fichier:ligne  message [code]` puis `  fix: …`.
+- `css-syntax` : CSS que kachi ne sait pas lire : bloc, chaîne, commentaire ou parenthèse non fermés, `}` en trop, ni déclaration ni règle (`color red;`, `color red: blue;`, `@import "a.css";`).
+- Une seule `css-syntax` par fichier, et rien d'autre n'est lu dans ce fichier. Si quelque chose n'est pas fermé, c'est lui qui est signalé (le plus à l'intérieur).
+- Limite : un composant en erreur de syntaxe n'a plus ni slot ni host, donc les liens slot/host des autres fichiers peuvent se plaindre aussi.
+- Une propriété = un seul nom, suivi de `:`.
 - `token-without-for` : token sans `@for` au-dessus de lui.
 - `unknown-tag` : tag inconnu dans un commentaire de doc (`@varient`) ; propose le plus proche à 2 lettres près.
 - `variant-syntax`, `flag-syntax`, `attr-syntax`, `slot-syntax`, `host-syntax` : ligne que kachi ne sait pas lire (`@variant tone`, `@flag`, `@slot header` sans composant, `@host` seul).
@@ -34,14 +38,15 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 
 ## Tokens
 
-- Un token = une ligne `--nom: valeur;`.
+- Un token = une déclaration `--nom: valeur;` dans une règle de `tokens.css` (`:root { … }`).
 - Lu : nom, valeur (sans le `;`), propriétés du groupe, numéro de ligne.
-- Groupe : `/** @for padding, gap */` sur une ligne ; vaut pour les tokens suivants, jusqu'au prochain `@for`.
-- Lecture ligne par ligne, pas un vrai parseur CSS : une déclaration sur plusieurs lignes n'est pas lue.
+- Groupe : `/** @for padding, gap */`, sur une ou plusieurs lignes ; vaut pour les tokens suivants, jusqu'au prochain `@for`.
+- Lu par le module `css` : valeur sur plusieurs lignes, plusieurs tokens sur une ligne, `;` dans une URL : tout est lu.
+- Un `@for` vaut jusqu'au suivant, dans la même règle (pas d'une règle à l'autre).
 
 ## Composants
 
-- Commentaire de doc = le premier `/** … */` du fichier.
+- Commentaire de doc = le premier `/** … */` du fichier, hors des règles (un `/**` dans une chaîne ou dans une règle ne compte pas).
 - Lu en lignes : texte sans le `*` du début, numéro de ligne ; lignes vides ignorées.
 - `@variant tone info|danger` : nom, valeurs séparées par `|`. `@variant size? sm|lg` : optionnel.
 - `@flag strong` : nom.
@@ -75,8 +80,10 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `src/model.rs` : `Model` (tokens + composants), `build_model`.
 - `src/sources.rs` : `read_sources` donne des `Sources` : le texte de `tokens.css` + les fichiers de composants (`file`, `source`), triés.
 - `src/tokens.rs` : `Token`, `parse_tokens`, `check_tokens`, les tests.
-- `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Count`, `parse_component` ; `doc_lines` en interne ; les tests.
+- `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Count`, `parse_component` ; les tests.
 - `src/slots.rs` : `check_slots`, les liens slot/host entre composants.
+- `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend des `Item` (`Comment`, `Declaration`, `Block`).
+- `src/doc.rs` : `doc_lines`, les lignes d'un `/** … */`.
 - `src/diag.rs` : `Diag`, une erreur et son affichage.
 - `src/suggest.rs` : `distance` entre deux mots, `did_you_mean`.
 
@@ -85,7 +92,8 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - Rust : lire, vérifier, puis écrire un format intermédiaire (JSON).
 - JS : lit ce format pour les types React, Vite, Next.
 - Pas de `kachi types` ni `kachi gen` en Rust.
-- Dépendances : `serde`, `serde_json`.
+- Dépendances : `serde`, `serde_json`, `cssparser` (licence MPL-2.0).
+- CSS borné : kachi accepte une liste de formes qu'il comprend ; le reste est une erreur.
 
 ## Écarts avec jig
 
