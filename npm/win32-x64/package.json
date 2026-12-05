@@ -1,0 +1,16 @@
+{
+  "name": "@typicode/kachi-win32-x64",
+  "version": "0.1.0",
+  "description": "The kachi binary for Windows on x64.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/typicode/kachi.git"
+  },
+  "os": ["win32"],
+  "cpu": ["x64"],
+  "files": ["kachi.exe"],
+  "publishConfig": {
+    "access": "public"
+  }
+}

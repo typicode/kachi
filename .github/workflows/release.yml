@@ -1,0 +1,64 @@
+name: release
+
+# Builds kachi for every platform and puts each binary in its npm package.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.package }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: darwin-arm64
+            target: aarch64-apple-darwin
+            runner: macos-latest
+            file: kachi
+          - package: darwin-x64
+            target: x86_64-apple-darwin
+            runner: macos-latest
+            file: kachi
+          # musl: a static binary, for Debian and Alpine alike
+          - package: linux-arm64
+            target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+            file: kachi
+          - package: linux-x64
+            target: x86_64-unknown-linux-musl
+            runner: ubuntu-latest
+            file: kachi
+          - package: win32-x64
+            target: x86_64-pc-windows-msvc
+            runner: windows-latest
+            file: kachi.exe
+    steps:
+      - uses: actions/checkout@v7
+
+      # The Rust of mise.toml, the same as on a laptop
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: rust
+
+      - run: rustup target add ${{ matrix.target }}
+
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Copy the binary into its npm package
+        shell: bash
+        run: cp target/${{ matrix.target }}/release/${{ matrix.file }} npm/${{ matrix.package }}/
+
+      - name: Run it once
+        shell: bash
+        run: npm/${{ matrix.package }}/${{ matrix.file }} check example/design
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.package }}
+          path: npm/${{ matrix.package }}

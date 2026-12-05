@@ -1,0 +1,21 @@
+{
+  "name": "kachi",
+  "version": "0.1.0",
+  "description": "A design system written in plain CSS, checked by a CLI.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/typicode/kachi.git"
+  },
+  "bin": {
+    "kachi": "bin/kachi.js"
+  },
+  "files": ["bin"],
+  "optionalDependencies": {
+    "@typicode/kachi-darwin-arm64": "0.1.0",
+    "@typicode/kachi-darwin-x64": "0.1.0",
+    "@typicode/kachi-linux-arm64": "0.1.0",
+    "@typicode/kachi-linux-x64": "0.1.0",
+    "@typicode/kachi-win32-x64": "0.1.0"
+  }
+}
