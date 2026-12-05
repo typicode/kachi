@@ -246,13 +246,7 @@ pub fn read_css(file: &str, src: &str) -> Result<Vec<Item>, Diag> {
     let cause = problems.iter().find(|problem| problem.unclosed).or(problems.first());
     match cause {
         None => Ok(items),
-        Some(cause) => Err(Diag {
-            file: file.to_string(),
-            line: cause.line,
-            code: "css-syntax",
-            message: cause.message.clone(),
-            fix: cause.fix.clone(),
-        }),
+        Some(cause) => Err(Diag::new(file, cause.line, "css-syntax", &cause.message, &cause.fix)),
     }
 }
 
@@ -273,14 +267,9 @@ pub fn read_selector(text: &str) -> Option<Selector> {
     loop {
         match parser.next_including_whitespace().cloned() {
             Ok(Token::SquareBracketBlock) => {
-                // [name="value"]: a name, =, a string, and the block ends
-                let attribute = parser.parse_nested_block(|parser| -> Result<_, ParseError<()>> {
-                    let name = parser.expect_ident()?.to_string();
-                    parser.expect_delim('=')?;
-                    let value = parser.expect_string()?.to_string();
-                    Ok((name, value))
-                });
-                attributes.push(attribute.ok()?);
+                // here an attribute has a value: [name="value"]
+                let (name, value) = read_attribute(&mut parser)?;
+                attributes.push((name, value?));
             }
             // the end of the text
             Err(_) => break,
@@ -293,14 +282,17 @@ pub fn read_selector(text: &str) -> Option<Selector> {
     })
 }
 
-// a condition on the component's element, in a selector nested in its rule
+// an attribute asked of the component's element, in a selector nested in its rule:
+// &[data-tone="info"] { … } styles the component whose tone is info
 #[derive(Debug, PartialEq)]
-pub struct Condition {
+pub struct Styled {
     pub attribute: String,
-    // None for [data-strong], which only asks for the attribute to be there
+    // None for &[data-strong], which only asks for the attribute to be there
     pub value: Option<String>,
-    // inside :not()
+    // &:not([data-tone]): the style of the element without the attribute
     pub not: bool,
+    // the line of the selector
+    pub line: usize,
 }
 
 // after a [ : name or name="value", and nothing else in the brackets
@@ -333,11 +325,11 @@ fn holds_brackets(parser: &mut Parser) -> bool {
 
 // The selector of a rule nested in a component's rule: & (the component's element) and what is
 // asked of it, &[data-tone="info"]:hover; several can be separated by commas.
-// Gives the attributes it asks for, or what kachi cannot read in it.
-pub fn read_conditions(text: &str) -> Result<Vec<Condition>, &'static str> {
+// Gives the attributes it asks for, or what kachi cannot read in it. line: where the selector is.
+pub fn read_styled(text: &str, line: usize) -> Result<Vec<Styled>, &'static str> {
     let attribute_form = "an attribute is written [name] or [name=\"value\"]";
     let mut parser = Parser::new(text);
-    let mut conditions = Vec::new();
+    let mut styled = Vec::new();
     loop {
         // each selector of the list starts with &
         parser.skip_whitespace();
@@ -347,12 +339,12 @@ pub fn read_conditions(text: &str) -> Result<Vec<Condition>, &'static str> {
         loop {
             match parser.next_including_whitespace().cloned() {
                 // the end of the text
-                Err(_) => return Ok(conditions),
+                Err(_) => return Ok(styled),
                 // the next selector of the list
                 Ok(Token::Comma) => break,
                 Ok(Token::SquareBracketBlock) => {
                     let (attribute, value) = read_attribute(&mut parser).ok_or(attribute_form)?;
-                    conditions.push(Condition { attribute, value, not: false });
+                    styled.push(Styled { attribute, value, not: false, line });
                 }
                 Ok(Token::Colon) => {
                     // :hover, or a second colon: ::before
@@ -372,7 +364,7 @@ pub fn read_conditions(text: &str) -> Result<Vec<Condition>, &'static str> {
                                 .ok()
                                 .flatten()
                                 .ok_or(":not() holds one attribute, alone: :not([data-tone])")?;
-                            conditions.push(Condition { attribute, value, not: true });
+                            styled.push(Styled { attribute, value, not: true, line });
                         }
                         // :has(…), :nth-child(…): left to the browser, unless an attribute hides in it
                         Ok(Token::Function(_)) => {
@@ -601,7 +593,7 @@ mod tests {
 
     // the conditions of a nested selector, as (attribute, value, not)
     fn conditions(text: &str) -> Vec<(String, Option<String>, bool)> {
-        let conditions = read_conditions(text).unwrap();
+        let conditions = read_styled(text, 1).unwrap();
         conditions.into_iter().map(|c| (c.attribute, c.value, c.not)).collect()
     }
 
@@ -646,7 +638,7 @@ mod tests {
             "&:hover,",
             "&:hover , &:active",
         ] {
-            assert!(read_conditions(text).is_err(), "{text}");
+            assert!(read_styled(text, 1).is_err(), "{text}");
         }
     }
 }

@@ -10,6 +10,18 @@ pub struct Diag {
     pub fix: String,
 }
 
+impl Diag {
+    pub fn new(file: &str, line: usize, code: &'static str, message: &str, fix: &str) -> Diag {
+        Diag {
+            file: file.to_string(),
+            line,
+            code,
+            message: message.to_string(),
+            fix: fix.to_string(),
+        }
+    }
+}
+
 impl fmt::Display for Diag {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(
