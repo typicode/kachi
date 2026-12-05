@@ -11,10 +11,24 @@ const TAGS: [&str; 7] = [
     "@variant", "@flag", "@attr", "@slot", "@content", "@host", "@example",
 ];
 
+// fullWidth -> data-full-width: the attribute a variant or a flag is written as
+pub fn attribute_of(name: &str) -> String {
+    let mut attribute = String::from("data-");
+    for letter in name.chars() {
+        if letter.is_ascii_uppercase() {
+            attribute.push('-');
+        }
+        attribute.push(letter.to_ascii_lowercase());
+    }
+    attribute
+}
+
 // a variant from the doc comment: @variant tone info|danger
 #[derive(Debug, Serialize)]
 pub struct Variant {
     pub name: String,
+    // the attribute it is written as, in the CSS and in the HTML: data-tone
+    pub attribute: String,
     // @variant size? sm|lg: the attribute can be left out
     pub optional: bool,
     pub values: Vec<String>,
@@ -28,6 +42,8 @@ pub struct Variant {
 #[derive(Debug, Serialize)]
 pub struct Flag {
     pub name: String,
+    // the attribute it is written as: data-full-width for fullWidth
+    pub attribute: String,
     pub doc: String,
     pub line: usize,
 }
@@ -297,6 +313,7 @@ fn read_tag(
             check_name(file, doc, name, false, taken)?;
             component.variants.push(Variant {
                 name: name.to_string(),
+                attribute: attribute_of(name),
                 optional,
                 values: values.split('|').map(|value| value.to_string()).collect(),
                 doc: text,
@@ -311,6 +328,7 @@ fn read_tag(
             check_name(file, doc, name, false, taken)?;
             component.flags.push(Flag {
                 name: name.to_string(),
+                attribute: attribute_of(name),
                 doc: text,
                 line: doc.line,
             });

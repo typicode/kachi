@@ -106,9 +106,9 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
       "fixed": [],
       "description": "A framed block of content.",
       "variants": [
-        { "name": "tone", "optional": false, "values": ["info", "danger"], "doc": "The severity.", "line": 3 }
+        { "name": "tone", "attribute": "data-tone", "optional": false, "values": ["info", "danger"], "doc": "The severity.", "line": 3 }
       ],
-      "flags": [{ "name": "strong", "doc": "", "line": 4 }],
+      "flags": [{ "name": "strong", "attribute": "data-strong", "doc": "", "line": 4 }],
       "attrs": [{ "name": "id", "optional": true, "type": "string", "doc": "", "line": 5 }],
       "slots": [
         { "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "doc": "", "line": 6 }
@@ -123,33 +123,14 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 
 `content` is `none`, `any` or `text`. `fixed` holds the attributes written in the selector, as `{ "name": "type", "value": "checkbox" }`.
 
-## React types
+## React
 
-A reader of the JSON, in JavaScript, with no dependency:
+A reader of the JSON, in JavaScript, with no dependency. It writes one TypeScript file, the
+props of each component and the function that renders it:
 
 ```
-kachi json design | node readers/react-types.mjs > design.d.ts
+kachi json design | node readers/react.mjs > design.ts
 ```
-
-```ts
-/** A framed block of content. */
-export type CardProps = {
-  /** The severity. */
-  tone: "info" | "danger";
-  strong?: boolean;
-  header?: CardHeaderProps;
-  bodies: readonly [CardBodyProps, ...CardBodyProps[]];
-};
-export declare function Card(props: CardProps): ReactElement;
-```
-
-A slot takes the props of its component: the host renders it. A component with `@host` has
-props and no function.
-
-## React components (planned)
-
-Not built yet. The reader will write one `design.ts`, the types above with the functions
-themselves:
 
 ```ts
 import { createElement } from "react";
@@ -168,14 +149,9 @@ export type CardProps = {
 export function Card(props: CardProps): ReactElement {
   return createElement(
     "section",
-    {
-      "data-component": "Card",
-      "data-tone": props.tone,
-      "data-strong": props.strong ? "" : undefined,
-      id: props.id,
-    },
+    { "data-component": "Card", "data-tone": props.tone, "data-strong": props.strong ? "" : undefined, id: props.id },
     props.header && createElement(CardHeader, props.header),
-    ...props.bodies.map((body) => createElement(CardBody, body)),
+    props.bodies.map((item, index) => createElement(CardBody, { ...item, key: index })),
   );
 }
 
@@ -183,13 +159,17 @@ export type CardBodyProps = {
   children: ReactNode;
 };
 
-// Not exported: only Card renders it.
 function CardBody(props: CardBodyProps): ReactElement {
-  return createElement("div", { "data-component": "CardBody" }, props.children);
+  return createElement(
+    "div",
+    { "data-component": "CardBody" },
+    props.children,
+  );
 }
 ```
 
-A view imports it and cannot write a component another way than the design system allows:
+A slot takes the props of its component: the host renders it, and the function of a component
+with `@host` is not exported. A view imports the others and cannot write a component another way than the design system allows:
 
 ```tsx
 import { Card } from "./design";
@@ -204,5 +184,6 @@ import { Card } from "./design";
 </section>
 ```
 
-Work in progress: `index.css` and `global.css` are not read yet.
+Work in progress: `index.css` and `global.css` are not read yet, and a component takes no event
+handler (`onClick`) yet.
 [example/design](example/design) is a design system to try kachi on.

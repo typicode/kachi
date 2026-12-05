@@ -101,20 +101,26 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `content` : `"none"`, `"any"` ou `"text"`.
 - Slot : `name`, `optional`, `component`, `multiple`, `doc`, `line`.
 - `doc` aussi sur variant, flag, attribut (vide s'il n'y a pas de texte).
+- Un variant et un flag portent leur attribut (`"attribute": "data-tone"`) : un lecteur ne refait pas la conversion `fullWidth` → `data-full-width`.
 - Les numéros de ligne sont dans le JSON (utile pour pointer vers la source).
 - Les styles ne sont pas dans le JSON (décision à revoir si un lecteur en a besoin).
 - Le format découle des `struct` (`derive(Serialize)`) : changer une `struct` change le format.
 
-## Lecteur React (`readers/react-types.mjs`)
+## Lecteur React (`readers/react.mjs`)
 
-- JS sans dépendance, Node via mise (`mise.toml` du projet). Lit le JSON sur l'entrée standard, écrit un `.d.ts`.
-- Par composant : `export type CardProps = { … }` ; `export declare function Card(…)` seulement s'il n'a pas de `@host`.
+- JS sans dépendance, Node via mise (`mise.toml` du projet). Lit le JSON sur l'entrée standard, écrit un seul `design.ts` : types et fonctions ensemble, ils ne peuvent pas diverger.
+- Par composant : `export type CardProps = { … }` et sa fonction. Avec `@host` : la fonction n'est pas exportée, seul l'hôte la rend.
 - Variant → union de chaînes ; flag → `boolean` toujours optionnel ; attr → `string`/`number`/`boolean` ou union (`lazy|eager`) ; nom avec tiret entre guillemets.
 - Slot → les props du composant du slot (pas un élément React : tsc ne sait pas vérifier le type d'un élément JSX). Plusieurs : tableau ; obligatoire et plusieurs : au moins un (`readonly [T, ...T[]]`).
 - `@content` → `children: ReactNode` ; `@content text` → `children: string`. Obligatoire dans les deux cas.
+- La fonction : `createElement(element, { data-component, fixes, variants, flags, attrs }, slots dans l'ordre | children)`. Pas de JSX : le fichier reste un `.ts`, sans dépendre du réglage `jsx`.
+- Variant : `"data-tone": props.tone` (l'attribut vient du JSON : `attribute`). Flag : `props.strong ? "" : undefined` (React n'écrit pas un attribut `undefined`).
+- Attribut HTML → nom React par une table (`for` → `htmlFor`) ; la prop garde le nom HTML.
+- Slot multiple : un tableau avec `key: index`.
+- Le code généré passe les réglages sévères : seuls les imports utilisés, pas de paramètre `props` quand rien n'est lu.
 - Refuse une `version` du JSON qu'il ne connaît pas.
-- Tests : `mise exec -- node --test readers/`. Vérifié à la main avec tsc 5.9 (celui de jig) sur `example/design` : bons usages acceptés, mauvais refusés.
-- Pas fait : les composants eux-mêmes (le code qui rend le HTML) ; il leur faudra l'attribut (`data-tone`) dans le JSON. `element` et `fixed` ne servent pas encore aux types.
+- Tests : `mise exec -- node --test readers/`. Vérifié à la main sur `example/design` avec tsc 7 et les vrais types de React 19 (ceux de `../kachi-fumadocs-app`), réglages stricts : bons usages acceptés, mauvais refusés ; HTML rendu avec `react-dom/server`.
+- Limites : pas d'événements (`onClick`, `onChange`) ; du coup `@attr checked`/`value` sur un champ donne un champ en lecture seule, avec un avertissement de React. Un élément vide (`input`) avec `@content` n'est pas refusé. Pas de sortie `.js`.
 
 ## Code
 

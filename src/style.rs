@@ -2,21 +2,11 @@
 // and what is styled is declared.
 
 use crate::component::Component;
+#[cfg(test)]
+use crate::component::attribute_of;
 use crate::css::Styled;
 use crate::diag::Diag;
 use crate::suggest::did_you_mean;
-
-// fullWidth -> data-full-width: the attribute a variant or a flag is written as
-fn attribute_of(name: &str) -> String {
-    let mut attribute = String::from("data-");
-    for letter in name.chars() {
-        if letter.is_ascii_uppercase() {
-            attribute.push('-');
-        }
-        attribute.push(letter.to_ascii_lowercase());
-    }
-    attribute
-}
 
 // full-width -> fullWidth: the name a data-* attribute would be declared with
 fn name_of(short: &str) -> String {
@@ -55,8 +45,8 @@ pub fn check_styles(component: &Component, diags: &mut Vec<Diag>) {
         };
         let text = written(styled);
         let attribute = &styled.attribute;
-        let variant = component.variants.iter().find(|variant| attribute_of(&variant.name) == *attribute);
-        let flag = component.flags.iter().find(|flag| attribute_of(&flag.name) == *attribute);
+        let variant = component.variants.iter().find(|variant| variant.attribute == *attribute);
+        let flag = component.flags.iter().find(|flag| flag.attribute == *attribute);
         if let Some(variant) = variant {
             let name = &variant.name;
             let values = variant.values.join("|");
@@ -105,14 +95,13 @@ pub fn check_styles(component: &Component, diags: &mut Vec<Diag>) {
                 None => format!("declare it in the doc comment: @flag {name}"),
             };
             // the attributes of what is declared, to catch a typo
-            let mut declared: Vec<String> = Vec::new();
+            let mut declared: Vec<&str> = Vec::new();
             for variant in &component.variants {
-                declared.push(attribute_of(&variant.name));
+                declared.push(&variant.attribute);
             }
             for flag in &component.flags {
-                declared.push(attribute_of(&flag.name));
+                declared.push(&flag.attribute);
             }
-            let declared: Vec<&str> = declared.iter().map(|attribute| attribute.as_str()).collect();
             let fix = match did_you_mean(attribute, &declared) {
                 Some(near) => format!("did you mean {near}? otherwise {declare}"),
                 None => declare,
@@ -127,14 +116,14 @@ pub fn check_styles(component: &Component, diags: &mut Vec<Diag>) {
     }
     // what is declared is styled
     for variant in &component.variants {
-        let attribute = attribute_of(&variant.name);
+        let attribute = &variant.attribute;
         let mut missing: Vec<&str> = Vec::new();
         for value in &variant.values {
             // &:not([data-tone="info"]) is the style of the others, not of info
             let styled = component
                 .styled
                 .iter()
-                .any(|styled| !styled.not && styled.attribute == attribute && styled.value.as_ref() == Some(value));
+                .any(|styled| !styled.not && styled.attribute == *attribute && styled.value.as_ref() == Some(value));
             if !styled {
                 missing.push(value);
             }
@@ -149,8 +138,8 @@ pub fn check_styles(component: &Component, diags: &mut Vec<Diag>) {
         }
     }
     for flag in &component.flags {
-        let attribute = attribute_of(&flag.name);
-        if !component.styled.iter().any(|styled| styled.attribute == attribute) {
+        let attribute = &flag.attribute;
+        if !component.styled.iter().any(|styled| styled.attribute == *attribute) {
             error(
                 flag.line,
                 "unstyled",

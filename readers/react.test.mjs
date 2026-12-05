@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { react } from "./react.mjs";
+
+// a component as kachi writes it, with only the fields a test changes
+const component = (fields) => ({
+  name: "Card",
+  file: "components/Card.css",
+  element: "section",
+  fixed: [],
+  description: "",
+  variants: [],
+  flags: [],
+  attrs: [],
+  slots: [],
+  content: "none",
+  contentDoc: "",
+  hosts: [],
+  ...fields,
+});
+
+// what is written for these components, without the header of the file
+function written(...components) {
+  const out = react({ version: 1, tokens: [], components });
+  return out.slice(out.indexOf("\n\n") + 2);
+}
+
+test("writes the header and no import for no component", () => {
+  assert.equal(react({ version: 1, tokens: [], components: [] }), "// Written by kachi from the design system: do not edit.\n");
+});
+
+test("imports only what the components use", () => {
+  const header = (fields) => react({ version: 1, tokens: [], components: [component(fields)] }).split("\n\n")[0];
+  assert.match(header({}), /import type \{ ReactElement \} from "react";$/);
+  assert.match(header({ content: "any" }), /import type \{ ReactElement, ReactNode \} from "react";$/);
+});
+
+test("writes variants, flags and attributes as fields and as attributes", () => {
+  const out = written(
+    component({
+      description: "A card.",
+      fixed: [{ name: "role", value: "group" }],
+      variants: [
+        { name: "tone", attribute: "data-tone", optional: false, values: ["info", "danger"], doc: "The severity.", line: 3 },
+        { name: "size", attribute: "data-size", optional: true, values: ["sm"], doc: "", line: 4 },
+      ],
+      flags: [{ name: "fullWidth", attribute: "data-full-width", doc: "", line: 5 }],
+      attrs: [
+        { name: "id", optional: false, type: "string", doc: "", line: 6 },
+        { name: "aria-label", optional: true, type: "string", doc: "", line: 7 },
+        { name: "loading", optional: true, type: "lazy|eager", doc: "", line: 8 },
+        { name: "for", optional: false, type: "string", doc: "", line: 9 },
+        { name: "rows", optional: false, type: "number", doc: "", line: 10 },
+      ],
+    }),
+  );
+  assert.equal(
+    out,
+    `/** A card. */
+export type CardProps = {
+  /** The severity. */
+  tone: "info" | "danger";
+  size?: "sm";
+  fullWidth?: boolean;
+  id: string;
+  "aria-label"?: string;
+  loading?: "lazy" | "eager";
+  for: string;
+  rows: number;
+};
+
+/** A card. */
+export function Card(props: CardProps): ReactElement {
+  return createElement(
+    "section",
+    { "data-component": "Card", role: "group", "data-tone": props.tone, "data-size": props.size, "data-full-width": props.fullWidth ? "" : undefined, id: props.id, "aria-label": props["aria-label"], loading: props.loading, htmlFor: props.for, rows: props.rows },
+  );
+}
+`,
+  );
+});
+
+test("writes a slot as the props of its component, rendered by the host", () => {
+  const slot = (name, optional, multiple) => ({ name, optional, component: "CardBody", multiple, doc: "", line: 1 });
+  const out = written(component({ slots: [slot("one", false, false), slot("maybe", true, false), slot("some", false, true), slot("any", true, true)] }));
+  assert.equal(
+    out,
+    `export type CardProps = {
+  one: CardBodyProps;
+  maybe?: CardBodyProps;
+  some: readonly [CardBodyProps, ...CardBodyProps[]];
+  any?: readonly CardBodyProps[];
+};
+
+export function Card(props: CardProps): ReactElement {
+  return createElement(
+    "section",
+    { "data-component": "Card" },
+    createElement(CardBody, props.one),
+    props.maybe && createElement(CardBody, props.maybe),
+    props.some.map((item, index) => createElement(CardBody, { ...item, key: index })),
+    props.any?.map((item, index) => createElement(CardBody, { ...item, key: index })),
+  );
+}
+`,
+  );
+});
+
+test("writes the content as children", () => {
+  const any = written(component({ content: "any", contentDoc: "What it shows." }));
+  assert.match(any, /  \/\*\* What it shows\. \*\/\n  children: ReactNode;\n/);
+  assert.match(any, /    \{ "data-component": "Card" \},\n    props\.children,\n/);
+  assert.match(written(component({ content: "text" })), /  children: string;\n/);
+  assert.doesNotMatch(written(component({})), /children/);
+});
+
+test("does not export the function of a component with hosts", () => {
+  const out = written(component({ name: "CardBody", element: "div", hosts: ["Card"], content: "any" }));
+  assert.match(out, /^export type CardBodyProps = \{/);
+  assert.match(out, /\n\nfunction CardBody\(props: CardBodyProps\): ReactElement \{/);
+});
+
+test("writes no parameter when nothing is read from the props", () => {
+  assert.match(written(component({})), /export function Card\(\): ReactElement \{/);
+});
+
+test("keeps a doc comment closed", () => {
+  assert.match(written(component({ description: "Ends */ early." })), /^\/\*\* Ends \*\\\/ early\. \*\/\n/);
+});
+
+test("refuses a version it does not understand", () => {
+  assert.throws(() => react({ version: 2, tokens: [], components: [] }), /version 1 of kachi's JSON, not version 2/);
+});
