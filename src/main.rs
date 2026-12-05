@@ -11,6 +11,7 @@ mod sources;
 mod style;
 mod suggest;
 mod tokens;
+mod vars;
 
 const USAGE: &str = "usage: kachi <check|json> [dir]";
 

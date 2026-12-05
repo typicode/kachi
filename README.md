@@ -81,6 +81,9 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
   styled is declared, with a value that exists. `&:not([data-tone])` needs `tone` to be optional.
 - An attribute fixed in the selector is not also an `@attr`.
 - Every token has a `@for` comment above it.
+- A `var(--x)` in a component reads a token, in a property its `@for` lists: `--space-sm` goes in
+  `padding`, not in `color`. No fallback value, and no custom property declared in a component
+  (a `@property` beside the rule is one of its own).
 - Every tag is known and complete, with nothing after it but ` - ` and its text; a typo gets a
   "did you mean".
 - A name is well formed (`tone`, `aria-label` for an attribute, `CardHeader` for a component) and
@@ -120,5 +123,5 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 
 `content` is `none`, `any` or `text`. `fixed` holds the attributes written in the selector, as `{ "name": "type", "value": "checkbox" }`.
 
-Work in progress: `var(--token)` in the CSS is not checked against `tokens.css` yet.
+Work in progress: `index.css` and `global.css` are not read yet.
 [example/design](example/design) is a design system to try kachi on.

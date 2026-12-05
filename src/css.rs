@@ -384,6 +384,41 @@ pub fn read_styled(text: &str, line: usize) -> Result<Vec<Styled>, &'static str>
     }
 }
 
+// the var() of a value, however deep in its functions: names gets --space-sm for var(--space-sm)
+// false when one of them is not written var(--name)
+fn collect_vars(parser: &mut Parser, names: &mut Vec<String>) -> bool {
+    let mut read = true;
+    while let Ok(token) = parser.next().cloned() {
+        if matches!(&token, Token::Function(name) if name.eq_ignore_ascii_case("var")) {
+            // one name and the parenthesis closes: no fallback value
+            let name = parser.parse_nested_block(|parser| -> Result<_, ParseError<()>> {
+                Ok(parser.expect_ident()?.to_string())
+            });
+            match name {
+                Ok(name) if name.starts_with("--") => names.push(name),
+                _ => read = false,
+            }
+        } else if opens(&token) {
+            let _ = parser.parse_nested_block(|parser| -> Result<(), ParseError<()>> {
+                read = collect_vars(parser, names) && read;
+                Ok(())
+            });
+        }
+    }
+    read
+}
+
+// the custom properties a value reads: calc(var(--space-sm) * 2) -> --space-sm
+// None when a var() is not written var(--name)
+pub fn read_vars(value: &str) -> Option<Vec<String>> {
+    let mut names = Vec::new();
+    if collect_vars(&mut Parser::new(value), &mut names) {
+        Some(names)
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -639,6 +674,25 @@ mod tests {
             "&:hover , &:active",
         ] {
             assert!(read_styled(text, 1).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn reads_the_vars_of_a_value() {
+        assert_eq!(read_vars("var(--space-sm)").unwrap(), ["--space-sm"]);
+        assert_eq!(read_vars("1px solid VAR( --color-border )").unwrap(), ["--color-border"]);
+        assert_eq!(
+            read_vars("linear-gradient(to right, var(--a) calc(var(--b) * 1%), var(--c) 0)").unwrap(),
+            ["--a", "--b", "--c"]
+        );
+        // not a var(): a string, a url, another function
+        assert_eq!(read_vars("\"var(--a)\" url(var(--b)) env(--c) 8px").unwrap().len(), 0);
+    }
+
+    #[test]
+    fn reads_no_other_var() {
+        for value in ["var(--a, 8px)", "var(--a,)", "var()", "var(a)", "var(--a --b)", "calc(var(--a, 1px) * 2)"] {
+            assert!(read_vars(value).is_none(), "{value}");
         }
     }
 }

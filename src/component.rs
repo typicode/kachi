@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::css::{Item, Styled, read_css, read_selector, read_styled};
+use crate::css::{Item, Styled, read_css, read_selector, read_styled, read_vars};
 use crate::diag::Diag;
 use crate::doc::{DocLine, doc_lines};
 use crate::suggest::did_you_mean;
@@ -83,6 +83,16 @@ pub struct Fixed {
     pub value: String,
 }
 
+// a custom property read by a declaration: padding: var(--space-sm)
+#[derive(Debug, PartialEq)]
+pub struct Var {
+    // padding
+    pub property: String,
+    // --space-sm
+    pub name: String,
+    pub line: usize,
+}
+
 // what kachi understood of a component's file
 #[derive(Serialize)]
 pub struct Component {
@@ -113,6 +123,12 @@ pub struct Component {
     // the attributes the CSS styles, checked against the doc comment: not in the JSON
     #[serde(skip)]
     pub styled: Vec<Styled>,
+    // the var() of its declarations, checked against tokens.css: not in the JSON
+    #[serde(skip)]
+    pub vars: Vec<Var>,
+    // @property --progress beside the rule: a custom property of its own, not a token
+    #[serde(skip)]
+    pub registered: Vec<String>,
 }
 
 // size? -> ("size", true): a ? after a name makes it optional
@@ -473,6 +489,42 @@ fn read_styles(file: &str, items: &[Item], component: &mut Component, diags: &mu
     }
 }
 
+// the declarations of a block and of the blocks in it: the var() they read are kept
+fn read_declarations(file: &str, items: &[Item], component: &mut Component, diags: &mut Vec<Diag>) {
+    for item in items {
+        match item {
+            Item::Comment { .. } => {}
+            Item::Block { items, .. } => read_declarations(file, items, component, diags),
+            // --gap: 8px; a custom property of the component's own
+            Item::Declaration { property, line, .. } if property.starts_with("--") => diags.push(Diag::new(
+                file,
+                *line,
+                "local-property",
+                &format!("{property}: a custom property declared in a component; kachi does not read them yet"),
+                "use the value where it is needed; a value shared by components is a token, in tokens.css",
+            )),
+            Item::Declaration { property, value, line } => match read_vars(value) {
+                Some(names) => {
+                    for name in names {
+                        component.vars.push(Var {
+                            property: property.clone(),
+                            name,
+                            line: *line,
+                        });
+                    }
+                }
+                None => diags.push(Diag::new(
+                    file,
+                    *line,
+                    "var-syntax",
+                    &format!("{property}: {value}: a var() that is not one name"),
+                    "write var(--space-sm), with no fallback value: a token always has a value",
+                )),
+            },
+        }
+    }
+}
+
 // a component's CSS is one rule, for its own element: the errors are added to diags
 fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: &mut Vec<Diag>) {
     let mut found = false;
@@ -486,9 +538,14 @@ fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: &mut
                 &format!("{property}: a declaration outside the component's rule"),
                 "move it inside the rule",
             )),
-            Item::Block { prelude, line, .. } if prelude.starts_with('@') => {
-                // @property --progress -> @property
-                let at = prelude.split_whitespace().next().unwrap_or_default();
+            Item::Block { prelude, line, items } if prelude.starts_with('@') => {
+                // @property --progress -> @property, --progress
+                let mut words = prelude.split_whitespace();
+                let at = words.next().unwrap_or_default();
+                if at == "@property" {
+                    component.registered.push(words.next().unwrap_or_default().to_string());
+                }
+                read_declarations(file, items, component, diags);
                 if !GLOBAL_AT_RULES.contains(&at) {
                     diags.push(Diag::new(
                         file,
@@ -512,6 +569,7 @@ fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: &mut
                     diags.push(diag);
                 }
                 read_styles(file, items, component, diags);
+                read_declarations(file, items, component, diags);
             }
         }
     }
@@ -546,6 +604,8 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
         hosts: Vec::new(),
         host_line: 0,
         styled: Vec::new(),
+        vars: Vec::new(),
+        registered: Vec::new(),
     };
     let mut description: Vec<String> = Vec::new();
     // the description stops at the first tag
@@ -876,5 +936,33 @@ mod tests {
     fn reports_a_nested_selector_kachi_does_not_read() {
         let (_, codes) = parse_file("section[data-component=\"Card\"] {\n  svg { color: red; }\n  & > h2 { color: red; }\n  @media print {\n    &[data-tone^=\"in\"] { gap: 0; }\n  }\n  &:hover { color: red; }\n}\n");
         assert_eq!(codes, ["style-syntax"; 3]);
+    }
+
+    #[test]
+    fn reads_the_vars_of_the_declarations() {
+        let (component, codes) = parse_file("@property --progress {\n  syntax: \"<number>\";\n}\nsection[data-component=\"Card\"] {\n  padding: var(--space-sm) var(--space-md);\n  &:hover {\n    @media (width < 600px) {\n      inline-size: calc(var(--progress) * 1%);\n    }\n  }\n}\n");
+        assert_eq!(codes.len(), 0);
+        let var = |property: &str, name: &str, line: usize| Var {
+            property: property.to_string(),
+            name: name.to_string(),
+            line,
+        };
+        assert_eq!(
+            component.vars,
+            [
+                var("padding", "--space-sm", 5),
+                var("padding", "--space-md", 5),
+                var("inline-size", "--progress", 8),
+            ]
+        );
+        assert_eq!(component.registered, ["--progress"]);
+    }
+
+    #[test]
+    fn reports_a_var_or_a_custom_property_kachi_does_not_read() {
+        let rule = |declaration: &str| parse_file(&format!("section[data-component=\"Card\"] {{\n  {declaration}\n}}\n")).1;
+        assert_eq!(rule("padding: var(--space-sm, 8px);"), ["var-syntax"]);
+        assert_eq!(rule("--card-gap: 8px;"), ["local-property"]);
+        assert_eq!(rule("&:hover { --card-gap: var(--space-sm); }"), ["local-property"]);
     }
 }
