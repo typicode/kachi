@@ -73,12 +73,10 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - `@flag strong`: present or absent.
 - `@attr value string`, `@attr placeholder? string`.
 - `@event click`: an event of its element a view can listen to; any other is refused. kachi knows
-  the common ones, not all that exist: `click`, `dblclick`, `contextmenu`, `mousedown`, `mouseup`,
-  `mouseenter`, `mouseleave`, `mousemove`, `pointerdown`, `pointerup`, `pointermove`,
-  `pointerenter`, `pointerleave`, `pointercancel`, `keydown`, `keyup`, `focus`, `blur`, `change`,
+  the common ones: `click`, `dblclick`, `contextmenu`, `mouse…` and `pointer…` (`down`, `up`,
+  `move`, `enter`, `leave`), `pointercancel`, `keydown`, `keyup`, `focus`, `blur`, `change`,
   `input`, `beforeinput`, `submit`, `reset`, `invalid`, `select`, `copy`, `cut`, `paste`, `scroll`,
-  `wheel`, `load`, `error`, `toggle`, `animationend`, `transitionend`, and on a `dialog`, `close`
-  and `cancel`.
+  `wheel`, `load`, `error`, `toggle`, `animationend`, `transitionend`; on a `dialog`, `close` and `cancel`.
 - `@slot header CardHeader`, `@slot header? CardHeader` (can be left empty), `@slot bodies CardBody+`
   (takes several). Rendered in the order of the lines.
 - `@content` (any content) or `@content text`. Not with `@slot`.
@@ -116,27 +114,16 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 {
   "version": 1,
   "tokens": [{ "name": "--space-sm", "value": "8px", "properties": ["padding", "gap"], "line": 3 }],
-  "components": [
-    {
-      "name": "Card",
-      "file": "components/Card.css",
-      "element": "section",
-      "fixed": [],
-      "description": "A framed block of content.",
-      "variants": [
-        { "name": "tone", "attribute": "data-tone", "optional": false, "values": ["info", "danger"], "doc": "The severity.", "line": 3 }
-      ],
-      "flags": [{ "name": "strong", "attribute": "data-strong", "doc": "", "line": 4 }],
-      "attrs": [{ "name": "id", "optional": true, "type": "string", "doc": "", "line": 5 }],
-      "events": [{ "name": "click", "doc": "", "line": 6 }],
-      "slots": [
-        { "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "doc": "", "line": 7 }
-      ],
-      "content": "none",
-      "contentDoc": "",
-      "hosts": []
-    }
-  ]
+  "components": [{
+    "name": "Card", "file": "components/Card.css", "element": "section", "fixed": [],
+    "description": "A framed block of content.",
+    "variants": [{ "name": "tone", "attribute": "data-tone", "optional": false, "values": ["info", "danger"], "doc": "The severity.", "line": 3 }],
+    "flags": [{ "name": "strong", "attribute": "data-strong", "doc": "", "line": 4 }],
+    "attrs": [{ "name": "id", "optional": true, "type": "string", "doc": "", "line": 5 }],
+    "events": [{ "name": "click", "doc": "", "line": 6 }],
+    "slots": [{ "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "doc": "", "line": 7 }],
+    "content": "none", "contentDoc": "", "hosts": []
+  }]
 }
 ```
 

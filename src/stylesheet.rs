@@ -2,15 +2,12 @@
 
 use crate::sources::Sources;
 
-// The layers, in order: a later one wins over an earlier one, whatever the selectors weigh.
-// Their names start with kachi so that they are not the layers of the page that loads them.
-const LAYERS: &str = "@layer kachi.tokens, kachi.components;";
-
 // sources: the files as they are on disk, already checked
 pub fn write_stylesheet(sources: &Sources) -> String {
     let mut out = String::from("/* Written by kachi from the design system: do not edit. */\n");
-    out.push_str(LAYERS);
-    out.push_str("\n\n@layer kachi.tokens {\n");
+    // The layers, in order: a later one wins over an earlier one, whatever the selectors weigh.
+    // Their names start with kachi so that they are not the layers of the page that loads them.
+    out.push_str("@layer kachi.tokens, kachi.components;\n\n@layer kachi.tokens {\n");
     out.push_str(&sources.tokens);
     out.push_str("}\n\n@layer kachi.components {\n");
     for component in &sources.components {
