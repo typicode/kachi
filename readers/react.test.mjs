@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { react } from "./react.mjs";
@@ -104,15 +103,6 @@ test("writes a value as a custom property in the style", () => {
   assert.match(out, /import type \{ CSSProperties, ReactElement \} from "react";/);
   assert.match(out, /  \/\*\* How far\. \*\/\n  progress: number;\n  maxWidth\?: number;\n/);
   assert.match(out, /\{ "data-component": "Card", style: \{ "--progress": props\.progress, "--max-width": props\.maxWidth \} as CSSProperties \},/);
-});
-
-test("knows every event kachi knows", () => {
-  // the list is kept in Rust: read from its source, so the two cannot drift apart
-  const source = readFileSync(new URL("../src/component.rs", import.meta.url), "utf8");
-  const names = source.match(/const EVENTS: &\[&str\] = &\[([^\]]*)\]/)[1].match(/[a-z]+/g);
-  assert.ok(names.length > 30);
-  const events = names.map((name, index) => ({ name, doc: "", line: index }));
-  assert.doesNotThrow(() => react({ version: 1, tokens: [], components: [component({ events })] }));
 });
 
 test("refuses an event it does not know", () => {

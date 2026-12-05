@@ -75,11 +75,8 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - `@attr value string`, `@attr placeholder? string`.
 - `@value progress number`: a free value given to each instance, written on the element as the
   custom property `--progress`. `number` is the only type for now.
-- `@event click`: an event of its element a view can listen to; any other is refused. kachi knows
-  the common ones: `click`, `dblclick`, `contextmenu`, `mouse…` and `pointer…` (`down`, `up`,
-  `move`, `enter`, `leave`), `pointercancel`, `keydown`, `keyup`, `focus`, `blur`, `change`,
-  `input`, `beforeinput`, `submit`, `reset`, `invalid`, `select`, `copy`, `cut`, `paste`, `scroll`,
-  `wheel`, `load`, `error`, `toggle`, `animationend`, `transitionend`; on a `dialog`, `close` and `cancel`.
+- `@event click`: an event of its element a view can listen to, by its name in the DOM; any
+  other is refused.
 - `@slot header CardHeader`, `@slot header? CardHeader` (can be left empty), `@slot bodies CardBody+`
   (takes several). Rendered in the order of the lines.
 - `@content` (any content) or `@content text`. Not with `@slot`.
@@ -212,7 +209,8 @@ import { Card } from "./design";
 </section>
 ```
 
-An `@event click` is an `onClick` prop, typed as React types it for the element. A
+An `@event click` is an `onClick` prop, typed as React types it for the element; the reader knows
+the common events, and refuses one it has no name for. A
 `@value progress number` is a `progress` prop, written as `style={{ "--progress": 40 }}`.
 [example/design](example/design) is a design system to try kachi on, and
 [example/app](example/app) a small Vite and React application that uses it: `npm install`, then

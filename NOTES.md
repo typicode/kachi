@@ -12,13 +12,14 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 4. Aucune forme existante ne le dit déjà : une seule façon d'écrire chaque chose.
 
 5. Elle fait partie de ce que kachi promet : ses formes, et la cohérence entre ce qui est déclaré, stylé et les tokens. kachi ne juge pas la qualité du CSS écrit dans ces formes : on fait confiance à ceux (personnes ou agents) qui l'écrivent, et d'autres outils le font (stylelint, axe). Sinon il faudrait y mettre mille bonnes pratiques. Une vérification entre si, sans elle, kachi dirait « ok » à quelque chose qui ne marche pas.
-   - Oui : `@event close` sur un `div` (`wrong-event` : le `design.ts` ne compilerait pas). À faire : l'`initial-value` d'un `@property` contre son `syntax` (le navigateur l'ignore en silence, le `@value` ne fait plus rien).
+   - Candidat : l'`initial-value` d'un `@property` contre son `syntax` (le navigateur l'ignore en silence, le `@value` ne fait plus rien). À décider.
+   - Non, même si kachi dit « ok » à tort : ce qui dépend d'une norme ou d'une bibliothèque qui évolue. `@event close` sur un `div` était vérifié (`wrong-event`), puis retiré : la règle venait des types de React, kachi aurait dû suivre leur rythme. C'est tsc qui le signale, dans `design.ts`, avec la version de React du projet.
    - Non : « un composant qui fixe une taille déclare `box-sizing` », un contraste, un `:focus-visible`.
    - Borner une forme (pas de sélecteur descendant, pas de `:is()`) n'est pas une bonne pratique : c'est ce qui rend la vérification possible.
 
 - Un « non » ne bloque personne : le CSS de l'application, hors des couches, gagne sur tout. La promesse est « ce qui est dans le design system est vérifié », pas « on ne peut rien faire d'autre ». Chaque erreur dit donc comment l'écrire autrement.
 - Ce que la règle ne décide pas : un cas réel dont la vérification coûterait cher ; à partir de combien de « non » on abandonne l'outil. Là, c'est un jugement.
-- Exemples : `close`/`cancel` oui avec `wrong-event` (2) ; `:is(…)` non (4) ; `var(--x, 8px)` non (3) ; `@value size length` pas encore (1).
+- Exemples : `:is(…)` non (4) ; `var(--x, 8px)` non (3) ; `@value size length` pas encore (1).
 - Chaque décision est notée ici avec sa raison, pour qu'un « non » soit facile à revoir.
 
 ## Commande
@@ -139,7 +140,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Le code généré passe les réglages sévères : seuls les imports utilisés, pas de paramètre `props` quand rien n'est lu.
 - Refuse une `version` du JSON qu'il ne connaît pas.
 - Tests : `mise exec -- node --test readers/`. Vérifié à la main sur `example/design` avec tsc 7 et les vrais types de React 19 (ceux de `../kachi-fumadocs-app`), réglages stricts : bons usages acceptés, mauvais refusés ; HTML rendu avec `react-dom/server`.
-- `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, un événement inconnu est refusé.
+- `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, qui refuse un événement qu'il ne connaît pas.
 - Limites : `@attr checked`/`value` sans `onChange` passé reste accepté par les types et donne un champ en lecture seule (avertissement de React). Un élément vide (`input`) avec `@content` n'est pas refusé. Pas de sortie `.js`.
 
 ## La page (`base.css`)
@@ -223,16 +224,16 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 
 - Choix fait (option B) : le composant déclare ses événements, `@event click`. Le reste est refusé : un `Badge` n'est pas cliquable si le design system ne l'a pas décidé.
 - Autre option (A, celle de jig) : chaque composant prend tous les événements de son élément (`Handlers<"button">` + `...handlers`), rien à déclarer. Plus simple, moins strict, décision du lecteur seul.
-- Liste bornée en Rust (`EVENTS`) : 37 événements courants (souris, pointeur, clavier, focus, formulaire, presse-papier, `scroll`, `wheel`, `load`, `error`, `toggle`, `close`, `cancel`, fin d'animation). Volontairement partielle : pas de glisser-déposer, tactile, média. À élargir au besoin.
-- `close` et `cancel` seulement sur un `dialog` (`wrong-event`) : React ne les type que là, sinon `design.ts` ne compilerait pas.
-- La table du lecteur (`click` → `onClick`) est testée contre la liste Rust, lue dans `src/component.rs` : les deux ne peuvent pas diverger. Chaque nom React vérifié une fois à la main avec tsc.
+- Pas de liste d'événements en Rust (retirée, comme `wrong-event` : une liste tenue à la main qui suit le DOM obligerait kachi à sortir une version au rythme des navigateurs). `@event` accepte tout nom en lettres minuscules (`invalid-name` sinon) et le recopie dans le JSON.
+- La liste est dans le lecteur React, là où elle est nécessaire : `REACT_EVENTS`, 37 noms (`dblclick` → `onDoubleClick` ne se devine pas). Il refuse un événement qu'il ne connaît pas, à la génération : une faute de frappe (`clik`) n'est donc plus signalée par `kachi check`, et sans « did you mean ». Ajouter un événement : une ligne de JS.
+- `close` et `cancel` sur autre chose qu'un `dialog` : c'est tsc qui refuse `design.ts`, avec les types de React du projet.
 - Les événements ont leurs propres noms : un variant peut s'appeler `change`.
 - Questions ouvertes :
   - `change` en React (`onChange`) part à chaque frappe ; dans le DOM (et Vue), à la validation. Le même `@event change` n'a donc pas le même sens selon le lecteur.
   - Pas de `ref` (jig en donnait un à chaque composant).
   - Pas de `onValueChange` typé pour un select (jig).
   - Un champ avec `value`/`checked` devrait-il exiger `@event change` ?
-  - Hors `close`/`cancel`, aucune vérification que l'événement a un sens pour l'élément (`submit` sur un `span`).
+  - Aucune vérification que l'événement a un sens pour l'élément (`submit` sur un `span`, `close` sur un `div`) : voulu, voir la condition 5.
 
 ## Publication (npm)
 

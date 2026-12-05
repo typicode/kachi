@@ -49,7 +49,7 @@ const REACT_NAMES = {
   spellcheck: "spellCheck", srclang: "srcLang", srcset: "srcSet", tabindex: "tabIndex", usemap: "useMap",
 };
 
-// the events kachi knows, as React names their handlers
+// the events this reader can write, as React names their handlers: kachi itself keeps no list
 const REACT_EVENTS = {
   click: "onClick", dblclick: "onDoubleClick", contextmenu: "onContextMenu", mousedown: "onMouseDown", mouseup: "onMouseUp", mouseenter: "onMouseEnter", mouseleave: "onMouseLeave", mousemove: "onMouseMove",
   pointerdown: "onPointerDown", pointerup: "onPointerUp", pointermove: "onPointerMove", pointerenter: "onPointerEnter", pointerleave: "onPointerLeave", pointercancel: "onPointerCancel",

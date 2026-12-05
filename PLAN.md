@@ -46,11 +46,7 @@ phase 5 (fait : `cssparser`).
 - [x] 16. Un lecteur en JS : `readers/react.mjs` écrit `design.ts`, les types et les fonctions React
   (`kachi json design | node readers/react.mjs > design.ts`). Sans dépendance, tests avec
   `node --test`. Le JSON porte l'attribut d'un variant et d'un flag (`attribute`).
-- [x] 16c. Les événements : `@event click` déclaré par le composant, liste bornée (`unknown-event`,
-  `event-syntax`, `wrong-event`), `events` dans le JSON, `onClick` typé dans `design.ts`. À rediscuter : voir NOTES.
-
-## Phase 5 : le CSS d'un composant
-
+- [x] 16c. Les événements : `@event click` déclaré par le composant, tout nom en minuscules (`event-syntax`, `invalid-name`), `events` dans le JSON, `onClick` typé dans `design.ts`. La liste des événements connus est dans le lecteur React, pas en Rust. À rediscuter : voir NOTES.
 - [x] 17. Lire le CSS avec `cssparser` (le découpage de la norme, celui de Servo), isolé dans le module `css` qui ne rend que des commentaires, des déclarations et des blocs. Ce que kachi ne sait pas lire est une erreur (`css-syntax`), jamais une lecture approximative. Deux passes (vérifier, regrouper), une seule erreur de syntaxe par fichier. `tokens.css` et le commentaire de doc passent par lui : `impl`, méthodes, `find_map`.
 - [x] 18. Lire la règle racine `span[data-component="Badge"]` : élément (`element` dans le JSON), nom, attributs fixes (`fixed`). Le nom : majuscule au début, lettres et chiffres seulement, et le même que le fichier. Une seule règle par composant : closures, `Result` rendu par `read_css`.
 - [x] 19. Relever les styles `&[data-tone="info"]`, `&[data-strong]`, `&:not([data-tone])` ; les autres formes de sélecteur imbriqué sont bornées (`style-syntax`). Pas dans le JSON pour l'instant : `Result<_, &str>`, `ok_or`, récursion.
