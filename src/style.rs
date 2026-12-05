@@ -1,7 +1,8 @@
 // The doc comment and the CSS of a component say the same thing: what is declared is styled,
 // and what is styled is declared.
 
-use crate::component::{Component, Styled};
+use crate::component::Component;
+use crate::css::Styled;
 use crate::diag::Diag;
 use crate::suggest::did_you_mean;
 
@@ -44,13 +45,7 @@ fn written(styled: &Styled) -> String {
 // the errors are added to diags
 pub fn check_styles(component: &Component, diags: &mut Vec<Diag>) {
     let mut error = |line: usize, code: &'static str, message: String, fix: String| {
-        diags.push(Diag {
-            file: component.file.clone(),
-            line,
-            code,
-            message,
-            fix,
-        });
+        diags.push(Diag::new(&component.file, line, code, &message, &fix));
     };
     // what is styled is declared
     for styled in &component.styled {

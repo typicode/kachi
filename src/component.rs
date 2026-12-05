@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::css::{Item, read_conditions, read_css, read_selector};
+use crate::css::{Item, Styled, read_css, read_selector, read_styled};
 use crate::diag::Diag;
 use crate::doc::{DocLine, doc_lines};
 use crate::suggest::did_you_mean;
@@ -83,17 +83,6 @@ pub struct Fixed {
     pub value: String,
 }
 
-// an attribute the CSS styles: &[data-tone="info"] { … }
-#[derive(Debug, PartialEq)]
-pub struct Styled {
-    pub attribute: String,
-    // None for &[data-strong]
-    pub value: Option<String>,
-    // &:not([data-tone]): the style of the element without the attribute
-    pub not: bool,
-    pub line: usize,
-}
-
 // what kachi understood of a component's file
 #[derive(Serialize)]
 pub struct Component {
@@ -152,14 +141,8 @@ fn is_component_name(word: &str) -> bool {
 
 // an error on a line of the doc comment
 fn doc_error(file: &str, doc: &DocLine, code: &'static str, problem: &str, fix: &str) -> Diag {
-    Diag {
-        file: file.to_string(),
-        line: doc.line,
-        code,
-        // the line as written, then what is wrong with it
-        message: format!("{}: {problem}", doc.text),
-        fix: fix.to_string(),
-    }
+    // the line as written, then what is wrong with it
+    Diag::new(file, doc.line, code, &format!("{}: {problem}", doc.text), fix)
 }
 
 // the text about a tag: what follows a hyphen, after the words the tag takes
@@ -397,13 +380,7 @@ fn read_tag(
                 Some(tag) => format!("did you mean {tag}? the tags are {list}"),
                 None => format!("use one of the tags: {list}"),
             };
-            return Err(Diag {
-                file: file.to_string(),
-                line: doc.line,
-                code: "unknown-tag",
-                message: format!("{word}: unknown tag"),
-                fix,
-            });
+            return Err(Diag::new(file, doc.line, "unknown-tag", &format!("{word}: unknown tag"), &fix));
         }
         // a line always has a word: the empty ones are not kept
         None => {}
@@ -411,26 +388,15 @@ fn read_tag(
     Ok(())
 }
 
-// an error on the CSS of a component, outside its doc comment
-fn rule_error(file: &str, line: usize, code: &'static str, message: String, fix: &str) -> Diag {
-    Diag {
-        file: file.to_string(),
-        line,
-        code,
-        message,
-        fix: fix.to_string(),
-    }
-}
-
 // the selector of the component's rule: its element, its fixed attributes, then its name
 // input[type="checkbox"][data-component="Checkbox"]
 fn read_root(file: &str, prelude: &str, line: usize, component: &mut Component) -> Result<(), Diag> {
     let syntax_error = |problem: &str| {
-        rule_error(
+        Diag::new(
             file,
             line,
             "root-syntax",
-            format!("{prelude}: {problem}"),
+            &format!("{prelude}: {problem}"),
             "write the element, then the component: span[data-component=\"Badge\"]; an attribute every instance has goes between them: input[type=\"checkbox\"][data-component=\"Checkbox\"]",
         )
     };
@@ -455,21 +421,21 @@ fn read_root(file: &str, prelude: &str, line: usize, component: &mut Component) 
         fixed.push(Fixed { name, value });
     }
     if !is_component_name(&name) {
-        return Err(rule_error(
+        return Err(Diag::new(
             file,
             line,
             "invalid-name",
-            format!("{prelude}: \"{name}\" is not a component's name"),
+            &format!("{prelude}: \"{name}\" is not a component's name"),
             "a component's name starts with a capital letter, then letters and digits: CardHeader",
         ));
     }
     // the file is named after its component: components/Badge.css
     if name != component.name {
-        return Err(rule_error(
+        return Err(Diag::new(
             file,
             line,
             "wrong-name",
-            format!("{prelude}: the rule is for {name}, in the file of {}", component.name),
+            &format!("{prelude}: the rule is for {name}, in the file of {}", component.name),
             &format!("give both the same name: rename the file {name}.css, or write [data-component=\"{}\"]", component.name),
         ));
     }
@@ -486,25 +452,17 @@ fn read_styles(file: &str, items: &[Item], component: &mut Component, diags: &mu
         };
         // @media (…) { … } is no selector: only what it holds is read
         if !prelude.starts_with('@') {
-            match read_conditions(prelude) {
-                Ok(conditions) => {
-                    for condition in conditions {
-                        component.styled.push(Styled {
-                            attribute: condition.attribute,
-                            value: condition.value,
-                            not: condition.not,
-                            line: *line,
-                        });
-                    }
-                }
+            match read_styled(prelude, *line) {
+                // append takes them out of the list read_styled made
+                Ok(mut styled) => component.styled.append(&mut styled),
                 Err(problem) => {
                     // a selector on several lines is shown on one
                     let selector = prelude.split_whitespace().collect::<Vec<&str>>().join(" ");
-                    diags.push(rule_error(
+                    diags.push(Diag::new(
                         file,
                         *line,
                         "style-syntax",
-                        format!("{selector}: {problem}"),
+                        &format!("{selector}: {problem}"),
                         "a nested selector is & (the component's element) and what is asked of it: &[data-tone=\"info\"], &[data-strong], &:not([data-tone]), &:hover, &::before; to style another element, give it its own component",
                     ));
                 }
@@ -521,31 +479,31 @@ fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: &mut
     for item in items {
         match item {
             Item::Comment { .. } => {}
-            Item::Declaration { property, line, .. } => diags.push(rule_error(
+            Item::Declaration { property, line, .. } => diags.push(Diag::new(
                 file,
                 *line,
                 "one-rule",
-                format!("{property}: a declaration outside the component's rule"),
+                &format!("{property}: a declaration outside the component's rule"),
                 "move it inside the rule",
             )),
             Item::Block { prelude, line, .. } if prelude.starts_with('@') => {
                 // @property --progress -> @property
                 let at = prelude.split_whitespace().next().unwrap_or_default();
                 if !GLOBAL_AT_RULES.contains(&at) {
-                    diags.push(rule_error(
+                    diags.push(Diag::new(
                         file,
                         *line,
                         "one-rule",
-                        format!("{at} beside the component's rule: only {} go there", GLOBAL_AT_RULES.join(", ")),
+                        &format!("{at} beside the component's rule: only {} go there", GLOBAL_AT_RULES.join(", ")),
                         "move it inside the rule: CSS nesting reads @media (…) { … } there",
                     ));
                 }
             }
-            Item::Block { prelude, line, .. } if found => diags.push(rule_error(
+            Item::Block { prelude, line, .. } if found => diags.push(Diag::new(
                 file,
                 *line,
                 "one-rule",
-                format!("{prelude}: a second rule"),
+                &format!("{prelude}: a second rule"),
                 "nest it inside the component's rule, starting with &: &[data-tone=\"info\"] { … }, &:hover { … }; to style another element, give it its own component",
             )),
             Item::Block { prelude, line, items } => {
@@ -558,11 +516,11 @@ fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: &mut
         }
     }
     if !found {
-        diags.push(rule_error(
+        diags.push(Diag::new(
             file,
             1,
             "no-rule",
-            format!("{}: no rule for its element", component.name),
+            &format!("{}: no rule for its element", component.name),
             &format!("write the element it renders and its name: span[data-component=\"{}\"] {{ … }}", component.name),
         ));
     }

@@ -20,65 +20,65 @@ pub fn check_slots(components: &[Component], diags: &mut Vec<Diag>) {
         for slot in &component.slots {
             let child = &slot.component;
             let Some(found) = components.iter().find(|c| c.name == *child) else {
-                diags.push(Diag {
-                    file: component.file.clone(),
-                    line: slot.line,
-                    code: "unknown-component",
-                    message: format!("{name}: no component {child}"),
-                    fix: format!(
+                diags.push(Diag::new(
+                    &component.file,
+                    slot.line,
+                    "unknown-component",
+                    &format!("{name}: no component {child}"),
+                    &format!(
                         "{}create components/{child}.css, with @host {name}",
                         suggestion(child, components)
                     ),
-                });
+                ));
                 continue;
             };
             if !found.hosts.contains(name) {
                 // a component that already has hosts gets one more
                 let mut hosts = found.hosts.clone();
                 hosts.push(name.clone());
-                diags.push(Diag {
-                    file: component.file.clone(),
-                    line: slot.line,
-                    code: "slot-without-host",
-                    message: format!(
+                diags.push(Diag::new(
+                    &component.file,
+                    slot.line,
+                    "slot-without-host",
+                    &format!(
                         "{child} fills a slot of {name}, but does not name {name} as a host"
                     ),
-                    fix: format!(
+                    &format!(
                         "in {}, write @host {}: a component in a slot is only rendered by its hosts",
                         found.file,
                         hosts.join("|")
                     ),
-                });
+                ));
             }
         }
         // from the component to its hosts
         for host in &component.hosts {
             let Some(found) = components.iter().find(|c| c.name == *host) else {
-                diags.push(Diag {
-                    file: component.file.clone(),
-                    line: component.host_line,
-                    code: "unknown-component",
-                    message: format!("{name}: no component {host}"),
-                    fix: format!(
+                diags.push(Diag::new(
+                    &component.file,
+                    component.host_line,
+                    "unknown-component",
+                    &format!("{name}: no component {host}"),
+                    &format!(
                         "{}name an existing component in @host",
                         suggestion(host, components)
                     ),
-                });
+                ));
                 continue;
             };
             if !found.slots.iter().any(|slot| slot.component == *name) {
-                diags.push(Diag {
-                    file: component.file.clone(),
-                    line: component.host_line,
-                    code: "host-without-slot",
-                    message: format!(
+                diags.push(Diag::new(
+                    &component.file,
+                    component.host_line,
+                    "host-without-slot",
+                    &format!(
                         "{name} names {host} as a host, but {host} has no slot for it: nothing can show it"
                     ),
-                    fix: format!(
+                    &format!(
                         "in {}, add a slot: @slot items? {name}+ (or @slot item {name} for exactly one; the name is yours to choose)",
                         found.file
                     ),
-                });
+                ));
             }
         }
     }

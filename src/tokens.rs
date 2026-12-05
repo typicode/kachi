@@ -73,13 +73,13 @@ pub fn check_tokens(tokens: &[Token]) -> Vec<Diag> {
     for token in tokens {
         // no @for above it: kachi cannot tell which properties the token is for
         if token.properties.is_empty() {
-            diags.push(Diag {
-                file: "tokens.css".to_string(),
-                line: token.line,
-                code: "token-without-for",
-                message: format!("{}: no @for, so kachi cannot tell where it goes", token.name),
-                fix: "add a comment above it listing the properties it is for: /** @for padding, margin, gap */".to_string(),
-            });
+            diags.push(Diag::new(
+                "tokens.css",
+                token.line,
+                "token-without-for",
+                &format!("{}: no @for, so kachi cannot tell where it goes", token.name),
+                "add a comment above it listing the properties it is for: /** @for padding, margin, gap */",
+            ));
         }
     }
     diags

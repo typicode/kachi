@@ -103,10 +103,10 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `src/tokens.rs` : `Token`, `parse_tokens`, `check_tokens`, les tests.
 - `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Count`, `parse_component` ; `read_tag` lit une ligne de tag et rend `Result<(), Diag>` (opérateur `?`) ; les tests.
 - `src/slots.rs` : `check_slots`, les liens slot/host entre composants.
-- `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend `Result<Vec<Item>, Diag>` (`Item` : `Comment`, `Declaration`, `Block`) ; `read_selector` lit `element[attr="valeur"]…`, `read_conditions` un sélecteur imbriqué (`&[…]:hover`).
+- `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend `Result<Vec<Item>, Diag>` (`Item` : `Comment`, `Declaration`, `Block`) ; `read_selector` lit `element[attr="valeur"]…`, `read_styled` un sélecteur imbriqué (`&[…]:hover`) et rend les attributs stylés (`Styled`).
 - `src/doc.rs` : `doc_lines`, les lignes d'un `/** … */`.
 - `src/style.rs` : `check_styles`, le commentaire comparé au CSS.
-- `src/diag.rs` : `Diag`, une erreur et son affichage.
+- `src/diag.rs` : `Diag`, une erreur et son affichage ; `Diag::new` pour en créer une.
 - `src/suggest.rs` : `distance` entre deux mots, `did_you_mean`.
 
 ## Direction
