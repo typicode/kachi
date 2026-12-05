@@ -80,7 +80,7 @@ Ce que kachi fait aujourd'hui. Ce qui reste à faire : [PLAN.md](PLAN.md).
 - `src/model.rs` : `Model` (tokens + composants), `build_model`.
 - `src/sources.rs` : `read_sources` donne des `Sources` : le texte de `tokens.css` + les fichiers de composants (`file`, `source`), triés.
 - `src/tokens.rs` : `Token`, `parse_tokens`, `check_tokens`, les tests.
-- `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Count`, `parse_component` ; les tests.
+- `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Count`, `parse_component` ; `read_tag` lit une ligne de tag et rend `Result<(), Diag>` (opérateur `?`) ; les tests.
 - `src/slots.rs` : `check_slots`, les liens slot/host entre composants.
 - `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend des `Item` (`Comment`, `Declaration`, `Block`).
 - `src/doc.rs` : `doc_lines`, les lignes d'un `/** … */`.
