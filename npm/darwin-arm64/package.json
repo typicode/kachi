@@ -1,6 +1,6 @@
 {
   "name": "@typicode/kachi-darwin-arm64",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "The kachi binary for macOS on Apple silicon.",
   "license": "MIT",
   "repository": {

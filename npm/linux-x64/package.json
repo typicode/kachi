@@ -1,6 +1,6 @@
 {
   "name": "@typicode/kachi-linux-x64",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "The kachi binary for Linux on x64.",
   "license": "MIT",
   "repository": {
