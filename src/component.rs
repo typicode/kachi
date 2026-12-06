@@ -82,14 +82,6 @@ pub struct Value {
     pub line: usize,
 }
 
-// a custom property registered beside the rule: @property --progress { … }
-#[derive(Debug, PartialEq)]
-pub struct Registered {
-    // --progress
-    pub name: String,
-    pub line: usize,
-}
-
 // an event of its element that a view can listen to: @event click
 #[derive(Debug, Serialize)]
 pub struct Event {
@@ -181,7 +173,7 @@ pub struct Component {
     pub vars: Vec<Var>,
     // @property --progress beside the rule: a custom property of its own, not a token
     #[serde(skip)]
-    pub registered: Vec<Registered>,
+    pub registered: Vec<String>,
 }
 
 // size? -> ("size", true): a ? after a name makes it optional

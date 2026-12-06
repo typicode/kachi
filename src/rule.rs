@@ -5,7 +5,7 @@
 //     &[data-tone="info"] { … }                            a rule nested in it, about the same element
 //   }
 
-use crate::component::{Component, Fixed, Registered, Var, is_component_name};
+use crate::component::{Component, Fixed, Var, is_component_name};
 use crate::css::{Item, read_selector, read_styled, read_vars};
 use crate::diag::Diag;
 
@@ -145,10 +145,7 @@ pub fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: 
                 let mut words = prelude.split_whitespace();
                 let at = words.next().unwrap_or_default();
                 if at == "@property" {
-                    component.registered.push(Registered {
-                        name: words.next().unwrap_or_default().to_string(),
-                        line: *line,
-                    });
+                    component.registered.push(words.next().unwrap_or_default().to_string());
                 }
                 read_block(file, items, false, component, diags);
                 if !GLOBAL_AT_RULES.contains(&at) {
@@ -305,9 +302,7 @@ mod tests {
                 var("inline-size", "--progress", 8),
             ]
         );
-        assert_eq!(component.registered.len(), 1);
-        assert_eq!(component.registered[0].name, "--progress");
-        assert_eq!(component.registered[0].line, 1);
+        assert_eq!(component.registered, ["--progress"]);
     }
 
     #[test]
