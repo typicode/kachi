@@ -29,9 +29,9 @@ function field(name, optional, type, doc) {
 // A slot takes the props of its component, not an element: the host renders it, so nothing
 // else can go there.
 function slotField(slot) {
-  const props = `${slot.component}Props`;
-  if (!slot.multiple) return field(slot.name, slot.optional, props, slot.doc);
-  // several: an array; when the slot is required, with one of them at least
+  if (!slot.multiple) return field(slot.name, slot.optional, `${slot.component}Props`, slot.doc);
+  // several: an array, each with a key if the view has one; when the slot is required, one at least
+  const props = `Keyed<${slot.component}Props>`;
   const type = slot.optional ? `readonly ${props}[]` : `readonly [${props}, ...${props}[]]`;
   return field(slot.name, slot.optional, type, slot.doc);
 }
@@ -76,9 +76,9 @@ const read = (name) => (key(name) === name ? `props.${name}` : `props[${JSON.str
 function slotChild(slot) {
   const prop = read(slot.name);
   if (slot.multiple) {
-    // an array of elements needs keys; the place in the slot is the only one there is
+    // an array of elements needs keys: the one the view gave, or else the place in the slot
     const items = slot.optional ? `${prop}?` : prop;
-    return `${items}.map((item, index) => createElement(${slot.component}, { ...item, key: index }))`;
+    return `${items}.map((item, index) => createElement(${slot.component}, { ...item, key: item.key ?? index }))`;
   }
   const element = `createElement(${slot.component}, ${prop})`;
   return slot.optional ? `${prop} && ${element}` : element;
@@ -140,11 +140,18 @@ export function react(model) {
   const header = "// Written by kachi from the design system: do not edit.\n";
   if (model.components.length === 0) return header;
   // only what is used is imported: an unused import is an error under noUnusedLocals
-  const types = ["ReactElement"];
-  if (model.components.some((component) => component.values.length > 0)) types.unshift("CSSProperties");
-  if (model.components.some((component) => component.events.length > 0)) types.unshift("ComponentProps");
-  if (model.components.some((component) => component.content === "any")) types.push("ReactNode");
-  const imports = `import { createElement } from "react";\nimport type { ${types.join(", ")} } from "react";\n`;
+  const some = (test) => model.components.some(test);
+  // a slot that takes several is the only place a key is given
+  const keyed = some((component) => component.slots.some((slot) => slot.multiple));
+  const types = [
+    some((component) => component.events.length > 0) && "ComponentProps",
+    some((component) => component.values.length > 0) && "CSSProperties",
+    keyed && "Key",
+    "ReactElement",
+    some((component) => component.content === "any") && "ReactNode",
+  ].filter(Boolean);
+  let imports = `import { createElement } from "react";\nimport type { ${types.join(", ")} } from "react";\n`;
+  if (keyed) imports += `\n/** An item of a list: give it a key when the list can change, so that React follows each item. */\nexport type Keyed<T> = T & { key?: Key };\n`;
   const components = model.components.map((component) => `${componentType(component)}\n${componentFunction(component)}`);
   return [header + imports, ...components].join("\n");
 }

@@ -169,7 +169,9 @@ kachi json design | node readers/react.mjs > design.ts
 
 ```ts
 import { createElement } from "react";
-import type { ReactElement } from "react";
+import type { Key, ReactElement } from "react";
+
+export type Keyed<T> = T & { key?: Key };
 
 /** A framed block of content. */
 export type CardProps = {
@@ -178,7 +180,7 @@ export type CardProps = {
   strong?: boolean;
   id?: string;
   header?: CardHeaderProps;
-  bodies: readonly [CardBodyProps, ...CardBodyProps[]];
+  bodies: readonly [Keyed<CardBodyProps>, ...Keyed<CardBodyProps>[]];
 };
 
 export function Card(props: CardProps): ReactElement {
@@ -186,7 +188,7 @@ export function Card(props: CardProps): ReactElement {
     "section",
     { "data-component": "Card", "data-tone": props.tone, "data-strong": props.strong ? "" : undefined, id: props.id },
     props.header && createElement(CardHeader, props.header),
-    props.bodies.map((item, index) => createElement(CardBody, { ...item, key: index })),
+    props.bodies.map((item, index) => createElement(CardBody, { ...item, key: item.key ?? index })),
   );
 }
 ```
@@ -206,6 +208,9 @@ import { Card } from "./design";
   <div data-component="CardBody">Paid.</div>
 </section>
 ```
+
+An item of a slot that takes several can have a `key`, for a list that changes:
+`rows: tickets.map((ticket) => ({ key: ticket.id, cells: […] }))`. Without it, its place is the key.
 
 An `@event click` is an `onClick` prop, typed as React types it for the element; the reader knows
 the common events, and refuses one it has no name for. A

@@ -136,7 +136,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - La fonction : `createElement(element, { data-component, fixes, variants, flags, attrs }, slots dans l'ordre | children)`. Pas de JSX : le fichier reste un `.ts`, sans dépendre du réglage `jsx`.
 - Variant : `"data-tone": props.tone` (l'attribut vient du JSON : `attribute`). Flag : `props.strong ? "" : undefined` (React n'écrit pas un attribut `undefined`).
 - Attribut HTML → nom React par une table (`for` → `htmlFor`) ; la prop garde le nom HTML.
-- Slot multiple : un tableau avec `key: index`.
+- Slot multiple : un tableau de `Keyed<Props>` (`Props & { key?: Key }`), rendu avec `key: item.key ?? index`. La clé est facultative : la vue la donne quand la liste bouge (tri, suppression), une liste fixe n'écrit rien. Rien n'oblige à la donner, comme en React. jig l'exigeait (`Keyed` avec `key` obligatoire).
 - Le code généré passe les réglages sévères : seuls les imports utilisés, pas de paramètre `props` quand rien n'est lu.
 - Refuse une `version` du JSON qu'il ne connaît pas.
 - Tests : `mise exec -- node --test readers/`. Vérifié à la main sur `example/design` avec tsc 7 et les vrais types de React 19 (ceux de `../kachi-fumadocs-app`), réglages stricts : bons usages acceptés, mauvais refusés ; HTML rendu avec `react-dom/server`.
@@ -181,7 +181,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
   2. (Réglé par `base.css`.) Le reset et le `body` : `src/page.css` a dû écrire `box-sizing`, la marge, la police, le fond et la couleur (12 lignes), avec des `var(--color-bg)` que kachi ne vérifie pas. L'aspect des composants dépend donc d'un fichier hors du design system : la question de `global.css` est réelle.
   3. (Réglé par le plugin Vite.) Modifier un CSS demande de relancer `npm run design` : pas de rechargement à chaud. C'est le rôle d'un plugin Vite.
   4. `event.currentTarget.value as Priority` dans le `onChange` du select : le `onValueChange` typé de jig évitait ce `as`.
-  5. Les slots multiples prennent `key: index` : si la liste change d'ordre, React confond les lignes. jig avait `Keyed` (une `key` donnée par la vue).
+  5. (Réglé : clé facultative.) Les slots multiples prennent `key: index` : si la liste change d'ordre, React confond les lignes. jig avait `Keyed` (une `key` donnée par la vue).
   6. Les slots en objets sont verbeux pour un tableau : `cells: [{ children: … }]` à chaque cellule.
   7. Une case à cocher seule n'a pas de nom accessible ; rien ne l'exige.
 - Le CSS de la page, hors couche, gagne sur les couches de kachi : voulu pour `body`, mais une vue peut aussi écraser un composant par là.
