@@ -78,10 +78,11 @@ binaire et déclare `os` et `cpu`. Un script `bin` trouve le binaire installé e
 - [x] 27. `@value progress number` : une valeur libre, posée sur l'élément comme `--progress`. Lue par un `var()` (`unstyled`), sans collision avec un token (`duplicate-name`) : module `values`. Le `@property` est facultatif.
 - [x] 28. `base.css` : le reset et la page, un fichier optionnel et borné (`base-syntax`), dans sa couche `kachi.base`. Pas de `*` ni de reset global. Les cinq conditions pour qu'une forme entre dans kachi sont en tête de NOTES.
 - [x] 29. Un plugin Vite (`readers/vite.mjs`) : écrit `design.css` et `design.ts` au démarrage, puis à chaque CSS modifié ; les erreurs de kachi s'affichent sur la page. `example/app` l'utilise.
+- [x] 30. Un token déclaré deux fois est une erreur (`duplicate-name`).
 
 ## Phase 7 : plus tard
 
-- Les autres lecteurs du format, en JS : Vite, Next.
+- Les autres lecteurs du format, en JS : Next.
 - `kachi fmt`, `kachi add layout`.
 - Vérifications avancées : `@property`, rôles ARIA, contrôle des `@example` (HTML), valeurs
   littérales, focus. À trier avec la condition 5 de NOTES : la cohérence, pas les bonnes pratiques.
