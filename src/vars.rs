@@ -8,8 +8,10 @@ use crate::tokens::Token;
 // the errors are added to diags
 pub fn check_vars(component: &Component, tokens: &[Token], diags: &mut Vec<Diag>) {
     for var in &component.vars {
-        // @property --progress: a value given to each instance, not a token
-        if component.registered.iter().any(|registered| registered.name == var.name) {
+        // a @value's property, or one the component registers itself, is not a token
+        let value = component.values.iter().any(|value| value.property == var.name);
+        let registered = component.registered.iter().any(|registered| registered.name == var.name);
+        if value || registered {
             continue;
         }
         check_var(&component.file, var, tokens, diags);
@@ -84,6 +86,12 @@ mod tests {
     #[test]
     fn accepts_a_token_in_a_property_it_is_for() {
         let css = rule("padding: var(--space-sm) var(--space-md);\n  &:hover { color: var(--color-fg); gap: calc(var(--space-sm) * 2); }");
+        assert_eq!(check(&css).len(), 0);
+    }
+
+    #[test]
+    fn accepts_the_property_of_a_value() {
+        let css = format!("/**\n * @value progress number\n */\n{}", rule("inline-size: calc(var(--progress) * 1%);"));
         assert_eq!(check(&css).len(), 0);
     }
 

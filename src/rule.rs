@@ -145,16 +145,8 @@ pub fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: 
                 let mut words = prelude.split_whitespace();
                 let at = words.next().unwrap_or_default();
                 if at == "@property" {
-                    // syntax: "<number>" -> <number>
-                    let syntax = items.iter().find_map(|item| match item {
-                        Item::Declaration { property, value, .. } if property == "syntax" => {
-                            Some(value.trim_matches(['"', '\'']).to_string())
-                        }
-                        _ => None,
-                    });
                     component.registered.push(Registered {
                         name: words.next().unwrap_or_default().to_string(),
-                        syntax: syntax.unwrap_or_default(),
                         line: *line,
                     });
                 }
@@ -315,7 +307,6 @@ mod tests {
         );
         assert_eq!(component.registered.len(), 1);
         assert_eq!(component.registered[0].name, "--progress");
-        assert_eq!(component.registered[0].syntax, "<number>");
         assert_eq!(component.registered[0].line, 1);
     }
 

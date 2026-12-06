@@ -75,7 +75,7 @@ binaire et déclare `os` et `cpu`. Un script `bin` trouve le binaire installé e
 ## Phase 6b : une vraie application
 
 - [x] 26. `example/app` : une petite application Vite + React qui utilise `example/design` (`npm run design` écrit `src/design.css` et `src/design.ts`). Ce qu'elle a montré est dans NOTES.
-- [x] 27. `@value progress number` : une valeur libre, posée sur l'élément comme `--progress`. Vérifiée contre son `@property` (`unregistered-value`, `wrong-syntax`, `unstyled`), sans collision avec un token ni entre composants (`duplicate-name`) : module `values`.
+- [x] 27. `@value progress number` : une valeur libre, posée sur l'élément comme `--progress`. Lue par un `var()` (`unstyled`), sans collision avec un token ni entre composants (`duplicate-name`) : module `values`. Le `@property` est facultatif.
 - [x] 28. `base.css` : le reset et la page, un fichier optionnel et borné (`base-syntax`), dans sa couche `kachi.base`. Pas de `*` ni de reset global. Les cinq conditions pour qu'une forme entre dans kachi sont en tête de NOTES.
 - [ ] 29. Un plugin Vite : relancer kachi quand un CSS change.
 

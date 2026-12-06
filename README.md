@@ -94,9 +94,8 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
   (`@variant tone` is `data-tone`, `@flag fullWidth` is `data-full-width`), and every `data-*`
   styled is declared, with a value that exists. `&:not([data-tone])` needs `tone` to be optional.
 - An attribute fixed in the selector is not also an `@attr`.
-- A `@value progress` has its `@property --progress` beside the rule, with a number as its syntax,
-  and a `var(--progress)` reads it. Its name is not a token's, and a `@property` is registered by
-  one component only: it is global to the page.
+- A `@value progress` is read by a `var(--progress)`, and its name is not a token's. A `@property`
+  beside the rule is registered by one component only: it is global to the page.
 - `tokens.css` holds `:root` with the tokens and `color-scheme`, and a `:root[data-theme="dark"]`
   rule with `color-scheme` for each theme a page forces. Nothing else.
 - Every token has a `@for` comment above it.

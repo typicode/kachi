@@ -11,8 +11,8 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 3. Elle n'ouvre pas un contournement : elle ne permet pas de faire autrement ce qu'une règle existante interdit.
 4. Aucune forme existante ne le dit déjà : une seule façon d'écrire chaque chose.
 
-5. Elle fait partie de ce que kachi promet : ses formes, et la cohérence entre ce qui est déclaré, stylé et les tokens. kachi ne juge pas la qualité du CSS écrit dans ces formes : on fait confiance à ceux (personnes ou agents) qui l'écrivent, et d'autres outils le font (stylelint, axe). Sinon il faudrait y mettre mille bonnes pratiques. Une vérification entre si, sans elle, kachi dirait « ok » à quelque chose qui ne marche pas.
-   - Candidat : l'`initial-value` d'un `@property` contre son `syntax` (le navigateur l'ignore en silence, le `@value` ne fait plus rien). À décider.
+5. Elle fait partie de ce que kachi promet : ses formes, et la cohérence entre ce qui est déclaré, stylé et les tokens. kachi ne juge pas la qualité du CSS écrit dans ces formes : on fait confiance à ceux (personnes ou agents) qui l'écrivent, et d'autres outils le font (stylelint, axe). Sinon il faudrait y mettre mille bonnes pratiques. « kachi dit ok à quelque chose qui ne marche pas » ne suffit pas à faire entrer une vérification : il faut qu'elle porte sur ses propres formes.
+   - Non : l'`initial-value` d'un `@property` contre son `syntax`. Le navigateur l'ignore en silence et le `@value` ne fait plus rien, mais c'est du CSS bien ou mal écrit : confiance à qui l'écrit (décidé le 2026-12-05).
    - Non, même si kachi dit « ok » à tort : ce qui dépend d'une norme ou d'une bibliothèque qui évolue. `@event close` sur un `div` était vérifié (`wrong-event`), puis retiré : la règle venait des types de React, kachi aurait dû suivre leur rythme. C'est tsc qui le signale, dans `design.ts`, avec la version de React du projet.
    - Non : « un composant qui fixe une taille déclare `box-sizing` », un contraste, un `:focus-visible`.
    - Borner une forme (pas de sélecteur descendant, pas de `:is()`) n'est pas une bonne pratique : c'est ce qui rend la vérification possible.
@@ -159,15 +159,15 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 ## Valeurs libres (`@value`)
 
 - `@value progress number` : une prop `progress`, posée sur l'élément comme `--progress` (`style`), lue dans le CSS par `var(--progress)`.
-- Écart avec jig : jig déduisait la prop du `@property` (implicite), avec une exception pour un `@property` nommé d'après son composant (privé). Ici le commentaire déclare, le `@property` enregistre, kachi compare. Un `@property` sans `@value` est simplement privé.
 - Le nom de la propriété se déduit du nom : `maxWidth` → `--max-width` (`hyphenated`, la même fonction que pour `data-full-width`). Dans le JSON : `property`.
-- Vérifications (module `values`) : `@property` présent (`unregistered-value`), `syntax` `<number>` ou `<integer>` (`wrong-syntax`), un `var(--x)` le lit (`unstyled`).
-- Collisions, vérifiées :
-  - avec un token : `@value spaceSm` donnerait `--space-sm`, et le token ne serait plus lu sous cet élément (`duplicate-name`).
-  - entre composants : un `@property` est global à la page, le dernier lu gagne. Un nom n'est enregistré que par un composant (`duplicate-name`, vérifié sur tous les fichiers).
-- Collision non vérifiée : avec `inherits: true`, une valeur optionnelle non donnée hérite de celle d'un ancêtre du même composant (une `ProgressBar` dans une `ProgressBar`) au lieu de prendre `initial-value`. On ne peut pas exiger `inherits: false` : `&::before` ne recevrait plus la valeur. Sans conséquence tant que la valeur est obligatoire.
+- Le `@value` suffit : il dit que `--progress` est une valeur du composant, pas un token. Le `@property` à côté de la règle est facultatif, c'est un choix de l'auteur (valeur par défaut, animation, `inherits`).
+  - Au début il était obligatoire, avec deux vérifications (`unregistered-value`, `wrong-syntax`). Retirées : le CSS n'en a pas besoin, et c'était une exigence de kachi sur la façon d'écrire le CSS (condition 5).
+  - Dans jig, le `@property` était la déclaration elle-même : son nom faisait la prop, son `syntax` le type (`<number>`, `<length>`, `<color>`…), son `initial-value` la rendait optionnelle, le commentaire au-dessus était sa doc. Ici le tag `@value` porte le nom, le type, le `?` et la doc.
+  - Sans `@property`, une valeur optionnelle non donnée laisse `var(--progress)` sans valeur : la déclaration qui le lit est ignorée par le navigateur. À l'auteur d'y penser.
+- Vérifications (module `values`) : un `var(--x)` le lit (`unstyled`) ; son nom n'est pas celui d'un token (`duplicate-name` : le token ne serait plus lu sous cet élément) ; un `@property` n'est enregistré que par un composant (`duplicate-name`, sur tous les fichiers : il est global à la page, le dernier lu gagne).
+- Une propriété personnalisée s'hérite : la valeur d'un composant descend dans ce qu'il contient. Deux composants peuvent avoir un `@value` du même nom ; une valeur optionnelle non donnée prendrait alors celle d'un ancêtre. Pas vérifié.
 - Un seul type : `number`. Longueurs, pourcentages, couleurs (jig les avait) : quand un composant les demandera.
-- Pas vérifié : `initial-value` contre le `syntax` (le navigateur ignore en silence un `@property` invalide) ; la valeur donnée par la vue (0 à 100) ; `aria-valuenow` répète `progress` dans l'exemple.
+- Pas vérifié, et voulu (condition 5) : l'`initial-value` contre le `syntax` ; la valeur donnée par la vue (0 à 100). `aria-valuenow` répète `progress` dans l'exemple.
 - React : `style: { "--progress": props.progress } as CSSProperties` (les types de React ne connaissent pas les propriétés personnalisées).
 
 ## Ce que l'application a montré (`example/app`)
