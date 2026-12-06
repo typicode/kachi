@@ -15,27 +15,11 @@ pub struct Token {
 }
 
 // what tokens.css holds, said in every error about its form
-const FORM: &str = "tokens.css holds :root { … } with the tokens and color-scheme, and :root[data-theme=\"dark\"] { color-scheme: dark; } for a theme a page forces";
+const FORM: &str = "tokens.css holds :root { … } with the tokens and color-scheme, and nothing else";
 
 // something in tokens.css that is not a form kachi reads
 fn syntax_error(line: usize, problem: &str) -> Diag {
     Diag::new("tokens.css", line, "tokens-syntax", problem, FORM)
-}
-
-// :root[data-theme="dark"]: the rule of a theme a page forces
-fn is_theme(prelude: &str) -> bool {
-    let Some(value) = prelude.strip_prefix(":root[data-theme=").and_then(|rest| rest.strip_suffix("]")) else {
-        return false;
-    };
-    // the name in quotes, single or double: letters, digits and hyphens
-    let name = value
-        .strip_prefix('"')
-        .and_then(|rest| rest.strip_suffix('"'))
-        .or_else(|| value.strip_prefix('\'').and_then(|rest| rest.strip_suffix('\'')));
-    match name {
-        Some(name) => !name.is_empty() && name.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '-'),
-        None => false,
-    }
 }
 
 // the properties a doc comment lists: /** @for padding, gap */
@@ -75,9 +59,8 @@ pub fn parse_tokens(src: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
             }
             Item::Block { prelude, line, items } => (prelude, line, items),
         };
-        // the tokens are in :root; a theme's rule only says which color scheme it is
-        let root = prelude == ":root";
-        if !root && !is_theme(&prelude) {
+        // the tokens are in :root, and nowhere else
+        if prelude != ":root" {
             diags.push(syntax_error(line, &format!("{prelude}: not a rule of tokens.css")));
             continue;
         }
@@ -97,19 +80,14 @@ pub fn parse_tokens(src: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
                     value,
                     line,
                 } if property.starts_with("--") => {
-                    if root {
-                        tokens.push(Token {
-                            name: property,
-                            value,
-                            properties: properties.clone(),
-                            line,
-                        });
-                    } else {
-                        // one value per token: light-dark() gives a color for each scheme
-                        diags.push(syntax_error(line, &format!("{property}: a token in a theme's rule")));
-                    }
+                    tokens.push(Token {
+                        name: property,
+                        value,
+                        properties: properties.clone(),
+                        line,
+                    });
                 }
-                // what makes light-dark() choose: the page's scheme, or the one a theme forces
+                // what makes light-dark() choose: the system's scheme, unless the page sets its own
                 Item::Declaration { property, .. } if property == "color-scheme" => {}
                 Item::Declaration { property, line, .. } => {
                     diags.push(syntax_error(line, &format!("{property}: not a token, and not color-scheme")));
@@ -225,24 +203,24 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_theme() {
-        let src = ":root {\n  color-scheme: light dark;\n  /** @for gap */\n  --a: 1px;\n}\n\n:root[data-theme=\"dark\"] {\n  color-scheme: dark;\n}\n:root[data-theme='high-contrast'] { color-scheme: dark; }\n";
+    fn reads_color_scheme() {
+        let src = ":root {\n  color-scheme: light dark;\n  /** @for gap */\n  --a: 1px;\n}\n";
         assert_eq!(parse(src).len(), 1);
     }
 
     #[test]
     fn refuses_what_is_not_a_form_of_tokens_css() {
-        let src = "body {\n  margin: 0;\n}\n:root {\n  margin: 0;\n  & a { gap: 0; }\n}\n:root[data-theme=\"dark\"] {\n  --a: 1px;\n}\n:root[data-theme=dark] {}\n@media print { :root { --b: 1px; } }\n";
+        let src = "body {\n  margin: 0;\n}\n:root {\n  margin: 0;\n  & a { gap: 0; }\n}\n:root[data-theme=\"dark\"] {\n  --a: 1px;\n}\n@media print { :root { --b: 1px; } }\n";
         let mut diags = Vec::new();
         let tokens = parse_tokens(src, &mut diags);
         assert_eq!(tokens.len(), 0);
         let lines: Vec<usize> = diags.iter().map(|diag| diag.line).collect();
-        assert_eq!(lines, [1, 5, 6, 9, 11, 12]);
+        assert_eq!(lines, [1, 5, 6, 8, 11]);
         assert!(diags.iter().all(|diag| diag.code == "tokens-syntax"));
         assert_eq!(diags[0].message, "body: not a rule of tokens.css");
         assert_eq!(diags[1].message, "margin: not a token, and not color-scheme");
         assert_eq!(diags[2].message, "& a: a rule inside a rule");
-        assert_eq!(diags[3].message, "--a: a token in a theme's rule");
+        assert_eq!(diags[3].message, ":root[data-theme=\"dark\"]: not a rule of tokens.css");
     }
 
     #[test]

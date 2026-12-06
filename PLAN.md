@@ -79,6 +79,7 @@ binaire et déclare `os` et `cpu`. Un script `bin` trouve le binaire installé e
 - [x] 28. `base.css` : le reset et la page, un fichier optionnel et borné (`base-syntax`), dans sa couche `kachi.base`. Pas de `*` ni de reset global. Les cinq conditions pour qu'une forme entre dans kachi sont en tête de NOTES.
 - [x] 29. Un plugin Vite (`readers/vite.mjs`) : écrit `design.css` et `design.ts` au démarrage, puis à chaque CSS modifié ; les erreurs de kachi s'affichent sur la page. `example/app` l'utilise.
 - [x] 30. Un token déclaré deux fois est une erreur (`duplicate-name`).
+- [x] 31. Plus de `data-theme` : `tokens.css` ne tient que `:root`. La page force un thème avec `color-scheme` sur sa racine.
 
 ## Phase 7 : plus tard
 
