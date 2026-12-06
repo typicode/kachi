@@ -244,7 +244,10 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Questions ouvertes :
   - `change` en React (`onChange`) part à chaque frappe ; dans le DOM (et Vue), à la validation. Le même `@event change` n'a donc pas le même sens selon le lecteur.
   - Pas de `ref` (jig en donnait un à chaque composant).
-  - Pas de `onValueChange` typé pour un select (jig).
+  - Select : la vue écrit `event.currentTarget.value as Priority`. Décidé (2026-12-06) : on reste simple avec `as` ; à reprendre dans une autre version. Ce que l'essai (non commité) a montré :
+    - Le select se reconnaît à son élément (`element: "select"` dans le JSON), pas à la forme des tags comme jig.
+    - Sans prop ajoutée : `SelectProps<V extends string = string>`, `value: V`, options `SelectOptionProps<V>`, et `onChange?: (event: ChangeEvent<HTMLSelectElement> & { currentTarget: { value: V } }) => void`. Compile ; une option hors du type est refusée, mais sur le `setPriority` et seulement si la vue écoute `change`.
+    - Critère pour ne pas ouvrir la boîte : le navigateur choisit une valeur parmi plusieurs écrites par la vue et la rend en `string`. Seul le select le passe (avec `optgroup` et `multiple` comme variantes). Radios, onglets : la valeur est dans le gestionnaire. Case : booléen. Nombre, date : conversion. `FormData`, `dialog.returnValue`, `submitter.value` : à refuser.
   - Un champ avec `value`/`checked` devrait-il exiger `@event change` ?
   - Aucune vérification que l'événement a un sens pour l'élément (`submit` sur un `span`, `close` sur un `div`) : voulu, voir la condition 5.
 
