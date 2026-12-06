@@ -215,12 +215,11 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
   - `:root[data-theme="dark"] { color-scheme: dark; }` : un thème forcé par la page. Pas de token dedans : une valeur par token, `light-dark()` donne une couleur par schéma.
   - Rien d'autre : pas d'autre sélecteur, pas de règle imbriquée, pas d'at-rule.
 - Vérifié dans un navigateur : `data-theme="dark"` sur la racine change bien les couleurs.
+- Un token déclaré deux fois : `duplicate-name`, sur le second (`check_tokens`). Le navigateur garde la dernière valeur, kachi lirait le premier `@for` : les deux ne diraient plus la même chose.
 - Questions ouvertes :
-  - `body` (police, fond, marge) et le reset (`box-sizing`) restent au CSS de la page. À revoir en branchant kachi dans une vraie application : un fichier global manque-t-il vraiment ?
   - Un thème qui change autre chose qu'une couleur (un espacement) n'a pas de forme.
   - Les `@font-face` partagés n'ont pas de place.
   - Les thèmes ne sont pas dans le JSON.
-  - Un token déclaré deux fois n'est pas signalé.
 
 ## Feuille de style (`kachi css`)
 

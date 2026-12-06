@@ -125,7 +125,17 @@ pub fn parse_tokens(src: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
 
 pub fn check_tokens(tokens: &[Token]) -> Vec<Diag> {
     let mut diags = Vec::new();
-    for token in tokens {
+    for (index, token) in tokens.iter().enumerate() {
+        // the same name above: a browser keeps the last value, and kachi would read the first @for
+        if let Some(first) = tokens[..index].iter().find(|other| other.name == token.name) {
+            diags.push(Diag::new(
+                "tokens.css",
+                token.line,
+                "duplicate-name",
+                &format!("{}: already declared line {}", token.name, first.line),
+                "keep one of them: a browser only keeps the last",
+            ));
+        }
         // no @for above it: kachi cannot tell which properties the token is for
         if token.properties.is_empty() {
             diags.push(Diag::new(
@@ -181,6 +191,16 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].code, "token-without-for");
         assert_eq!(diags[0].line, 2);
+    }
+
+    #[test]
+    fn reports_a_token_declared_twice() {
+        let src = ":root {\n  /** @for gap */\n  --a: 1px;\n  --b: 2px;\n  /** @for padding */\n  --a: 3px;\n}\n";
+        let diags = check_tokens(&parse(src));
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].code, "duplicate-name");
+        assert_eq!(diags[0].line, 6);
+        assert_eq!(diags[0].message, "--a: already declared line 3");
     }
 
     #[test]

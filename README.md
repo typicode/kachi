@@ -97,7 +97,7 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - A `@value progress` is read by a `var(--progress)`, and its name is not a token's.
 - `tokens.css` holds `:root` with the tokens and `color-scheme`, and a `:root[data-theme="dark"]`
   rule with `color-scheme` for each theme a page forces. Nothing else.
-- Every token has a `@for` comment above it.
+- Every token has a `@for` comment above it, and is declared once.
 - `base.css` holds rules for `html` and `body`, with declarations only: the page. Anything else
   is a component.
 - A `var(--x)` in a component or in `base.css` reads a token, in a property its `@for` lists: `--space-sm` goes in
