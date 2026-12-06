@@ -187,6 +187,30 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Le CSS de la page, hors couche, gagne sur les couches de kachi : voulu pour `body`, mais une vue peut aussi écraser un composant par là.
 - `.claude/launch.json` : lance le serveur de l'application pour l'aperçu.
 
+## Content mapper de TypeScript : exploration et essai (2026-12-06, rien dans kachi)
+
+- Fonction de TypeScript 7.1 (`latest` : 7.0.2 ; 7.1 en `rc`). Sources : l'annonce de la 7.1 bêta (Microsoft) et la description du PR microsoft/typescript-go#4712 ; pas de spécification à part. Pas basé sur jig.
+- `tsconfig.json`, à côté de `compilerOptions` : `"contentMappers": [{ "package": "kachi", "extensions": [".css"], "options": { … } }]`. Le `package.json` du paquet dit comment le lancer : `"typescript": { "contentMapper": { "exec": ["node", "mapper.mjs"] } }`. `exec` est n'importe quelle commande : ce peut être le binaire Rust.
+- `tsc` ne le lance qu'avec `--runExternalCode` ; sans, `TS18068`. `TS_CONTENT_MAPPER_DEBUG=1` affiche les messages échangés.
+- Protocole : JSON-RPC 2.0 sur l'entrée et la sortie standard, encadré `Content-Length: n\r\n\r\n` (non documenté : vu en écrivant ce que `tsc` envoie). `tsc` demande, le mapper répond, dans les 5 secondes pour `initialize`. Quatre méthodes :
+  - `initialize` → `{ positionEncoding: "utf-16", diagnosticSource: "kachi" }`.
+  - `openProject` (`configFileName`, `projectHandle`, `options`, `compilerOptions`) → `{}` ; avec `dynamicConfig: true` dans le `package.json`, `configIdentity` et `watchedFiles`.
+  - `transform` (`fileName`, `content`, `projectHandle`) → `{ text, extension: ".ts", mappings?, diagnostics? }`.
+  - `closeProject` → `null`.
+- `mappings` : `[virtualStart, virtualLength, originalStart, originalLength, kind, features?]` ; `kind` 0 = même texte des deux côtés, 2 = alias. `diagnostics` : `{ start, length, code, messageText }`.
+- Essai, avec TypeScript 7.1.0-bêta et un mapper de 40 lignes en JS, un composant écrit en dur :
+  - une vue importe `../design/Badge.css` ; `tone: "urgent"` → `src/view.ts(4,9): error TS2322: Type '"urgent"' is not assignable to type '"danger" | "info"'`. Aucun fichier généré.
+  - une erreur rendue par le mapper → `design/Broken.css(2,1): error kachi1: @variant tone: no style for urgent [unstyled]`. Tant qu'il y en a une, `tsc` ne vérifie pas les types des vues (comme pour une erreur de syntaxe).
+  - Non essayé : le survol et « aller à la définition » dans un éditeur, `watchedFiles`, un binaire Rust comme mapper.
+- La 7.1.1-rc n'a pas pu être installée : le réglage npm de la machine refuse les versions de moins de sept jours.
+- `line` et `file` du JSON suffisent pour placer une erreur (toute la ligne) et retrouver un nom (le mot après le tag sur sa ligne).
+- Ce que ça demanderait à kachi :
+  1. Qui écrit le TypeScript ? Le lecteur React (JS) : le mapper serait alors un lecteur JS qui appelle kachi. Ou Rust, ce que la direction écarte pour l'instant.
+  2. Un module par fichier CSS (avec des imports entre eux) ; aujourd'hui un seul `design.ts`.
+  3. Les erreurs de kachi en JSON (aujourd'hui du texte sur stderr).
+  4. Le texte non enregistré de l'éditeur (`content`) : kachi ne lit que le disque.
+  5. Le bundler doit recevoir les mêmes modules : le plugin Vite les donnerait au lieu d'écrire des fichiers.
+
 ## Plugin Vite (`readers/vite.mjs`)
 
 - `kachi({ design, out, command })` : lance `kachi css` et `kachi json`, passe le JSON à `react()`, écrit `design.css` et `design.ts` dans `out`.
