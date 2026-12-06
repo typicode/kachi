@@ -182,7 +182,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
   3. (Réglé par le plugin Vite.) Modifier un CSS demande de relancer `npm run design` : pas de rechargement à chaud. C'est le rôle d'un plugin Vite.
   4. `event.currentTarget.value as Priority` dans le `onChange` du select : le `onValueChange` typé de jig évitait ce `as`.
   5. (Réglé : clé facultative.) Les slots multiples prennent `key: index` : si la liste change d'ordre, React confond les lignes. jig avait `Keyed` (une `key` donnée par la vue).
-  6. Les slots en objets sont verbeux pour un tableau : `cells: [{ children: … }]` à chaque cellule.
+  6. Les slots en objets sont verbeux pour un tableau : `cells: [{ children: … }]` à chaque cellule. Décidé (2026-12-06) : on ne change rien. Les niveaux sont ceux du HTML (`thead` > `tr` > `th`) ; la vue qui trouve ça lourd écrit `const cell = (children) => ({ children })`. Écartés : un raccourci `cells: ["Done"]` (deux écritures, et deviner à l'exécution si c'est un contenu ou des props), aplatir un composant à un seul slot (les props ne suivent plus le CSS), du JSX (tsc ne vérifie pas le type d'un enfant).
   7. Une case à cocher seule n'a pas de nom accessible ; rien ne l'exige.
 - Le CSS de la page, hors couche, gagne sur les couches de kachi : voulu pour `body`, mais une vue peut aussi écraser un composant par là.
 - `.claude/launch.json` : lance le serveur de l'application pour l'aperçu.
