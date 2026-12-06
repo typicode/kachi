@@ -10,7 +10,7 @@ pub fn check_vars(component: &Component, tokens: &[Token], diags: &mut Vec<Diag>
     for var in &component.vars {
         // a @value's property, or one the component registers itself, is not a token
         let value = component.values.iter().any(|value| value.property == var.name);
-        let registered = component.registered.iter().any(|registered| registered.name == var.name);
+        let registered = component.registered.contains(&var.name);
         if value || registered {
             continue;
         }
