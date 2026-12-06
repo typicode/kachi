@@ -1,6 +1,6 @@
 /* The design tokens. Colors follow the theme through light-dark(). */
 :root {
-  /* the theme: the system's, or the one data-theme forces on the root (below) */
+  /* the theme: the system's, unless the page sets color-scheme on its root */
   color-scheme: light dark;
 
   /** @for color, background, border, border-color, border-block-start, border-block-end, border-inline-start, outline, accent-color */
@@ -48,12 +48,4 @@
 
   /** @for grid-template-columns */
   --size-column: 16rem;
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
 }

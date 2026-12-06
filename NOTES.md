@@ -175,7 +175,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 ## Ce que l'application a montré (`example/app`)
 
 - Vite 8 + React 19 + tsc 7, réglages stricts. Le plugin Vite écrit `src/design.css` et `src/design.ts` ; `build` est `vite build && tsc --noEmit` (Vite d'abord : c'est lui qui écrit les types). Les deux fichiers générés ne sont pas commités.
-- Ce qui marche sans rien ajouter : les types (aucune erreur du premier coup), les événements (saisie, case à cocher, select, envoi du formulaire), le thème (`data-theme` sur la racine), les slots (tableau, carte). Aucun avertissement de React.
+- Ce qui marche sans rien ajouter : les types (aucune erreur du premier coup), les événements (saisie, case à cocher, select, envoi du formulaire), le thème (`color-scheme` sur la racine), les slots (tableau, carte). Aucun avertissement de React.
 - Ce qui manque, par ordre d'importance :
   1. (Réglé par `@value`.) `ProgressBar` restait vide : son remplissage est `--progress`, un `@property` posé par `style="--progress: 40"` dans son `@example`. Aucune prop ne peut le poser. jig avait des props typées d'après `syntax` (`<number>`, `<length>`). C'est le seul composant de l'exemple qui ne marche pas.
   2. (Réglé par `base.css`.) Le reset et le `body` : `src/page.css` a dû écrire `box-sizing`, la marge, la police, le fond et la couleur (12 lignes), avec des `var(--color-bg)` que kachi ne vérifie pas. L'aspect des composants dépend donc d'un fichier hors du design system : la question de `global.css` est réelle.
@@ -212,14 +212,14 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Écart avec jig : pas de `global.css`. Son seul contenu dans l'exemple était le thème, qui va avec les tokens qui en dépendent (`light-dark()`).
 - `tokens.css` était le dernier fichier non borné : tout ce qui n'était pas un token passait en silence. Maintenant (`tokens-syntax`) :
   - `:root { … }` : des tokens (`--x`), `color-scheme`, des commentaires.
-  - `:root[data-theme="dark"] { color-scheme: dark; }` : un thème forcé par la page. Pas de token dedans : une valeur par token, `light-dark()` donne une couleur par schéma.
   - Rien d'autre : pas d'autre sélecteur, pas de règle imbriquée, pas d'at-rule.
-- Vérifié dans un navigateur : `data-theme="dark"` sur la racine change bien les couleurs.
+- Pas de `data-theme` (retiré le 2026-12-06) : la règle `:root[data-theme="dark"] { color-scheme: dark; }` n'était qu'un alias de `color-scheme`, puisqu'un token n'y était pas permis. La page force un thème avec le standard : `document.documentElement.style.colorScheme = "dark"`. Une forme, `is_theme` et une erreur en moins ; plus de nom d'attribut à connaître ; plus de noms de thèmes, donc rien à mettre dans le JSON.
+- Vérifié dans un navigateur (`example/app`) : `color-scheme: dark` sur la racine change bien les couleurs (`light-dark()`), et `light` les remet.
+- Une page qui préfère un attribut écrit sa propre règle dans son CSS, hors de kachi.
 - Un token déclaré deux fois : `duplicate-name`, sur le second (`check_tokens`). Le navigateur garde la dernière valeur, kachi lirait le premier `@for` : les deux ne diraient plus la même chose.
 - Questions ouvertes :
   - Un thème qui change autre chose qu'une couleur (un espacement) n'a pas de forme.
   - Les `@font-face` partagés n'ont pas de place.
-  - Les thèmes ne sont pas dans le JSON.
 
 ## Feuille de style (`kachi css`)
 

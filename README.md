@@ -45,11 +45,10 @@ Tokens are custom properties, each group saying which properties it is for:
   /** @for color */
   --color-fg: light-dark(#1b1f24, #e8eae6);
 }
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-}
 ```
+
+The theme is the system's. A page forces one by setting `color-scheme` on its root:
+`document.documentElement.style.colorScheme = "dark"`.
 
 kachi reads both, reports what does not match, and writes one stylesheet for a page, and what it
 understood as JSON, for other tools to generate code from.
@@ -95,8 +94,7 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
   styled is declared, with a value that exists. `&:not([data-tone])` needs `tone` to be optional.
 - An attribute fixed in the selector is not also an `@attr`.
 - A `@value progress` is read by a `var(--progress)`, and its name is not a token's.
-- `tokens.css` holds `:root` with the tokens and `color-scheme`, and a `:root[data-theme="dark"]`
-  rule with `color-scheme` for each theme a page forces. Nothing else.
+- `tokens.css` holds `:root` with the tokens and `color-scheme`. Nothing else.
 - Every token has a `@for` comment above it, and is declared once.
 - `base.css` holds rules for `html` and `body`, with declarations only: the page. Anything else
   is a component.

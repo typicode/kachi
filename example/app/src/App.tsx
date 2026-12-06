@@ -37,7 +37,7 @@ export function App() {
   const share = tickets.length === 0 ? 0 : Math.round((done / tickets.length) * 100);
 
   function toggleTheme() {
-    document.documentElement.dataset["theme"] = dark ? "light" : "dark";
+    document.documentElement.style.colorScheme = dark ? "light" : "dark";
     setDark(!dark);
   }
 
