@@ -1,12 +1,9 @@
-// A @value and the @property that carries it say the same thing, and a registered property
-// has one owner: its name is global to the page.
+// A @value is read by the CSS and is no token, and a registered property has one owner: its
+// name is global to the page.
 
 use crate::component::Component;
 use crate::diag::Diag;
 use crate::tokens::Token;
-
-// the syntaxes of a @property that hold a number
-const NUMBERS: [&str; 2] = ["<number>", "<integer>"];
 
 // the errors are added to diags
 pub fn check_values(component: &Component, tokens: &[Token], diags: &mut Vec<Diag>) {
@@ -25,23 +22,6 @@ pub fn check_values(component: &Component, tokens: &[Token], diags: &mut Vec<Dia
                 "rename the value: its property and the tokens share their names".to_string(),
             );
             continue;
-        }
-        let Some(registered) = component.registered.iter().find(|registered| registered.name == *property) else {
-            error(
-                value.line,
-                "unregistered-value",
-                format!("@value {name}: no @property {property} beside the rule"),
-                format!("add after the rule: @property {property} {{ syntax: \"<number>\"; inherits: true; initial-value: 0; }}"),
-            );
-            continue;
-        };
-        if !NUMBERS.contains(&registered.syntax.as_str()) {
-            error(
-                registered.line,
-                "wrong-syntax",
-                format!("@property {property}: its syntax is \"{}\", and @value {name} is a number", registered.syntax),
-                "write syntax: \"<number>\" (or \"<integer>\")".to_string(),
-            );
         }
         // a value nothing reads changes nothing
         if !component.vars.iter().any(|var| var.name == *property) {
@@ -96,17 +76,16 @@ mod tests {
     const NUMBER: &str = "@property --progress { syntax: \"<number>\"; inherits: true; initial-value: 0; }";
 
     #[test]
-    fn accepts_a_value_registered_as_a_number_and_read() {
-        assert_eq!(codes("@value progress number", READ, NUMBER).len(), 0);
-        assert_eq!(codes("@value progress? number", READ, "@property --progress { syntax: '<integer>'; inherits: false; initial-value: 0; }").len(), 0);
+    fn accepts_a_value_that_is_read() {
+        // with or without a @property: registering the value is the author's choice
+        assert_eq!(codes("@value progress number", READ, "").len(), 0);
+        assert_eq!(codes("@value progress? number", READ, NUMBER).len(), 0);
         // a @property without a @value is the component's own
         assert_eq!(codes("@flag strong", "&[data-strong] { gap: 0; }", NUMBER).len(), 0);
     }
 
     #[test]
-    fn refuses_a_value_that_is_not_registered_not_a_number_or_not_read() {
-        assert_eq!(codes("@value progress number", "gap: 0;", ""), ["unregistered-value"]);
-        assert_eq!(codes("@value progress number", READ, "@property --progress { syntax: \"<length>\"; inherits: true; initial-value: 0px; }"), ["wrong-syntax"]);
+    fn refuses_a_value_that_is_not_read_or_named_as_a_token() {
         assert_eq!(codes("@value progress number", "gap: 0;", NUMBER), ["unstyled"]);
         assert_eq!(codes("@value spaceSm number", "gap: var(--space-sm);", ""), ["duplicate-name"]);
     }
