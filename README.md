@@ -210,6 +210,24 @@ import { Card } from "./design";
 An `@event click` is an `onClick` prop, typed as React types it for the element; the reader knows
 the common events, and refuses one it has no name for. A
 `@value progress number` is a `progress` prop, written as `style={{ "--progress": 40 }}`.
+
+## Vite
+
+A plugin that runs kachi and the React reader: it writes `design.css` and `design.ts` in `out`,
+and again when a CSS file of the design system changes. An error stops a build; in development
+it is shown over the page, and the files stay as they were.
+
+```ts
+import { kachi } from "kachi/readers/vite.mjs";
+
+export default defineConfig({
+  plugins: [kachi({ design: "design", out: "src" })],
+});
+```
+
+`command` says how kachi is started when it is not on the path:
+`command: ["cargo", "run", "-q", "--"]`.
+
 [example/design](example/design) is a design system to try kachi on, and
 [example/app](example/app) a small Vite and React application that uses it: `npm install`, then
 `npm run dev`.
