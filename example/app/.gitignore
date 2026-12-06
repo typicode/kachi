@@ -1,5 +1,5 @@
 node_modules
 dist
-# written by kachi from ../design: npm run design
+# written by kachi from ../design, by the Vite plugin
 src/design.css
 src/design.ts

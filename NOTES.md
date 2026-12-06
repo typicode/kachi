@@ -174,18 +174,29 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 
 ## Ce que l'application a montré (`example/app`)
 
-- Vite 8 + React 19 + tsc 7, réglages stricts. `npm run design` lance `kachi css` et `kachi json | react.mjs` ; `dev`, `typecheck` et `build` le lancent d'abord. Les deux fichiers générés ne sont pas commités.
+- Vite 8 + React 19 + tsc 7, réglages stricts. Le plugin Vite écrit `src/design.css` et `src/design.ts` ; `build` est `vite build && tsc --noEmit` (Vite d'abord : c'est lui qui écrit les types). Les deux fichiers générés ne sont pas commités.
 - Ce qui marche sans rien ajouter : les types (aucune erreur du premier coup), les événements (saisie, case à cocher, select, envoi du formulaire), le thème (`data-theme` sur la racine), les slots (tableau, carte). Aucun avertissement de React.
 - Ce qui manque, par ordre d'importance :
   1. (Réglé par `@value`.) `ProgressBar` restait vide : son remplissage est `--progress`, un `@property` posé par `style="--progress: 40"` dans son `@example`. Aucune prop ne peut le poser. jig avait des props typées d'après `syntax` (`<number>`, `<length>`). C'est le seul composant de l'exemple qui ne marche pas.
   2. (Réglé par `base.css`.) Le reset et le `body` : `src/page.css` a dû écrire `box-sizing`, la marge, la police, le fond et la couleur (12 lignes), avec des `var(--color-bg)` que kachi ne vérifie pas. L'aspect des composants dépend donc d'un fichier hors du design system : la question de `global.css` est réelle.
-  3. Modifier un CSS demande de relancer `npm run design` : pas de rechargement à chaud. C'est le rôle d'un plugin Vite.
+  3. (Réglé par le plugin Vite.) Modifier un CSS demande de relancer `npm run design` : pas de rechargement à chaud. C'est le rôle d'un plugin Vite.
   4. `event.currentTarget.value as Priority` dans le `onChange` du select : le `onValueChange` typé de jig évitait ce `as`.
   5. Les slots multiples prennent `key: index` : si la liste change d'ordre, React confond les lignes. jig avait `Keyed` (une `key` donnée par la vue).
   6. Les slots en objets sont verbeux pour un tableau : `cells: [{ children: … }]` à chaque cellule.
   7. Une case à cocher seule n'a pas de nom accessible ; rien ne l'exige.
 - Le CSS de la page, hors couche, gagne sur les couches de kachi : voulu pour `body`, mais une vue peut aussi écraser un composant par là.
 - `.claude/launch.json` : lance le serveur de l'application pour l'aperçu.
+
+## Plugin Vite (`readers/vite.mjs`)
+
+- `kachi({ design, out, command })` : lance `kachi css` et `kachi json`, passe le JSON à `react()`, écrit `design.css` et `design.ts` dans `out`.
+- Des fichiers sur le disque, pas des modules virtuels : `tsc` et l'éditeur voient les types.
+- Un fichier n'est écrit que si son contenu change : Vite recharge ce qui est écrit.
+- `buildStart` : une erreur de kachi arrête le build ou le démarrage. Ensuite, à chaque `.css` du dossier modifié : on régénère et la page se recharge ; s'il y a une erreur, rien n'est écrit et le texte de kachi s'affiche sur la page (l'overlay de Vite), jusqu'à la correction.
+- `command` : comment lancer kachi (`["kachi"]` par défaut ; l'exemple passe par `cargo run`).
+- kachi tourne deux fois par changement (`css`, `json`) : assez rapide ici, à revoir si ça se sent.
+- Vérifié dans le navigateur : un token modifié change la page sans recharger à la main ; une valeur de variant sans style affiche l'erreur, la retirer la fait partir.
+- Le plugin ne connaît que React : un autre lecteur demandera de choisir.
 
 ## Tests d'intégration (`tests/cli.rs`)
 
