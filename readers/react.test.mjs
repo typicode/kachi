@@ -105,6 +105,12 @@ test("writes a value as a custom property in the style", () => {
   assert.match(out, /\{ "data-component": "Card", style: \{ "--progress": props\.progress, "--max-width": props\.maxWidth \} as CSSProperties \},/);
 });
 
+test("imports Key only when a slot takes several", () => {
+  const slot = (multiple) => ({ name: "body", optional: false, component: "CardBody", multiple, doc: "", line: 1 });
+  assert.match(react({ version: 1, tokens: [], components: [component({ slots: [slot(true)] })] }), /import type \{ Key, ReactElement \} from "react";/);
+  assert.doesNotMatch(react({ version: 1, tokens: [], components: [component({ slots: [slot(false)] })] }), /Key/);
+});
+
 test("refuses an event it does not know", () => {
   const model = { version: 1, tokens: [], components: [component({ events: [{ name: "hover", doc: "", line: 3 }] })] };
   assert.throws(() => react(model), /does not know the event hover/);
@@ -115,11 +121,14 @@ test("writes a slot as the props of its component, rendered by the host", () => 
   const out = written(component({ slots: [slot("one", false, false), slot("maybe", true, false), slot("some", false, true), slot("any", true, true)] }));
   assert.equal(
     out,
-    `export type CardProps = {
+    `/** An item of a list: give it a key when the list can change, so that React follows each item. */
+export type Keyed<T> = T & { key?: Key };
+
+export type CardProps = {
   one: CardBodyProps;
   maybe?: CardBodyProps;
-  some: readonly [CardBodyProps, ...CardBodyProps[]];
-  any?: readonly CardBodyProps[];
+  some: readonly [Keyed<CardBodyProps>, ...Keyed<CardBodyProps>[]];
+  any?: readonly Keyed<CardBodyProps>[];
 };
 
 export function Card(props: CardProps): ReactElement {
@@ -128,8 +137,8 @@ export function Card(props: CardProps): ReactElement {
     { "data-component": "Card" },
     createElement(CardBody, props.one),
     props.maybe && createElement(CardBody, props.maybe),
-    props.some.map((item, index) => createElement(CardBody, { ...item, key: index })),
-    props.any?.map((item, index) => createElement(CardBody, { ...item, key: index })),
+    props.some.map((item, index) => createElement(CardBody, { ...item, key: item.key ?? index })),
+    props.any?.map((item, index) => createElement(CardBody, { ...item, key: item.key ?? index })),
   );
 }
 `,

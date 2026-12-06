@@ -67,6 +67,7 @@ export function App() {
           head={{ row: { cells: [{ children: "Done" }, { children: "Ticket" }, { children: "Priority" }] } }}
           body={{
             rows: tickets.map((ticket) => ({
+              key: ticket.id,
               cells: [
                 { children: <Checkbox checked={ticket.done} onChange={() => toggle(ticket.id)} /> },
                 { children: ticket.title },
