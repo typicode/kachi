@@ -110,7 +110,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Propriétés locales refusées pour l'instant : elles permettraient de contourner le `@for` (`--pad: var(--color-fg); padding: var(--pad)`). À décider : les lire et suivre l'indirection, ou rester sans.
 - `@property --progress` à côté de la règle : utilisable en `var()` dans ce fichier seulement, sans contrôle de propriété. (jig : global à la page.)
 - Pas fait : `var()` dans les valeurs de `tokens.css` (un token qui en cite un autre) ; valeur littérale là où des tokens existent (`padding: 13px`).
-- Pas fait : valeurs d'un variant mal formées ou en double ; un variant ou flag dont l'attribut est fixé dans le sélecteur.
+- Valeurs d'un variant ou d'un ensemble d'`@attr` : chacune écrite une fois, aucune vide. Un variant ou un flag dont l'attribut est fixé dans le sélecteur : à décider, voir « Attributs fixes ».
 
 ## JSON
 
@@ -170,6 +170,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Un seul type : `number`, et c'est voulu. Une longueur, un pourcentage, un angle ou une durée se font dans le CSS à partir d'un nombre (`calc(var(--x) * 1px)`, `* 1%`) : l'unité est le choix du composant, pas de la vue. Une couleur libre irait contre les tokens. jig avait des types pour tout ça ; pas de cas réel ici (condition 1).
 - Piste pour plus tard : `attr(data-progress type(<number>))` lit un attribut HTML depuis le CSS. La valeur deviendrait un `data-*` comme un variant : plus de `style`, plus de propriété personnalisée, donc plus de collision avec un token ni d'héritage. Pas encore dans tous les navigateurs en décembre 2026 (Chrome oui, Firefox récent, Safari pas clair) : à revoir quand ce sera partout.
 - Pas vérifié, et voulu (condition 5) : l'`initial-value` contre le `syntax` ; la valeur donnée par la vue (0 à 100). `aria-valuenow` répète `progress` dans l'exemple.
+- `style` est réservé aux valeurs : ni `@attr style`, ni `[style="…"]` fixe (`invalid-name`), avec ou sans `@value`. Une `@attr style` laissait la vue écrire n'importe quel CSS, et React refuse une chaîne pour `style` (types et exécution). Les besoins réels passent par `@variant`, `@flag` ou `@value`. jig refusait aussi `style` et `class` fixes.
 - React : `style: { "--progress": props.progress } as CSSProperties` (les types de React ne connaissent pas les propriétés personnalisées).
 
 ## Ce que l'application a montré (`example/app`)
@@ -333,6 +334,19 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - `@content` au lieu de `@children` (jig) : va avec slot/host, et n'est pas lié à React.
 - Exemple : le variant de `Button` s'appelle `kind` (jig : `variant`, d'où `@variant variant`).
 - Tiret obligatoire avant le texte d'un tag (comme TSDoc : `@param x - …`). jig : texte libre sans séparateur.
+
+## Attributs fixes : à décider (2026-12-07)
+
+Aujourd'hui, un attribut fixe (avant `data-component`) est accepté s'il a une valeur, est écrit une fois, et n'est pas aussi une `@attr` (`fixed-attr`). `style` est refusé. Décision remise à plus tard, par Vincent : elle est importante.
+
+- `data-*` fixe. `[data-tone="info"]` avec `@variant tone`, ou `[data-strong=""]` avec `@flag strong` : passent, et se contredisent (toujours cette valeur / au choix de la vue). Deux options :
+  - comme jig : refuser tout `data-*` fixe, l'espace des variantes et des flags (« a data-* attribute is a variant or a flag ») ; simple, mais refuse aussi un `data-testid` sans rapport ;
+  - plus étroite : refuser seulement l'attribut d'une `@variant` ou d'un `@flag` du composant.
+  Penchant de Claude : la règle de jig, cohérente avec `style` réservé aux valeurs.
+- `id` fixe : accepté ; jig le refusait (il se répète sur chaque instance ; fix : `@attr id string`). Bonne pratique HTML plutôt qu'incohérence : condition 5 à appliquer.
+- `class` fixe : accepté ; jig le refusait (un composant ne prend pas de `className`).
+- `on…` fixe : accepté ; jig le refusait (un gestionnaire n'est pas un attribut).
+- Attribut sans valeur (`input[disabled]`) : refusé avec un message peu clair (« not an element and its component »). Au minimum un meilleur message ; peut-être l'accepter (attribut booléen). jig le refusait aussi. Une valeur vide (`img[alt=""]`) est acceptée, comme dans jig.
 
 ## Le mapper tsc : écrit, puis écarté (2026-12-07)
 
