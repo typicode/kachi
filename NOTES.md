@@ -296,10 +296,14 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 
 ## Code
 
-- `src/main.rs` : les paramètres, `load` (lit, vérifie, s'arrête s'il y a des erreurs), `check`, `json`, `css`.
+- `src/main.rs` : les paramètres, lit les fichiers, appelle `kachi::run`, écrit et choisit le code de sortie. Rien d'autre.
+- `src/lib.rs` : la bibliothèque, sans lecture de disque. `check` (le modèle ou les erreurs), `Command`, `run` (une commande sur des `Sources` → `Output` : `code`, `stdout`, `stderr`), `run_json` (la même en texte : nom de commande, fichiers et résultat en JSON).
+- `src/wasm.rs` : l'entrée WebAssembly, compilée seulement pour `wasm32` : `run`, qui appelle `run_json`. `wasm-bindgen` n'est une dépendance que pour cette cible. Version figée (`=0.2.130`) : le programme `wasm-bindgen` doit être exactement la même.
+- Compiler le `.wasm` : `cargo rustc --lib --release --crate-type cdylib --target wasm32-unknown-unknown` → `target/wasm32-unknown-unknown/release/kachi.wasm`. Pas de `crate-type` dans `Cargo.toml` : avec `cdylib` déclaré, le programme et la bibliothèque écrivaient le même `kachi.wasm` (avertissement de cargo), et chaque build natif liait une bibliothèque dynamique inutile. Ne pas lancer `cargo build --target wasm32-unknown-unknown` sans `--lib` : il compile `main.rs` et écrit le programme sous ce même nom.
+- `parse_sources` refuse une clé inconnue (`deny_unknown_fields`) et trie les fichiers. Elle ne vérifie ni la forme `components/<nom>.css` ni un fichier donné deux fois : l'appelant est notre JavaScript, qui lit un dossier. À remettre si le .wasm devient une interface publique.
 - `src/stylesheet.rs` : `write_stylesheet`, les fichiers assemblés en une feuille de style.
 - `src/model.rs` : `Model` (tokens + composants), `build_model`.
-- `src/sources.rs` : `read_sources` donne des `Sources` : le texte de `tokens.css` + les fichiers de composants (`file`, `source`), triés.
+- `src/sources.rs` : `read_sources` donne des `Sources` : le texte de `tokens.css` + les fichiers de composants (`file`, `source`), triés. `parse_sources` : les mêmes depuis du JSON, pour JavaScript.
 - `src/tokens.rs` : `Token`, `parse_tokens`, `check_tokens`, les tests.
 - `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Fixed`, `Var`, `parse_component` (le commentaire de doc) ; `read_tag` lit une ligne de tag et rend `Result<(), Diag>` (opérateur `?`) ; les tests.
 - `src/rule.rs` : le CSS d'un composant après son commentaire : `read_rules` (une seule règle), `read_root` (le sélecteur), `read_block` (déclarations, `var()` et règles imbriquées, en un seul parcours).

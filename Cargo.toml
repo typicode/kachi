@@ -7,3 +7,7 @@ edition = "2024"
 cssparser = "0.38.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# = : the wasm-bindgen program that writes the JavaScript must be this very version
+wasm-bindgen = "=0.2.130"

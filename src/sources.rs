@@ -1,14 +1,21 @@
 use std::fs;
 use std::path::Path;
 
+use serde::Deserialize;
+
 // a component's file, as it is on disk
+#[derive(Deserialize)]
+// a key kachi does not know is an error, not a key left out: "Base" is not "base"
+#[serde(deny_unknown_fields)]
 pub struct ComponentFile {
     // its name in the design system: components/Badge.css
     pub file: String,
     pub source: String,
 }
 
-// the design system's files, read from disk
+// the design system's files, read from disk or given as JSON
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Sources {
     // the content of tokens.css
     pub tokens: String,
@@ -51,4 +58,46 @@ pub fn read_sources(dir: &str) -> Result<Sources, String> {
     // read_dir gives the files in no particular order
     components.sort_by(|a, b| a.file.cmp(&b.file));
     Ok(Sources { tokens, base, components })
+}
+
+// the files as JSON, for a caller that read them itself: JavaScript, through WebAssembly
+// { "tokens": "…", "base": "…", "components": [{ "file": "components/Badge.css", "source": "…" }] }
+pub fn parse_sources(json: &str) -> Result<Sources, String> {
+    let mut sources: Sources = serde_json::from_str(json).map_err(|error| format!("sources: {error}"))?;
+    // the caller gives the files in its own order
+    sources.components.sort_by(|a, b| a.file.cmp(&b.file));
+    Ok(sources)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_sources_from_json() {
+        let json = r#"{
+            "tokens": ":root {}",
+            "components": [
+                { "file": "components/Card.css", "source": "b" },
+                { "file": "components/Badge.css", "source": "a" }
+            ]
+        }"#;
+        let sources = parse_sources(json).ok().unwrap();
+        assert_eq!(sources.tokens, ":root {}");
+        // base is an Option: left out of the JSON, it is None
+        assert_eq!(sources.base, None);
+        // sorted by file name, as when read from disk
+        assert_eq!(sources.components[0].file, "components/Badge.css");
+        assert_eq!(sources.components[1].source, "b");
+    }
+
+    #[test]
+    fn says_what_is_wrong_in_the_json() {
+        // tokens is required
+        let error = parse_sources(r#"{ "components": [] }"#).err().unwrap();
+        assert!(error.starts_with("sources: missing field `tokens`"));
+        // a key that is not one of the three
+        let error = parse_sources(r#"{ "tokens": "", "Base": "", "components": [] }"#).err().unwrap();
+        assert!(error.starts_with("sources: unknown field `Base`"));
+    }
 }
