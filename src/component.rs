@@ -165,6 +165,9 @@ pub struct Component {
     // the line of @host, for the errors about it: not in the JSON
     #[serde(skip)]
     pub host_line: usize,
+    // the line of @content, for the errors about it: not in the JSON
+    #[serde(skip)]
+    pub content_line: usize,
     // the attributes the CSS styles, checked against the doc comment: not in the JSON
     #[serde(skip)]
     pub styled: Vec<Styled>,
@@ -271,6 +274,54 @@ fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
     doc_error(file, doc, code, problem, fix)
 }
 
+// what is wrong with a list of values written a|b|c: an empty one, or one written twice
+fn values_problem(list: &str) -> Option<String> {
+    let values: Vec<&str> = list.split('|').collect();
+    for (index, value) in values.iter().enumerate() {
+        if value.is_empty() {
+            return Some(format!("an empty value in {list}"));
+        }
+        // the same value earlier in the list
+        if values[..index].contains(value) {
+            return Some(format!("{value} is written twice in {list}"));
+        }
+    }
+    None
+}
+
+// the types an @attr can have, besides a set of values
+// style holds the @value lines, and nothing else: a view styles through variants, flags and values
+pub const STYLE_KEPT: &str = "style is kept for the @value lines";
+pub const STYLE_FIX: &str = "use a @variant, a @flag or a @value: @value progress number is written style=\"--progress: 40\"";
+
+const ATTR_TYPES: [&str; 3] = ["string", "number", "boolean"];
+
+// the type of an @attr: one of ATTR_TYPES, or a set of values: lazy|eager
+fn check_attr_type(file: &str, doc: &DocLine, kind: &str) -> Result<(), Diag> {
+    if ATTR_TYPES.contains(&kind) {
+        return Ok(());
+    }
+    let types = "the type is string, number, boolean, or a set of values: @attr loading? lazy|eager";
+    // one word that is not a type: a typo, or a set of a single value
+    if !kind.contains('|') {
+        let fix = match did_you_mean(kind, &ATTR_TYPES) {
+            Some(near) => format!("did you mean {near}? {types}"),
+            None => types.to_string(),
+        };
+        return Err(doc_error(file, doc, "attr-syntax", &format!("{kind} is not a type"), &fix));
+    }
+    if let Some(problem) = values_problem(kind) {
+        let fix = "write each value once, separated by |: @attr loading? lazy|eager";
+        return Err(doc_error(file, doc, "attr-syntax", &problem, fix));
+    }
+    Ok(())
+}
+
+// a tag a component has once at most, already read on an earlier line
+fn written_twice(file: &str, doc: &DocLine, tag: &str, first: usize, fix: &str) -> Diag {
+    doc_error(file, doc, "duplicate-name", &format!("{tag} is already written line {first}"), fix)
+}
+
 // a component with both @slot and @content: where would the free content go?
 fn slots_and_content(file: &str, doc: &DocLine) -> Diag {
     doc_error(
@@ -346,6 +397,10 @@ fn read_tag(
                 return Err(syntax_error(file, doc, "@variant"));
             };
             let text = read_doc(file, doc, words.next(), words)?;
+            if let Some(problem) = values_problem(values) {
+                let fix = "write each value once, separated by |: @variant tone info|danger";
+                return Err(doc_error(file, doc, "variant-syntax", &problem, fix));
+            }
             let (name, optional) = split_optional(name);
             check_name(file, doc, name, false, taken)?;
             component.variants.push(Variant {
@@ -375,7 +430,11 @@ fn read_tag(
                 return Err(syntax_error(file, doc, "@attr"));
             };
             let text = read_doc(file, doc, words.next(), words)?;
+            check_attr_type(file, doc, kind)?;
             let (name, optional) = split_optional(name);
+            if name == "style" {
+                return Err(doc_error(file, doc, "invalid-name", STYLE_KEPT, STYLE_FIX));
+            }
             // an attribute keeps HTML's spelling: aria-label
             check_name(file, doc, name, true, taken)?;
             component.attrs.push(Attr {
@@ -470,17 +529,24 @@ fn read_tag(
                 next = words.next();
             }
             let text = read_doc(file, doc, next, words)?;
+            if component.content_line != 0 {
+                return Err(written_twice(file, doc, "@content", component.content_line, "keep one @content line"));
+            }
             if !component.slots.is_empty() {
                 return Err(slots_and_content(file, doc));
             }
             component.content = kind;
             component.content_doc = text;
+            component.content_line = doc.line;
         }
         Some("@host") => {
             // the hosts and nothing after them: @host has no text
             let (Some(names), None) = (words.next(), words.next()) else {
                 return Err(syntax_error(file, doc, "@host"));
             };
+            if component.host_line != 0 {
+                return Err(written_twice(file, doc, "@host", component.host_line, "write one line, the hosts separated by |: @host Card|Dialog"));
+            }
             // one wrong name spoils the line: none of its hosts is kept
             if let Some(wrong) = names.split('|').find(|name| !is_component_name(name)) {
                 return Err(component_name_error(file, doc, wrong));
@@ -526,6 +592,7 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
         content_doc: String::new(),
         hosts: Vec::new(),
         host_line: 0,
+        content_line: 0,
         styled: Vec::new(),
         vars: Vec::new(),
         registered: Vec::new(),
@@ -621,6 +688,32 @@ mod tests {
     }
 
     #[test]
+    fn reports_values_empty_or_written_twice() {
+        let src = "/**\n * @variant tone info||danger\n * @variant size sm|lg|sm\n * @attr loading lazy|\n * @attr mode on|off|on\n */\n";
+        let (component, codes) = parse(src);
+        assert_eq!(codes, ["variant-syntax", "variant-syntax", "attr-syntax", "attr-syntax"]);
+        assert_eq!(component.variants.len(), 0);
+        assert_eq!(component.attrs.len(), 0);
+    }
+
+    #[test]
+    fn reports_an_attr_type_kachi_does_not_know() {
+        let mut diags = Vec::new();
+        parse_component("components/Card.css", "/**\n * @attr key strnig\n * @attr mode eager\n */\nsection[data-component=\"Card\"] {\n}\n", &mut diags);
+        let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
+        assert_eq!(codes, ["attr-syntax", "attr-syntax"]);
+        assert_eq!(diags[0].message, "@attr key strnig: strnig is not a type");
+        assert!(diags[0].fix.starts_with("did you mean string? "));
+        // a set of a single value is no set
+        assert!(!diags[1].fix.starts_with("did you mean"));
+    }
+
+    #[test]
+    fn refuses_an_attr_style() {
+        assert_eq!(parse("/**\n * @attr style string\n * @attr style? string\n */\n").1, ["invalid-name", "invalid-name"]);
+    }
+
+    #[test]
     fn reads_slots_in_order() {
         let src = "/**\n * @slot header? CardHeader - The title.\n * @slot bodies CardBody+\n * @slot items? ListItem+\n * @slot legend Legend\n */\n";
         let (component, codes) = parse(src);
@@ -684,6 +777,20 @@ mod tests {
         assert_eq!(component.slots.len(), 0);
         assert_eq!(component.content, Content::None);
         assert_eq!(component.hosts.len(), 0);
+    }
+
+    #[test]
+    fn reports_host_and_content_written_twice() {
+        let mut diags = Vec::new();
+        let src = "/**\n * @host Card\n * @content\n * @host Dialog\n * @content text\n */\nh2[data-component=\"CardHeader\"] {\n}\n";
+        let component = parse_component("components/CardHeader.css", src, &mut diags);
+        let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
+        assert_eq!(codes, ["duplicate-name", "duplicate-name"]);
+        assert_eq!(diags[0].message, "@host Dialog: @host is already written line 2");
+        assert_eq!(diags[1].line, 5);
+        // the first lines are the ones kept
+        assert_eq!(component.hosts, ["Card"]);
+        assert_eq!(component.content, Content::Any);
     }
 
     #[test]

@@ -5,7 +5,7 @@
 //     &[data-tone="info"] { … }                            a rule nested in it, about the same element
 //   }
 
-use crate::component::{Component, Fixed, Var, is_component_name};
+use crate::component::{Component, Fixed, STYLE_FIX, STYLE_KEPT, Var, is_component_name};
 use crate::css::{Item, read_selector, read_styled, read_vars};
 use crate::diag::Diag;
 
@@ -41,6 +41,9 @@ fn read_root(file: &str, prelude: &str, line: usize, component: &mut Component) 
     for (name, value) in selector.attributes {
         if name == "data-component" || fixed.iter().any(|other| other.name == name) {
             return Err(syntax_error(&format!("{name} is written twice")));
+        }
+        if name == "style" {
+            return Err(Diag::new(file, line, "invalid-name", &format!("{prelude}: {STYLE_KEPT}"), STYLE_FIX));
         }
         fixed.push(Fixed { name, value });
     }
@@ -237,6 +240,11 @@ mod tests {
         assert_eq!(parse("@media (width < 600px) {\n}\n").1, ["one-rule"]);
         // a file that is not well formed gives that error alone
         assert_eq!(parse_file("section[data-component=\"Card\"] {\n").1, ["css-syntax"]);
+    }
+
+    #[test]
+    fn refuses_a_fixed_style() {
+        assert_eq!(parse_file("div[style=\"color: red\"][data-component=\"Card\"] {\n}\n").1, ["invalid-name"]);
     }
 
     #[test]

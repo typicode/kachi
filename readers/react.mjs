@@ -84,7 +84,19 @@ function slotChild(slot) {
   return slot.optional ? `${prop} && ${element}` : element;
 }
 
+// key and ref are React's own: React takes key out of the props, and gives ref to the element as a reference
+const REACT_PROPS = ["key", "ref"];
+
+// a prop of the component, refused where the design system declares it when React keeps its name
+function checkProp(component, prop) {
+  if (REACT_PROPS.includes(prop.name)) {
+    throw new Error(`${component.file}:${prop.line}: ${prop.name} is a prop React keeps for itself; rename it`);
+  }
+}
+
 function componentType(component) {
+  const { variants, flags, attrs, values, slots } = component;
+  for (const prop of [...variants, ...flags, ...attrs, ...values, ...slots]) checkProp(component, prop);
   let fields = "";
   for (const variant of component.variants) fields += field(variant.name, variant.optional, union(variant.values), variant.doc);
   // a flag is there or not: never required

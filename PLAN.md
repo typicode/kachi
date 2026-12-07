@@ -70,6 +70,7 @@ binaire et déclare `os` et `cpu`. Un script `bin` trouve le binaire installé e
 - [x] P3. Essai en local : les deux `.tgz` de `npm pack` dépliés dans un `node_modules`, puis `npx kachi check`. (Pas par `npm install` : `allow-file = none` dans `~/.npmrc`. Le choix du paquet par `os`/`cpu` se vérifiera à la première publication.)
 - [x] P4. Les autres plateformes : darwin-x64, linux-x64 et linux-arm64 (musl), win32-x64. Sans binaire pour l'instant : la CI les compile (P5).
 - [x] P5. Un workflow GitHub qui compile chaque cible à chaque tag `v*` : `.github/workflows/release.yml`. Lancé sur le tag d'essai `v0.1.0-test2` : cinq jobs verts, chaque binaire répond `ok` sur `example/design`, un artefact par paquet.
+- [x] P5b. Le paquet `kachi` livre aussi les lecteurs (`readers/react.mjs`, `readers/vite.mjs` et ses types), copiés par le workflow. Essai en local comme P3 : `example/app` construite avec le plugin importé de `kachi/readers/vite.mjs`, sans `command`.
 - [ ] P6. Le workflow publie sur npm ; un seul numéro de version pour `Cargo.toml` et les paquets (`npm/version.js`). Lancé à blanc sur GitHub (à la main, sans tag) : six jobs verts, `npm publish --dry-run` réussi pour les six paquets. Reste, pour la première vraie version : créer les cinq paquets de plateforme sur npm, `npm trust` pour les six, puis le premier tag.
 
 ## Phase 6b : une vraie application
@@ -87,4 +88,5 @@ binaire et déclare `os` et `cpu`. Un script `bin` trouve le binaire installé e
 - `kachi fmt`, `kachi add layout`.
 - Vérifications avancées : `@property`, rôles ARIA, contrôle des `@example` (HTML), valeurs
   littérales, focus. À trier avec la condition 5 de NOTES : la cohérence, pas les bonnes pratiques.
-- Le mapper tsc (peut être le binaire Rust lui-même), ESLint, le runtime JSX.
+- ESLint, le runtime JSX.
+- L'import d'un composant depuis son CSS (content mapper de tsc 7.1 et plugin Vite) : essayé, écarté pour sortir kachi au plus simple. Voir NOTES.

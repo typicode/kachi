@@ -29,7 +29,12 @@ fn read_for(text: &str, line: usize) -> Option<Vec<String>> {
     let names = doc_lines(text, line)?
         .iter()
         .rev()
-        .find_map(|doc| doc.text.strip_prefix("@for").map(|names| names.to_string()))?;
+        .find_map(|doc| {
+            // @for as a whole word: @format is not @for
+            let names = doc.text.strip_prefix("@for")?;
+            let whole = names.is_empty() || names.starts_with(char::is_whitespace);
+            whole.then(|| names.to_string())
+        })?;
     // a list, written as in CSS: commas, with or without spaces around them
     let properties = names
         .split(',')
@@ -200,6 +205,14 @@ mod tests {
         assert_eq!(tokens[2].properties, ["font-family"]);
         assert_eq!(tokens[2].line, 5);
         assert_eq!(tokens[3].value, "url(data:image/svg+xml;utf8,x)");
+    }
+
+    #[test]
+    fn reads_for_as_a_whole_word() {
+        let src = ":root {\n  /** @format gap */\n  --a: 1px;\n  /** @for gap */\n  /** @foreground */\n  --b: 2px;\n}\n";
+        let tokens = parse(src);
+        assert_eq!(tokens[0].properties.len(), 0);
+        assert_eq!(tokens[1].properties, ["gap"]);
     }
 
     #[test]

@@ -116,6 +116,13 @@ test("refuses an event it does not know", () => {
   assert.throws(() => react(model), /does not know the event hover/);
 });
 
+test("refuses a prop React keeps for itself, where it is declared", () => {
+  const attr = { name: "key", optional: false, type: "string", doc: "", line: 5 };
+  assert.throws(() => written(component({ attrs: [attr] })), /^Error: components\/Card\.css:5: key is a prop React keeps for itself; rename it$/);
+  const flag = { name: "ref", attribute: "data-ref", doc: "", line: 3 };
+  assert.throws(() => written(component({ flags: [flag] })), /components\/Card\.css:3: ref is a prop React keeps/);
+});
+
 test("writes a slot as the props of its component, rendered by the host", () => {
   const slot = (name, optional, multiple) => ({ name, optional, component: "CardBody", multiple, doc: "", line: 1 });
   const out = written(component({ slots: [slot("one", false, false), slot("maybe", true, false), slot("some", false, true), slot("any", true, true)] }));

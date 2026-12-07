@@ -10,7 +10,7 @@
   "bin": {
     "kachi": "bin/kachi.js"
   },
-  "files": ["bin"],
+  "files": ["bin", "readers"],
   "optionalDependencies": {
     "@typicode/kachi-darwin-arm64": "0.0.0",
     "@typicode/kachi-darwin-x64": "0.0.0",

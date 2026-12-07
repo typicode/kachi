@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-26 -18 116 104" width="232" height="208" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="kachi">
+  <title>kachi</title>
+  <defs>
+    <linearGradient id="vivid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7fac"/><stop offset="1" stop-color="#ff4d89"/></linearGradient>
+    <linearGradient id="light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd0e0"/><stop offset="1" stop-color="#ffa6c4"/></linearGradient>
+    <path id="left" d="M22 8H38V21a3 3 0 0 1-3 3H29a3 3 0 0 0-3 3V56H22A14 14 0 0 1 8 42V22A14 14 0 0 1 22 8z"/>
+    <path id="right" d="M38 8H42A14 14 0 0 1 56 22V42A14 14 0 0 1 42 56H26V27a3 3 0 0 1 3-3H35a3 3 0 0 0 3-3z"/>
+  </defs>
+  <!-- Played once: the pieces slide together, click at 1s, then stay joined. Without animation, the joined state shows. -->
+  <style>
+    .l { animation: l .3s cubic-bezier(.7, 0, 1, .5) .7s both }
+    .r { animation: r .3s cubic-bezier(.7, 0, 1, .5) .7s both }
+    .block { animation: squash .6s 1s both; transform-origin: 32px 59px }
+    .sparks { opacity: 0; animation: sparks .55s 1s both; transform-origin: 38px 3px }
+    .kana { animation: kana .35s 1s both; transform-box: fill-box; transform-origin: 50% 50% }
+    .open { opacity: 0; animation: open 1s steps(1, end) both }
+    .closed { animation: closed 1s steps(1, end) both }
+    @keyframes l { from { transform: translateX(-7px) } to { transform: none } }
+    @keyframes r { from { transform: translateX(7px) } to { transform: none } }
+    @keyframes squash { 0%, 100% { transform: none } 20% { transform: scale(.93, 1.05) } 60% { transform: scale(1.03, .98) } }
+    @keyframes sparks { 0% { opacity: 0; transform: scale(.4) } 20% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1.4) } }
+    @keyframes kana { 0% { opacity: 0; transform: scale(.3) } 60% { opacity: 1; transform: scale(1.2) } 100% { opacity: 1; transform: scale(1) } }
+    @keyframes open { from { opacity: 1 } to { opacity: 0 } }
+    @keyframes closed { from { opacity: 0 } to { opacity: 1 } }
+    @media (prefers-reduced-motion: reduce) { .l, .r, .block, .sparks, .kana, .open, .closed { animation: none } }
+  </style>
+
+  <!-- カチッ, the sound of the click -->
+  <g transform="translate(56 -8) rotate(12) scale(.68)">
+    <g class="kana" stroke="#ff5c93" stroke-width="3.2">
+      <path d="M1.5 6.5H12.5C12.8 12 12 16 10 18.5M7 1.5C7 9 5.5 14.5 1.5 18.5"/>
+      <path transform="translate(17)" d="M11.5 2Q7.5 4.5 2.5 5M1 10.5H13.5M7.2 4.5V11C7.2 15 5.5 17.5 3 19"/>
+      <path transform="translate(33 8)" d="M1 2.5l1 2.6M4.5 1.8l1 2.6M9.5 1C9.5 5.5 7.5 8.5 3.5 10.5"/>
+    </g>
+  </g>
+
+  <!-- The two pieces: both sides first, then both tops, so that neither side covers the other's top -->
+  <g class="block">
+    <g class="r"><use href="#right" y="3" fill="#cf2f6a"/></g>
+    <g class="l"><use href="#left" y="3" fill="#ec7ba3"/></g>
+    <g class="r"><use href="#right" y="-3" fill="url(#vivid)"/></g>
+    <g class="l"><use href="#left" y="-3" fill="url(#light)"/></g>
+    <g class="r">
+      <circle class="open" cx="45" cy="30" r="2.6" fill="#5a1230"/>
+      <path class="closed" d="M42 31q3-4 6 0" stroke="#5a1230" stroke-width="2.4"/>
+      <path d="M30.5 37.5q2.5 3.2 5 0" stroke="#5a1230" stroke-width="2.4"/>
+      <ellipse cx="49" cy="38" rx="3.2" ry="1.9" fill="#ff9dbf"/>
+      <path d="M45 10.5h3" stroke="#fff" stroke-opacity=".6" stroke-width="2.4"/>
+    </g>
+    <g class="l">
+      <circle class="open" cx="19" cy="30" r="2.6" fill="#5a1230"/>
+      <path class="closed" d="M16 31q3-4 6 0" stroke="#5a1230" stroke-width="2.4"/>
+      <ellipse cx="15" cy="38" rx="3.2" ry="1.9" fill="#ff7fab"/>
+      <path d="M13.5 17.5a9 9 0 0 1 6.5-7.3" stroke="#fff" stroke-opacity=".85" stroke-width="2.6"/>
+    </g>
+  </g>
+
+  <g class="sparks" stroke="#ff5c93" stroke-width="2.4">
+    <path d="M38 0v-5"/><path d="M32 1l-3-4"/><path d="M44 1l3-4"/>
+  </g>
+
+  <!-- kachi -->
+  <g transform="translate(4.3 66)" stroke="#d6336f" stroke-width="2.8">
+    <path d="M1.5 1.5V16M8.5 7.5L1.5 13M4.6 10.6L9 16"/>
+    <g transform="translate(14)"><circle cx="5" cy="11.5" r="4.3"/><path d="M9.3 7.5V16"/></g>
+    <path transform="translate(28)" d="M8.2 8.6A4.3 4.3 0 1 0 8.2 14.4"/>
+    <path transform="translate(39.5)" d="M1.5 1.5V16M1.5 11.5a3.9 3.9 0 0 1 7.8 0V16"/>
+    <g transform="translate(52.5)"><path d="M1.5 7.5V16"/><circle cx="1.5" cy="2.6" r="1.8" fill="#d6336f" stroke="none"/></g>
+  </g>
+</svg>

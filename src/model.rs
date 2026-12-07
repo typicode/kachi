@@ -22,7 +22,16 @@ pub struct Model {
 
 // the errors found on the way are added to diags
 pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
+    let before = diags.len();
     let tokens = parse_tokens(&sources.tokens, diags);
+    // tokens.css cannot be read: nothing can be checked without the tokens, so nothing else is
+    if diags[before..].iter().any(|diag| diag.code == "css-syntax") {
+        return Model {
+            version: 1,
+            tokens,
+            components: Vec::new(),
+        };
+    }
     // append takes the errors out of the list check_tokens made
     diags.append(&mut check_tokens(&tokens));
     if let Some(base) = &sources.base {
@@ -142,5 +151,15 @@ mod tests {
         build_model(&sources, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
         assert_eq!(codes, ["token-without-for", "flag-syntax", "unknown-component"]);
+    }
+
+    #[test]
+    fn checks_nothing_else_when_tokens_css_cannot_be_read() {
+        let mut sources = sources(&[("components/Badge.css", "/**\n * @flag\n */\nspan[data-component=\"Badge\"] {\n  gap: var(--space-sm);\n}\n")]);
+        sources.tokens = ":root {\n  /** @for gap */\n  --space-sm: 8px;\n".to_string();
+        let mut diags = Vec::new();
+        build_model(&sources, &mut diags);
+        let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
+        assert_eq!(codes, ["css-syntax"]);
     }
 }
