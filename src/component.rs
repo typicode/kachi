@@ -289,11 +289,11 @@ fn values_problem(list: &str) -> Option<String> {
     None
 }
 
-// the types an @attr can have, besides a set of values
 // style holds the @value lines, and nothing else: a view styles through variants, flags and values
 pub const STYLE_KEPT: &str = "style is kept for the @value lines";
 pub const STYLE_FIX: &str = "use a @variant, a @flag or a @value: @value progress number is written style=\"--progress: 40\"";
 
+// the types an @attr can have, besides a set of values
 const ATTR_TYPES: [&str; 3] = ["string", "number", "boolean"];
 
 // the type of an @attr: one of ATTR_TYPES, or a set of values: lazy|eager
