@@ -1,3 +1,12 @@
 [tools]
+"cargo:wasm-bindgen-cli" = "0.2.130"
 node = "latest"
 rust = { version = "latest", targets = "wasm32-unknown-unknown" }
+
+# mise run wasm: kachi as WebAssembly in target/wasm, with the JavaScript that calls it from Node
+[tasks.wasm]
+run = [
+  # --lib: without it, cargo would also build the program, as a .wasm of the same name
+  "cargo rustc --lib --release --crate-type cdylib --target wasm32-unknown-unknown",
+  "wasm-bindgen --target nodejs --out-dir target/wasm target/wasm32-unknown-unknown/release/kachi.wasm",
+]
