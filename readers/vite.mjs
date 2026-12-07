@@ -7,6 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { react } from "./react.mjs";
 
@@ -26,13 +27,18 @@ function write(file, content) {
   writeFileSync(file, content);
 }
 
+// kachi as installed with this reader, in the same package: started by Node, whatever the path is
+const INSTALLED = [process.execPath, fileURLToPath(new URL("../bin/kachi.js", import.meta.url))];
+
 // writes design.css and design.ts in out, from the design system in design
 // command: how kachi is started, as a program and its first arguments
-export function generate({ design, out, command = ["kachi"] }) {
+export function generate({ design, out, command = INSTALLED }) {
   const css = run(command, ["css", design]);
   const model = JSON.parse(run(command, ["json", design]));
+  // the components are written out before any file: an error of the reader leaves both as they were
+  const components = react(model);
   write(join(out, "design.css"), css);
-  write(join(out, "design.ts"), react(model));
+  write(join(out, "design.ts"), components);
 }
 
 export function kachi(options) {

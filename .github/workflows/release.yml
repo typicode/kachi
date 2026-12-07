@@ -97,6 +97,9 @@ jobs:
           # An artifact does not keep the executable bit
           chmod +x npm/*/kachi
           cp README.md LICENSE npm/kachi/
+          # The readers, without their tests
+          mkdir npm/kachi/readers
+          cp readers/react.mjs readers/vite.mjs readers/vite.d.mts npm/kachi/readers/
           for package in darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64 kachi; do
             cd "npm/$package"
             name=$(node -p "require('./package.json').name")

@@ -202,7 +202,9 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
   - une vue importe `../design/Badge.css` ; `tone: "urgent"` → `src/view.ts(4,9): error TS2322: Type '"urgent"' is not assignable to type '"danger" | "info"'`. Aucun fichier généré.
   - une erreur rendue par le mapper → `design/Broken.css(2,1): error kachi1: @variant tone: no style for urgent [unstyled]`. Tant qu'il y en a une, `tsc` ne vérifie pas les types des vues (comme pour une erreur de syntaxe).
   - Non essayé : le survol et « aller à la définition » dans un éditeur, `watchedFiles`, un binaire Rust comme mapper.
-- La 7.1.1-rc n'a pas pu être installée : le réglage npm de la machine refuse les versions de moins de sept jours.
+- Refait avec la 7.1.1-rc (publiée le 2026-12-04, installée en levant pour cette seule commande la règle npm des sept jours, avec l'accord de Vincent) : mêmes résultats, mêmes messages échangés. `npm install` retire un paquet posé à la main dans `node_modules` : le mapper de l'essai a dû être réécrit.
+- Pas de date officielle pour la 7.1 stable (cible du 24 novembre dépassée). Des mappers existent déjà en prototype ou en PR pour Vue, Svelte, Astro, MDX, Ember, CSS Modules (presse, non vérifié).
+- Avis révisé : ne pas attendre la stable. Un mapper est un lecteur, pas une forme du langage : la règle « pas de spec qui évolue » ne le vise pas. Le TypeScript reste écrit par le lecteur JS (les noms de React n'entrent pas en Rust).
 - `line` et `file` du JSON suffisent pour placer une erreur (toute la ligne) et retrouver un nom (le mot après le tag sur sa ligne).
 - Ce que ça demanderait à kachi :
   1. Qui écrit le TypeScript ? Le lecteur React (JS) : le mapper serait alors un lecteur JS qui appelle kachi. Ou Rust, ce que la direction écarte pour l'instant.
@@ -284,6 +286,12 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Publier une version : changer `version` dans `Cargo.toml`, `cargo check` (met `Cargo.lock` à jour, le workflow compile avec `--locked`), commit, tag, push du tag.
 - Pas de jeton npm dans GitHub : npm fait confiance au workflow (« trusted publishing »). À régler une fois, pour chacun des six paquets : `npm trust github <paquet> --file release.yml --repo typicode/kachi --allow-publish`. Le paquet doit déjà exister sur npm, et la première publication doit suivre dans les 2 jours.
 - Coût : `bin/kachi.js` ajoute le démarrage de Node, environ 25 ms par lancement.
+- Les lecteurs sont dans le paquet `kachi` (`"files": ["bin", "readers"]`) : le workflow y copie `react.mjs`, `vite.mjs` et `vite.d.mts`, sans les tests. Dans git, `npm/kachi/readers` n'existe pas (ignoré, comme le README et la licence copiés).
+- Le plugin Vite lance par défaut le kachi de son paquet : Node sur `../bin/kachi.js`, à côté de lui. Pas de recherche dans le chemin : ça marche hors de `npm run`, et sous Windows où `kachi` est un `.cmd` (non essayé sous Windows). Dans le dépôt ce fichier n'existe pas : `example/app` et les tests donnent `command`.
+- `vite.d.mts` : les types du plugin, pour un `vite.config.ts` vérifié par tsc (sinon l'import d'un `.mjs` sans types est une erreur en mode strict).
+- Essai en local (2026-12-07), hors du dépôt : `npm pack` des deux paquets après `version.js`, dépliés dans le `node_modules` d'une copie de `example/app` ; `vite build && tsc --noEmit` réussit avec `import { kachi } from "kachi/readers/vite.mjs"` sans `command`, `vite.config.ts` inclus dans tsc. Pas par `npm install` (`allow-file = none`).
+- Le nom `kachi` existe déjà sur npm, à Vincent : 0.0.2, un ancien outil (« Count CSS variable usage »). La 0.1.0 le remplacera.
+- Le README copié dans le paquet pointe sur `logo.svg`, qui n'y est pas : l'image sera cassée sur npm sauf URL absolue.
 
 ## Code
 
@@ -325,3 +333,12 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - `@content` au lieu de `@children` (jig) : va avec slot/host, et n'est pas lié à React.
 - Exemple : le variant de `Button` s'appelle `kind` (jig : `variant`, d'où `@variant variant`).
 - Tiret obligatoire avant le texte d'un tag (comme TSDoc : `@param x - …`). jig : texte libre sans séparateur.
+
+## Le mapper tsc : écrit, puis écarté (2026-12-07)
+
+- Décision de Vincent : au plus simple pour sortir kachi. On reste sur `design.ts` écrit par le plugin Vite ; pas de mapper dans le dépôt.
+- Pourquoi : le mapper n'apporte rien à Vite (il ne sert que les types de tsc). L'import depuis le CSS demande deux pièces, le mapper et un plugin Vite qui sert les mêmes modules, plus TypeScript 7.1 et `--runExternalCode`. Il ne vérifie rien de plus : c'est le même TypeScript, sans fichier généré.
+- Ce qui a été écrit (100 lignes, 5 tests, vérifié avec tsc 7.1.1-rc sur `example/design`) : le protocole et l'appel à `kachi json` ; un module par fichier CSS ; un composant avec `@host` ne donne que ses props, chaque hôte a sa copie privée de la fonction (jig fait le même choix).
+- Observé sur la 7.1.1-rc : `package` peut être un chemin relatif ; le `package.json` du mapper doit avoir un `name` (`TS18077`) ; `allowArbitraryExtensions` n'est pas nécessaire ; `kachi json` relancé à chaque fichier coûte 13 ms.
+- Corrigé en lisant jig après coup : `optionDiagnostics` marche avec `configIdentity`, un `path`, et `dynamicConfig: true` dans le `package.json`.
+- Si on y revient : d'abord le plugin Vite (module virtuel dont le nom ne finit pas par `.css`), puis le mapper. Sans éditeur, le survol, le texte non enregistré et la surveillance des fichiers comptent peu ; le `fix` dans le message compte.

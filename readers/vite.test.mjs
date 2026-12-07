@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -24,6 +24,17 @@ test("writes the stylesheet and the components of a design system", () => {
 test("throws kachi's errors and writes nothing", () => {
   const out = mkdtempSync(join(tmpdir(), "kachi-"));
   assert.throws(() => generate({ design: "tests/broken", out, command }), /@variant tone: no style for danger {2}\[unstyled\]/);
+  assert.throws(() => readFileSync(join(out, "design.css")), /ENOENT/);
+});
+
+test("writes nothing when the React reader refuses the design system", () => {
+  // kachi accepts any event: this reader does not know mouseover
+  const design = mkdtempSync(join(tmpdir(), "kachi-"));
+  mkdirSync(join(design, "components"));
+  writeFileSync(join(design, "tokens.css"), ":root {\n}\n");
+  writeFileSync(join(design, "components", "Box.css"), "/**\n * @event mouseover\n */\ndiv[data-component=\"Box\"] {\n}\n");
+  const out = mkdtempSync(join(tmpdir(), "kachi-"));
+  assert.throws(() => generate({ design, out, command }), /does not know the event mouseover/);
   assert.throws(() => readFileSync(join(out, "design.css")), /ENOENT/);
 });
 

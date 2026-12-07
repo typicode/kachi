@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.svg" width="232" alt="kachi"></p>
+
 # kachi
 
 A design system written in plain CSS, checked by a CLI.
@@ -56,6 +58,13 @@ understood as JSON, for other tools to generate code from.
 ## Usage
 
 ```
+npm install kachi
+```
+
+It installs the `kachi` binary for macOS, Linux or Windows, and the readers below. Run it with
+`npx kachi`, or from a script of `package.json`.
+
+```
 kachi check [dir]
 kachi json [dir]
 kachi css [dir]
@@ -71,7 +80,8 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 
 - `@variant tone info|danger`, `@variant size? sm|lg`.
 - `@flag strong`: present or absent.
-- `@attr value string`, `@attr placeholder? string`.
+- `@attr value string`, `@attr placeholder? string`, `@attr loading? lazy|eager`: the type is
+  `string`, `number`, `boolean` or a set of values.
 - `@value progress number`: a free value given to each instance, written on the element as the
   custom property `--progress`. `number` is the only type for now.
 - `@event click`: an event of its element a view can listen to, by its name in the DOM; any
@@ -83,7 +93,8 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 
 ## Checks
 
-- The CSS is well formed: nothing left open, nothing that is neither a declaration nor a rule. One such error per file.
+- The CSS is well formed: nothing left open, nothing that is neither a declaration nor a rule. One such error per file;
+  when `tokens.css` cannot be read, it is the only error: nothing can be checked without the tokens.
 - A component's CSS is one rule, written `element[data-component="Name"]`, with the name of its
   file. An attribute before `data-component` is fixed: `input[type="checkbox"][data-component="Checkbox"]`.
   Only `@keyframes`, `@property` and `@font-face` go beside the rule.
@@ -93,7 +104,8 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
   (`@variant tone` is `data-tone`, `@flag fullWidth` is `data-full-width`), and every `data-*`
   styled is declared, with a value that exists. `&:not([data-tone])` needs `tone` to be optional.
 - An attribute fixed in the selector is not also an `@attr`.
-- A `@value progress` is read by a `var(--progress)`, and its name is not a token's.
+- A `@value progress` is read by a `var(--progress)`, and its name is not a token's. `style` is kept
+  for the values: it is no `@attr`, and no fixed attribute.
 - `tokens.css` holds `:root` with the tokens and `color-scheme`. Nothing else.
 - Every token has a `@for` comment above it, and is declared once.
 - `base.css` holds rules for `html` and `body`, with declarations only: the page. Anything else
@@ -101,11 +113,12 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - A `var(--x)` in a component or in `base.css` reads a token, in a property its `@for` lists: `--space-sm` goes in
   `padding`, not in `color`. No fallback value, and no custom property declared in a component
   (a `@property` beside the rule is one of its own).
+- The values of a `@variant` or of an `@attr` set are each written once, none empty.
 - Every tag is known and complete, with nothing after it but ` - ` and its text; a typo gets a
   "did you mean".
 - A name is well formed (`tone`, `aria-label` for an attribute, `CardHeader` for a component) and
   declared once per component.
-- A component takes slots or free content, not both.
+- A component takes slots or free content, not both, and writes `@host` and `@content` once at most.
 - A slot and a `@host` agree: the component in a slot names that host, and a host has a slot
   for each component that names it.
 
@@ -162,7 +175,7 @@ A reader of the JSON, in JavaScript, with no dependency. It writes one TypeScrip
 props of each component and the function that renders it:
 
 ```
-kachi json design | node readers/react.mjs > design.ts
+kachi json design | node node_modules/kachi/readers/react.mjs > design.ts
 ```
 
 ```ts
@@ -213,6 +226,7 @@ An item of a slot that takes several can have a `key`, for a list that changes:
 An `@event click` is an `onClick` prop, typed as React types it for the element; the reader knows
 the common events, and refuses one it has no name for. A
 `@value progress number` is a `progress` prop, written as `style={{ "--progress": 40 }}`.
+A prop named `key` or `ref` is refused: React keeps them for itself.
 
 ## Vite
 
@@ -228,7 +242,7 @@ export default defineConfig({
 });
 ```
 
-`command` says how kachi is started when it is not on the path:
+It starts the kachi installed with it. `command` starts another:
 `command: ["cargo", "run", "-q", "--"]`.
 
 [example/design](example/design) is a design system to try kachi on, and
