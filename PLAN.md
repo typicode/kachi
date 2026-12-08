@@ -73,7 +73,7 @@ binaire et déclare `os` et `cpu`. Un script `bin` trouve le binaire installé e
 - [x] P5b. Le paquet `kachi` livre aussi les lecteurs (`readers/react.mjs`, `readers/vite.mjs` et ses types), copiés par le workflow. Essai en local comme P3 : `example/app` construite avec le plugin importé de `kachi/readers/vite.mjs`, sans `command`.
 - [ ] P6. Le workflow publie sur npm ; un seul numéro de version pour `Cargo.toml` et les paquets (`npm/version.js`). Lancé à blanc sur GitHub (à la main, sans tag) : six jobs verts, `npm publish --dry-run` réussi pour les six paquets. Reste, pour la première vraie version : créer les cinq paquets de plateforme sur npm, `npm trust` pour les six, puis le premier tag.
 - [x] P7. Un seul paquet : kachi en WebAssembly, lancé par Node (`mise run wasm`, `npm/kachi/run.mjs`). Les cinq paquets de plateforme sont supprimés ; P1, P4, P5 et la liste de P6 ne valent plus. Les lecteurs sont dans `npm/kachi/readers/`, et le plugin Vite appelle kachi sans lancer de programme.
-- [ ] P8. Le workflow en un seul job, pour ce paquet seul : écrit, essayé en local dans un clone neuf. Reste : le lancer à blanc sur GitHub (à la main, sans tag), puis `npm trust` pour `kachi` et le premier tag.
+- [ ] P8. Le workflow en un seul job, pour ce paquet seul : écrit, essayé en local dans un clone neuf. Lancé à blanc sur GitHub (à la main, sans tag) : vert, `npm publish --dry-run` réussi. Reste, pour la première vraie version : `npm trust` pour `kachi`, puis le premier tag.
 
 ## Phase 6b : une vraie application
 
