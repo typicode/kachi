@@ -62,8 +62,9 @@ phase 5 (fait : `cssparser`).
 
 ## Publication (npm)
 
-Le paquet `kachi` liste un paquet par plateforme en `optionalDependencies` ; chacun contient le
-binaire et déclare `os` et `cpu`. Un script `bin` trouve le binaire installé et le lance.
+Un seul paquet, `npm/kachi` : kachi compilé en WebAssembly, lancé par Node, avec les lecteurs.
+Les étapes P1 à P6 racontent le premier essai, un paquet par plateforme avec le binaire natif,
+abandonné à P7.
 
 - [x] P1. Le paquet de plateforme de ce Mac : `npm/darwin-arm64`, binaire copié à la main.
 - [x] P2. Le paquet principal `npm/kachi` et son script `bin/kachi.js`.
@@ -71,7 +72,7 @@ binaire et déclare `os` et `cpu`. Un script `bin` trouve le binaire installé e
 - [x] P4. Les autres plateformes : darwin-x64, linux-x64 et linux-arm64 (musl), win32-x64. Sans binaire pour l'instant : la CI les compile (P5).
 - [x] P5. Un workflow GitHub qui compile chaque cible à chaque tag `v*` : `.github/workflows/release.yml`. Lancé sur le tag d'essai `v0.1.0-test2` : cinq jobs verts, chaque binaire répond `ok` sur `example/design`, un artefact par paquet.
 - [x] P5b. Le paquet `kachi` livre aussi les lecteurs (`readers/react.mjs`, `readers/vite.mjs` et ses types), copiés par le workflow. Essai en local comme P3 : `example/app` construite avec le plugin importé de `kachi/readers/vite.mjs`, sans `command`.
-- [ ] P6. Le workflow publie sur npm ; un seul numéro de version pour `Cargo.toml` et les paquets (`npm/version.js`). Lancé à blanc sur GitHub (à la main, sans tag) : six jobs verts, `npm publish --dry-run` réussi pour les six paquets. Reste, pour la première vraie version : créer les cinq paquets de plateforme sur npm, `npm trust` pour les six, puis le premier tag.
+- [x] P6. Le workflow publie sur npm ; un seul numéro de version, celui de `Cargo.toml` (`npm/version.js`). Lancé à blanc sur GitHub (à la main, sans tag) avec les six paquets : vert. Jamais publié sous cette forme : remplacé par P8.
 - [x] P7. Un seul paquet : kachi en WebAssembly, lancé par Node (`mise run wasm`, `npm/kachi/run.mjs`). Les cinq paquets de plateforme sont supprimés ; P1, P4, P5 et la liste de P6 ne valent plus. Les lecteurs sont dans `npm/kachi/readers/`, et le plugin Vite appelle kachi sans lancer de programme.
 - [ ] P8. Le workflow en un seul job, pour ce paquet seul : écrit, essayé en local dans un clone neuf. Lancé à blanc sur GitHub (à la main, sans tag) : vert, `npm publish --dry-run` réussi. Reste, pour la première vraie version : `npm trust` pour `kachi`, puis le premier tag.
 
