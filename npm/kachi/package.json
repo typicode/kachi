@@ -10,12 +10,5 @@
   "bin": {
     "kachi": "bin/kachi.mjs"
   },
-  "files": ["bin", "readers"],
-  "optionalDependencies": {
-    "@typicode/kachi-darwin-arm64": "0.0.0",
-    "@typicode/kachi-darwin-x64": "0.0.0",
-    "@typicode/kachi-linux-arm64": "0.0.0",
-    "@typicode/kachi-linux-x64": "0.0.0",
-    "@typicode/kachi-win32-x64": "0.0.0"
-  }
+  "files": ["bin", "readers", "!readers/*.test.mjs", "run.mjs", "wasm"]
 }
