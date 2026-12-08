@@ -126,7 +126,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Les styles ne sont pas dans le JSON (décision à revoir si un lecteur en a besoin).
 - Le format découle des `struct` (`derive(Serialize)`) : changer une `struct` change le format.
 
-## Lecteur React (`readers/react.mjs`)
+## Lecteur React (`npm/kachi/readers/react.mjs`)
 
 - JS sans dépendance, Node via mise (`mise.toml` du projet). Lit le JSON sur l'entrée standard, écrit un seul `design.ts` : types et fonctions ensemble, ils ne peuvent pas diverger.
 - Par composant : `export type CardProps = { … }` et sa fonction. Avec `@host` : la fonction n'est pas exportée, seul l'hôte la rend.
@@ -139,7 +139,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Slot multiple : un tableau de `Keyed<Props>` (`Props & { key?: Key }`), rendu avec `key: item.key ?? index`. La clé est facultative : la vue la donne quand la liste bouge (tri, suppression), une liste fixe n'écrit rien. Rien n'oblige à la donner, comme en React. jig l'exigeait (`Keyed` avec `key` obligatoire).
 - Le code généré passe les réglages sévères : seuls les imports utilisés, pas de paramètre `props` quand rien n'est lu.
 - Refuse une `version` du JSON qu'il ne connaît pas.
-- Tests : `mise exec -- node --test readers/`. Vérifié à la main sur `example/design` avec tsc 7 et les vrais types de React 19 (ceux de `../kachi-fumadocs-app`), réglages stricts : bons usages acceptés, mauvais refusés ; HTML rendu avec `react-dom/server`.
+- Tests : `mise run wasm` puis `mise exec -- node --test npm/kachi/readers/`. Vérifié à la main sur `example/design` avec tsc 7 et les vrais types de React 19 (ceux de `../kachi-fumadocs-app`), réglages stricts : bons usages acceptés, mauvais refusés ; HTML rendu avec `react-dom/server`.
 - `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, qui refuse un événement qu'il ne connaît pas.
 - Limites : `@attr checked`/`value` sans `onChange` passé reste accepté par les types et donne un champ en lecture seule (avertissement de React). Un élément vide (`input`) avec `@content` n'est pas refusé. Pas de sortie `.js`.
 
@@ -214,14 +214,14 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
   4. Le texte non enregistré de l'éditeur (`content`) : kachi ne lit que le disque.
   5. Le bundler doit recevoir les mêmes modules : le plugin Vite les donnerait au lieu d'écrire des fichiers.
 
-## Plugin Vite (`readers/vite.mjs`)
+## Plugin Vite (`npm/kachi/readers/vite.mjs`)
 
-- `kachi({ design, out, command })` : lance `kachi css` et `kachi json`, passe le JSON à `react()`, écrit `design.css` et `design.ts` dans `out`.
+- `kachi({ design, out })` : appelle `run("css")` et `run("json")` de `run.mjs` (le `.wasm`, dans le même Node, sans lancer de programme), passe le JSON à `react()`, écrit `design.css` et `design.ts` dans `out`.
 - Des fichiers sur le disque, pas des modules virtuels : `tsc` et l'éditeur voient les types.
 - Un fichier n'est écrit que si son contenu change : Vite recharge ce qui est écrit.
 - `buildStart` : une erreur de kachi arrête le build ou le démarrage. Ensuite, à chaque `.css` du dossier modifié : on régénère et la page se recharge ; s'il y a une erreur, rien n'est écrit et le texte de kachi s'affiche sur la page (l'overlay de Vite), jusqu'à la correction.
-- `command` : comment lancer kachi (`["kachi"]` par défaut ; l'exemple passe par `cargo run`).
-- kachi tourne deux fois par changement (`css`, `json`) : assez rapide ici, à revoir si ça se sent.
+- Plus d'option `command` (2026-12-08) : le plugin n'utilise que le kachi de son paquet. Dans le dépôt, `example/app` et les tests demandent donc `mise run wasm` d'abord, et à nouveau après un changement du Rust.
+- kachi tourne deux fois par changement (`css`, `json`) : deux appels de fonction, quelques millisecondes chacun (le test qui génère tout l'exemple : 26 ms, contre 375 ms avec deux `cargo run`). Un appel unique qui rendrait les deux : pas fait, à revoir si un gros design system le fait sentir.
 - Vérifié dans le navigateur : un token modifié change la page sans recharger à la main ; une valeur de variant sans style affiche l'erreur, la retirer la fait partir.
 - Le plugin ne connaît que React : un autre lecteur demandera de choisir.
 
@@ -232,7 +232,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Vérifié : `check`, `json`, `css` sur `example/design` (code 0) ; sur `tests/broken` (deux erreurs voulues) code 1 et rien sur la sortie standard ; commande inconnue ou dossier sans `tokens.css` : code 2.
 - Pas de couleurs dans les tests : la sortie d'erreur n'est pas un terminal.
 - `cargo test` lance les deux : les tests des modules (79), puis ceux-ci (6).
-- Pas couvert : les lecteurs JS (leurs tests sont à part : `mise exec -- node --test readers/`), le rendu dans un navigateur.
+- Pas couvert : les lecteurs JS (leurs tests sont à part : `mise run wasm` puis `mise exec -- node --test npm/kachi/readers/`), le rendu dans un navigateur.
 
 ## Thème et `tokens.css` borné
 
@@ -287,8 +287,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Publier une version : changer `version` dans `Cargo.toml`, `cargo check` (met `Cargo.lock` à jour, le workflow compile avec `--locked`), commit, tag, push du tag.
 - Pas de jeton npm dans GitHub : npm fait confiance au workflow (« trusted publishing »). À régler une fois, pour chacun des six paquets : `npm trust github <paquet> --file release.yml --repo typicode/kachi --allow-publish`. Le paquet doit déjà exister sur npm, et la première publication doit suivre dans les 2 jours.
 - Coût : `bin/kachi.js` ajoute le démarrage de Node, environ 25 ms par lancement.
-- Les lecteurs sont dans le paquet `kachi` (`"files": ["bin", "readers"]`) : le workflow y copie `react.mjs`, `vite.mjs` et `vite.d.mts`, sans les tests. Dans git, `npm/kachi/readers` n'existe pas (ignoré, comme le README et la licence copiés).
-- Le plugin Vite lance par défaut le kachi de son paquet : Node sur `../bin/kachi.js`, à côté de lui. Pas de recherche dans le chemin : ça marche hors de `npm run`, et sous Windows où `kachi` est un `.cmd` (non essayé sous Windows). Dans le dépôt ce fichier n'existe pas : `example/app` et les tests donnent `command`.
+- Les lecteurs sont dans le dossier du paquet, `npm/kachi/readers/` (depuis le 2026-12-08 ; avant, `readers/` à la racine, copié par le workflow) : le plugin importe `../run.mjs`, qui importe `./wasm/kachi.js`, et ces chemins sont les mêmes dans le dépôt et une fois installé. Reste à ne pas publier les tests (`*.test.mjs`).
 - `vite.d.mts` : les types du plugin, pour un `vite.config.ts` vérifié par tsc (sinon l'import d'un `.mjs` sans types est une erreur en mode strict).
 - Essai en local (2026-12-07), hors du dépôt : `npm pack` des deux paquets après `version.js`, dépliés dans le `node_modules` d'une copie de `example/app` ; `vite build && tsc --noEmit` réussit avec `import { kachi } from "kachi/readers/vite.mjs"` sans `command`, `vite.config.ts` inclus dans tsc. Pas par `npm install` (`allow-file = none`).
 - Le nom `kachi` existe déjà sur npm, à Vincent : 0.0.2, un ancien outil (« Count CSS variable usage »). La 0.1.0 le remplacera.
@@ -301,7 +300,8 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - `src/wasm.rs` : l'entrée WebAssembly, compilée seulement pour `wasm32` : `run`, qui appelle `run_json`. `wasm-bindgen` n'est une dépendance que pour cette cible. Version figée (`=0.2.130`) : le programme `wasm-bindgen` doit être exactement la même.
 - `mise run wasm` (tâche de `mise.toml`) fait les deux commandes : compiler le `.wasm`, puis `wasm-bindgen --target nodejs --no-typescript` → `npm/kachi/wasm/` (hors git) : `kachi_bg.wasm` (303 Ko) et `kachi.js` (CommonJS, charge le `.wasm` à côté de lui avec `fs`, expose `run` et `knows`). Le programme `wasm-bindgen` est installé par mise (`cargo:wasm-bindgen-cli`, même version que la crate : changer les deux ensemble).
 - Essai depuis Node (2026-12-07) : un script qui lit `tokens.css`, `base.css`, `components/*.css` et appelle `run` donne, octet pour octet, les sorties et les codes du binaire natif : `check`, `json`, `css`, commande inconnue sur `example/design`, et 12 cas d'erreur. Temps par lancement de `css` : natif 5 ms, Node + wasm 37 ms, dont 28 ms pour Node seul. Le script reste à écrire dans le paquet npm (étape 5).
-- `npm/kachi/bin/kachi.js` (2026-12-07) n'appelle plus un binaire : il lit les fichiers, appelle `run` du `.wasm`, écrit les deux textes et pose le code (`process.exitCode`, pas `process.exit`, qui peut couper un long texte dans un tube). `knows(command)` avant de lire : une commande inconnue donne l'usage sans toucher au disque, comme `main.rs`. Lancer `mise run wasm` avant de l'essayer.
+- `npm/kachi/run.mjs` : `run(command, dir, color)` → `{ code, stdout, stderr }`. Il lit les fichiers et appelle `run` du `.wasm`. `knows(command)` avant de lire : une commande inconnue donne l'usage sans toucher au disque, comme `main.rs`. La commande et le plugin Vite passent tous deux par lui. Lancer `mise run wasm` avant de l'essayer.
+- `npm/kachi/bin/kachi.mjs` : les arguments, la couleur, puis écrit les deux textes et pose le code (`process.exitCode`, pas `process.exit`, qui peut couper un long texte dans un tube). Tout est en modules ES ; seul le fichier écrit par `wasm-bindgen` est en CommonJS.
   - Comparé au binaire natif : mêmes sorties et mêmes codes pour `check`/`json`/`css` sur l'exemple, sans commande, commande inconnue, `tests/broken`, les 12 cas d'essai, et les couleurs dans un terminal (avec et sans `NO_COLOR`). 32 ms par lancement.
   - Une différence voulue : un fichier illisible. Natif : `kachi: tests/tokens.css: No such file or directory (os error 2)` ; Node : `kachi: ENOENT: no such file or directory, open 'tests/tokens.css'`. Même code 2 ; le texte est celui du système de chacun. C'est le seul texte écrit par JavaScript (le préfixe `kachi: ` et le code 2).
   - Une différence en mieux : `kachi json … | :` finit sans bruit (EPIPE ignoré), là où le binaire natif panique.
