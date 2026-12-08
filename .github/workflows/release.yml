@@ -1,6 +1,6 @@
 name: release
 
-# Builds kachi for every platform, puts each binary in its npm package, and publishes them.
+# Builds kachi as WebAssembly, tries it, and publishes the npm package.
 # A tag publishes; a run started by hand stops at a dry run.
 on:
   push:
@@ -11,61 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: ${{ matrix.package }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - package: darwin-arm64
-            target: aarch64-apple-darwin
-            runner: macos-latest
-            file: kachi
-          - package: darwin-x64
-            target: x86_64-apple-darwin
-            runner: macos-latest
-            file: kachi
-          # musl: a static binary, for Debian and Alpine alike
-          - package: linux-arm64
-            target: aarch64-unknown-linux-musl
-            runner: ubuntu-24.04-arm
-            file: kachi
-          - package: linux-x64
-            target: x86_64-unknown-linux-musl
-            runner: ubuntu-latest
-            file: kachi
-          - package: win32-x64
-            target: x86_64-pc-windows-msvc
-            runner: windows-latest
-            file: kachi.exe
-    steps:
-      - uses: actions/checkout@v7
-
-      # The Rust of mise.toml, the same as on a laptop
-      - uses: jdx/mise-action@v5
-        with:
-          install_args: rust
-
-      - run: rustup target add ${{ matrix.target }}
-
-      - run: cargo build --release --locked --target ${{ matrix.target }}
-
-      - name: Copy the binary into its npm package
-        shell: bash
-        run: cp target/${{ matrix.target }}/release/${{ matrix.file }} npm/${{ matrix.package }}/
-
-      - name: Run it once
-        shell: bash
-        run: npm/${{ matrix.package }}/${{ matrix.file }} check example/design
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.package }}
-          path: npm/${{ matrix.package }}/${{ matrix.file }}
-
   publish:
-    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -74,40 +20,36 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The tools of mise.toml, the same as on a laptop: Rust, Node, wasm-bindgen
       - uses: jdx/mise-action@v5
-        with:
-          install_args: node
 
-      # One folder per artifact, the binary inside: npm/darwin-arm64/kachi…
-      - uses: actions/download-artifact@v8
-        with:
-          path: npm
+      # --locked: Cargo.lock is the one in git
+      - run: cargo test --locked
 
-      - name: Write the version of Cargo.toml in every package
+      - name: Build the .wasm and its JavaScript into npm/kachi/wasm
+        run: mise run wasm
+
+      - name: Run it once
+        run: node npm/kachi/bin/kachi.mjs check example/design
+
+      - run: node --test npm/kachi/readers/
+
+      - name: Write the version of Cargo.toml in the package
         run: echo "VERSION=$(node npm/version.js)" >> "$GITHUB_ENV"
 
       - name: Check that the tag is that version
         if: github.ref_type == 'tag'
         run: test "$GITHUB_REF_NAME" = "v$VERSION"
 
-      - name: Publish the platform packages, then kachi
+      - name: Publish kachi
         env:
           DRY_RUN: ${{ github.ref_type != 'tag' && '--dry-run' || '' }}
         run: |
-          # An artifact does not keep the executable bit
-          chmod +x npm/*/kachi
           cp README.md LICENSE npm/kachi/
-          # The readers, without their tests
-          mkdir npm/kachi/readers
-          cp readers/react.mjs readers/vite.mjs readers/vite.d.mts npm/kachi/readers/
-          for package in darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64 kachi; do
-            cd "npm/$package"
-            name=$(node -p "require('./package.json').name")
-            # Already there when a run that stopped halfway is started again
-            if npm view "$name@$VERSION" version > /dev/null 2>&1; then
-              echo "$name@$VERSION is already published"
-            else
-              npm publish $DRY_RUN
-            fi
-            cd ../..
-          done
+          cd npm/kachi
+          # Already there when a run that stopped halfway is started again
+          if npm view "kachi@$VERSION" version > /dev/null 2>&1; then
+            echo "kachi@$VERSION is already published"
+          else
+            npm publish $DRY_RUN
+          fi
