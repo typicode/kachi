@@ -38,10 +38,9 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Une seule `css-syntax` par fichier, et rien d'autre n'est lu dans ce fichier. Si quelque chose n'est pas fermé, c'est lui qui est signalé (le plus à l'intérieur).
 - Limite : un composant en erreur de syntaxe n'a plus ni slot ni host, donc les liens slot/host des autres fichiers peuvent se plaindre aussi.
 - Une propriété = un seul nom, suivi de `:`.
-- `no-rule` : un fichier de composant sans règle.
-- `one-rule` : à côté de la règle du composant : une deuxième règle, une déclaration, ou un `@…` autre que `@keyframes`, `@property`, `@font-face`.
-- `root-syntax` : le sélecteur de la règle n'est pas `element[attr="valeur"]…[data-component="Nom"]`. Refusés : valeur sans guillemets, `data-component` pas en dernier, attribut écrit deux fois, élément en majuscules, tout le reste (`:hover`, `.classe`, espace, virgule).
-- `style-syntax` : un sélecteur imbriqué que kachi ne lit pas : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut.
+- 21 codes (33 avant le 2026-12-08). Un code nomme la famille ; le message et le fix disent le cas. Personne ne désactive une règle par son code, donc pas besoin d'un code par cas.
+- `file-syntax` : un fichier qui tient autre chose que sa forme. `tokens.css` : autre chose que `:root { … }` avec des tokens et `color-scheme`. `base.css` : un autre sélecteur que `html`, `body`, une propriété personnalisée, une règle imbriquée. Un composant : pas de règle, ou à côté de sa règle une deuxième règle, une déclaration, ou un `@…` autre que `@keyframes`, `@property`, `@font-face`.
+- `selector-syntax` : un sélecteur que kachi ne lit pas. Celui de la règle n'est pas `element[attr="valeur"]…[data-component="Nom"]` : valeur sans guillemets, `data-component` pas en dernier, attribut écrit deux fois, élément en majuscules, `[style="…"]` fixe, tout le reste (`:hover`, `.classe`, espace, virgule). Un sélecteur imbriqué : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut.
 - `undeclared-style` : un `data-*` stylé sans `@variant` ni `@flag` (did you mean).
 - `unknown-value` : `[data-tone="dangr"]`, valeur que le variant n'a pas (did you mean).
 - `wrong-style` : le style ne va pas avec ce qui est déclaré : variant sans valeur (`&[data-tone]`), `&:not([data-tone])` sur un variant obligatoire, flag avec une valeur.
@@ -54,14 +53,13 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - `wrong-name` : le nom dans le sélecteur n'est pas celui du fichier.
 - `token-without-for` : token sans `@for` au-dessus de lui.
 - `unknown-tag` : tag inconnu dans un commentaire de doc (`@varient`) ; propose le plus proche à 2 lettres près.
-- `variant-syntax`, `flag-syntax`, `attr-syntax`, `slot-syntax`, `host-syntax` : ligne que kachi ne sait pas lire (`@variant tone`, `@flag`, `@slot header` sans composant, `@host` seul).
-- `doc-syntax` : du texte après la déclaration sans ` - ` (`@variant tone info | danger`, `@flag strong Draws the eye.`), ou un ` - ` sans texte.
+- `tag-syntax` : une ligne de tag que kachi ne sait pas lire. Incomplète (`@variant tone`, `@flag`, `@slot header` sans composant, `@host` seul) ; une valeur vide ou écrite deux fois (`info||danger`) ; un type d'`@attr` inconnu, `@value` avec un autre type que `number`, `@attr style` ; du texte après la déclaration sans ` - ` (`@variant tone info | danger`, `@flag strong Draws the eye.`), ou un ` - ` sans texte.
 - `invalid-name` : nom mal formé (aussi pour le nom dans le sélecteur). Variant, flag, slot : minuscule puis lettres et chiffres. Attribut : tirets permis (`aria-label`). Composant (dans `@slot`, `@host`) : majuscule puis lettres et chiffres.
-- `duplicate-name` : nom déjà déclaré dans le composant (variants, flags, attributs et slots partagent leurs noms). Pas de noms réservés : React n'est pas la seule cible.
+- `duplicate` : déclaré deux fois. Un nom dans le composant (variants, flags, attributs et slots partagent leurs noms), un événement, `@content` ou `@host`, un token, un `@value` qui porte le nom d'un token. Pas de noms réservés : React n'est pas la seule cible.
 - `slots-and-content` : `@slot` et `@content` sur le même composant.
 - `unknown-component` : un slot ou un `@host` cite un composant qui n'existe pas (did you mean).
-- `slot-without-host` : le composant d'un slot ne déclare pas cet hôte.
-- `host-without-slot` : l'hôte n'a pas de slot pour ce composant.
+- `slot-host` : un slot et un `@host` qui ne disent pas la même chose : le composant d'un slot ne déclare pas cet hôte, ou l'hôte n'a pas de slot pour ce composant.
+- Revu le 2026-12-08 et gardé : `&:not([data-tone])` sur un variant obligatoire (le commentaire et le CSS se contredisent : le miroir de `unstyled`) ; l'élément en minuscules (le lecteur React écrit `ComponentProps<"div">`) ; `@host`, non déduit des slots (il dit que le composant est privé : si l'hôte ou son slot disparaît, c'est une erreur, pas un composant devenu public en silence).
 - Ordre : `tokens.css`, puis la syntaxe de chaque composant par nom de fichier, puis les liens slot/host.
 
 ## Fichiers lus
@@ -145,7 +143,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 
 ## La page (`base.css`)
 
-- Écart avec jig : pas de `global.css` libre. Un fichier optionnel `base.css`, borné (`base-syntax`), pour ce qui n'appartient à aucun composant : la page.
+- Écart avec jig : pas de `global.css` libre. Un fichier optionnel `base.css`, borné (`file-syntax`), pour ce qui n'appartient à aucun composant : la page.
 - Sélecteurs : `html`, `body`, seuls ou en liste à virgules. Rien d'autre : pas de classe, pas d'attribut, pas de `[data-component]`, pas d'élément ordinaire (`a`, `h1` : c'est un composant).
 - Pas de `*` : il atteindrait l'intérieur de tous les composants (`* { border: … }` touche ceux qui ne déclarent pas `border`), donc un contournement (condition 3). Pas de reset global : un composant qui fixe une taille déclare `box-sizing: border-box` lui-même (`Table`, `Page`, `Avatar` dans l'exemple). Son aspect ne dépend que de son fichier et des tokens.
 - Contenu : des déclarations. Pas de règle imbriquée, pas d'at-rule, pas de propriété personnalisée.
@@ -164,13 +162,13 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
   - Au début il était obligatoire, avec deux vérifications (`unregistered-value`, `wrong-syntax`). Retirées : le CSS n'en a pas besoin, et c'était une exigence de kachi sur la façon d'écrire le CSS (condition 5).
   - Dans jig, le `@property` était la déclaration elle-même : son nom faisait la prop, son `syntax` le type (`<number>`, `<length>`, `<color>`…), son `initial-value` la rendait optionnelle, le commentaire au-dessus était sa doc. Ici le tag `@value` porte le nom, le type, le `?` et la doc.
   - Sans `@property`, une valeur optionnelle non donnée laisse `var(--progress)` sans valeur : la déclaration qui le lit est ignorée par le navigateur. À l'auteur d'y penser.
-- Vérifications (module `values`) : un `var(--x)` le lit (`unstyled`) ; son nom n'est pas celui d'un token (`duplicate-name` : le token ne serait plus lu sous cet élément).
+- Vérifications (module `values`) : un `var(--x)` le lit (`unstyled`) ; son nom n'est pas celui d'un token (`duplicate` : le token ne serait plus lu sous cet élément).
 - Retiré : « un `@property` n'est enregistré que par un composant ». Son nom est global à la page (le dernier lu gagne), mais c'est le cas aussi de `@keyframes` et `@font-face`, que kachi ne vérifie pas, et c'est du CSS que kachi ne lit plus (condition 5). Deux composants peuvent donc se marcher dessus : à l'auteur d'y veiller.
 - Une propriété personnalisée s'hérite : la valeur d'un composant descend dans ce qu'il contient. Une valeur optionnelle non donnée prendrait celle d'un ancêtre qui a un `@value` du même nom. Pas vérifié.
 - Un seul type : `number`, et c'est voulu. Une longueur, un pourcentage, un angle ou une durée se font dans le CSS à partir d'un nombre (`calc(var(--x) * 1px)`, `* 1%`) : l'unité est le choix du composant, pas de la vue. Une couleur libre irait contre les tokens. jig avait des types pour tout ça ; pas de cas réel ici (condition 1).
 - Piste pour plus tard : `attr(data-progress type(<number>))` lit un attribut HTML depuis le CSS. La valeur deviendrait un `data-*` comme un variant : plus de `style`, plus de propriété personnalisée, donc plus de collision avec un token ni d'héritage. Pas encore dans tous les navigateurs en décembre 2026 (Chrome oui, Firefox récent, Safari pas clair) : à revoir quand ce sera partout.
 - Pas vérifié, et voulu (condition 5) : l'`initial-value` contre le `syntax` ; la valeur donnée par la vue (0 à 100). `aria-valuenow` répète `progress` dans l'exemple.
-- `style` est réservé aux valeurs : ni `@attr style`, ni `[style="…"]` fixe (`invalid-name`), avec ou sans `@value`. Une `@attr style` laissait la vue écrire n'importe quel CSS, et React refuse une chaîne pour `style` (types et exécution). Les besoins réels passent par `@variant`, `@flag` ou `@value`. jig refusait aussi `style` et `class` fixes.
+- `style` est réservé aux valeurs : ni `@attr style`, ni `[style="…"]` fixe (`tag-syntax`, `selector-syntax`), avec ou sans `@value`. Une `@attr style` laissait la vue écrire n'importe quel CSS, et React refuse une chaîne pour `style` (types et exécution). Les besoins réels passent par `@variant`, `@flag` ou `@value`. jig refusait aussi `style` et `class` fixes.
 - React : `style: { "--progress": props.progress } as CSSProperties` (les types de React ne connaissent pas les propriétés personnalisées).
 
 ## Ce que l'application a montré (`example/app`)
@@ -237,13 +235,13 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 ## Thème et `tokens.css` borné
 
 - Écart avec jig : pas de `global.css`. Son seul contenu dans l'exemple était le thème, qui va avec les tokens qui en dépendent (`light-dark()`).
-- `tokens.css` était le dernier fichier non borné : tout ce qui n'était pas un token passait en silence. Maintenant (`tokens-syntax`) :
+- `tokens.css` était le dernier fichier non borné : tout ce qui n'était pas un token passait en silence. Maintenant (`file-syntax`) :
   - `:root { … }` : des tokens (`--x`), `color-scheme`, des commentaires.
   - Rien d'autre : pas d'autre sélecteur, pas de règle imbriquée, pas d'at-rule.
 - Pas de `data-theme` (retiré le 2026-12-06) : la règle `:root[data-theme="dark"] { color-scheme: dark; }` n'était qu'un alias de `color-scheme`, puisqu'un token n'y était pas permis. La page force un thème avec le standard : `document.documentElement.style.colorScheme = "dark"`. Une forme, `is_theme` et une erreur en moins ; plus de nom d'attribut à connaître ; plus de noms de thèmes, donc rien à mettre dans le JSON.
 - Vérifié dans un navigateur (`example/app`) : `color-scheme: dark` sur la racine change bien les couleurs (`light-dark()`), et `light` les remet.
 - Une page qui préfère un attribut écrit sa propre règle dans son CSS, hors de kachi.
-- Un token déclaré deux fois : `duplicate-name`, sur le second (`check_tokens`). Le navigateur garde la dernière valeur, kachi lirait le premier `@for` : les deux ne diraient plus la même chose.
+- Un token déclaré deux fois : `duplicate`, sur le second (`check_tokens`). Le navigateur garde la dernière valeur, kachi lirait le premier `@for` : les deux ne diraient plus la même chose.
 - Questions ouvertes :
   - Un thème qui change autre chose qu'une couleur (un espacement) n'a pas de forme.
   - Les `@font-face` partagés n'ont pas de place.

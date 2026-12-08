@@ -16,7 +16,7 @@ pub fn check_values(component: &Component, tokens: &[Token], diags: &mut Vec<Dia
         if tokens.iter().any(|token| token.name == *property) {
             error(
                 value.line,
-                "duplicate-name",
+                "duplicate",
                 format!("@value {name}: {property} is a token of tokens.css"),
                 "rename the value: its property and the tokens share their names".to_string(),
             );
@@ -66,6 +66,6 @@ mod tests {
     #[test]
     fn refuses_a_value_that_is_not_read_or_named_as_a_token() {
         assert_eq!(codes("@value progress number", "gap: 0;", NUMBER), ["unstyled"]);
-        assert_eq!(codes("@value spaceSm number", "gap: var(--space-sm);", ""), ["duplicate-name"]);
+        assert_eq!(codes("@value spaceSm number", "gap: var(--space-sm);", ""), ["duplicate"]);
     }
 }

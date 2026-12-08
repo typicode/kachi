@@ -13,7 +13,7 @@ const SELECTORS: [&str; 2] = ["html", "body"];
 
 // something in base.css that is not a form kachi reads
 fn syntax_error(line: usize, problem: &str, fix: &str) -> Diag {
-    Diag::new(FILE, line, "base-syntax", problem, fix)
+    Diag::new(FILE, line, "file-syntax", problem, fix)
 }
 
 // the errors are added to diags
@@ -102,7 +102,7 @@ mod tests {
         let diags = check(src);
         let lines: Vec<usize> = diags.iter().map(|diag| diag.line).collect();
         assert_eq!(lines, [1, 2, 4, 5, 7, 8]);
-        assert!(diags.iter().all(|diag| diag.code == "base-syntax" && diag.file == "base.css"));
+        assert!(diags.iter().all(|diag| diag.code == "file-syntax" && diag.file == "base.css"));
         assert_eq!(diags[0].message, "a: not a selector of base.css");
         assert_eq!(diags[1].message, "[data-component=\"Card\"]: not a selector of base.css");
     }
