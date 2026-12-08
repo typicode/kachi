@@ -36,6 +36,9 @@ test("imports only what the components use", () => {
   const header = (fields) => react({ version: 1, tokens: [], components: [component(fields)] }).split("\n\n")[0];
   assert.match(header({}), /import type \{ ReactElement \} from "react";$/);
   assert.match(header({ content: "any" }), /import type \{ ReactElement, ReactNode \} from "react";$/);
+  // an attribute is checked against React's type for the element
+  const attrs = [{ name: "id", optional: false, type: "string", doc: "", line: 3 }];
+  assert.match(header({ attrs }), /import type \{ ComponentProps, ReactElement \} from "react";$/);
 });
 
 test("writes variants, flags and attributes as fields and as attributes", () => {
@@ -76,7 +79,7 @@ export type CardProps = {
 export function Card(props: CardProps): ReactElement {
   return createElement(
     "section",
-    { "data-component": "Card", role: "group", "data-tone": props.tone, "data-size": props.size, "data-full-width": props.fullWidth ? "" : undefined, id: props.id, "aria-label": props["aria-label"], loading: props.loading, htmlFor: props.for, rows: props.rows },
+    { "data-component": "Card", role: "group", "data-tone": props.tone, "data-size": props.size, "data-full-width": props.fullWidth ? "" : undefined, id: props.id satisfies ComponentProps<"section">["id"], "aria-label": props["aria-label"] satisfies ComponentProps<"section">["aria-label"], loading: props.loading satisfies ComponentProps<"section">["loading"], htmlFor: props.for satisfies ComponentProps<"section">["htmlFor"], rows: props.rows satisfies ComponentProps<"section">["rows"] },
   );
 }
 `,
