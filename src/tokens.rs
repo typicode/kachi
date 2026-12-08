@@ -19,7 +19,7 @@ const FORM: &str = "tokens.css holds :root { … } with the tokens and color-sch
 
 // something in tokens.css that is not a form kachi reads
 fn syntax_error(line: usize, problem: &str) -> Diag {
-    Diag::new("tokens.css", line, "tokens-syntax", problem, FORM)
+    Diag::new("tokens.css", line, "file-syntax", problem, FORM)
 }
 
 // the properties a doc comment lists: /** @for padding, gap */
@@ -114,7 +114,7 @@ pub fn check_tokens(tokens: &[Token]) -> Vec<Diag> {
             diags.push(Diag::new(
                 "tokens.css",
                 token.line,
-                "duplicate-name",
+                "duplicate",
                 &format!("{}: already declared line {}", token.name, first.line),
                 "keep one of them: a browser only keeps the last",
             ));
@@ -181,7 +181,7 @@ mod tests {
         let src = ":root {\n  /** @for gap */\n  --a: 1px;\n  --b: 2px;\n  /** @for padding */\n  --a: 3px;\n}\n";
         let diags = check_tokens(&parse(src));
         assert_eq!(diags.len(), 1);
-        assert_eq!(diags[0].code, "duplicate-name");
+        assert_eq!(diags[0].code, "duplicate");
         assert_eq!(diags[0].line, 6);
         assert_eq!(diags[0].message, "--a: already declared line 3");
     }
@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(tokens.len(), 0);
         let lines: Vec<usize> = diags.iter().map(|diag| diag.line).collect();
         assert_eq!(lines, [1, 5, 6, 8, 11]);
-        assert!(diags.iter().all(|diag| diag.code == "tokens-syntax"));
+        assert!(diags.iter().all(|diag| diag.code == "file-syntax"));
         assert_eq!(diags[0].message, "body: not a rule of tokens.css");
         assert_eq!(diags[1].message, "margin: not a token, and not color-scheme");
         assert_eq!(diags[2].message, "& a: a rule inside a rule");

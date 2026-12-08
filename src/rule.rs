@@ -19,7 +19,7 @@ fn read_root(file: &str, prelude: &str, line: usize, component: &mut Component) 
         Diag::new(
             file,
             line,
-            "root-syntax",
+            "selector-syntax",
             &format!("{prelude}: {problem}"),
             "write the element, then the component: span[data-component=\"Badge\"]; an attribute every instance has goes between them: input[type=\"checkbox\"][data-component=\"Checkbox\"]",
         )
@@ -43,7 +43,7 @@ fn read_root(file: &str, prelude: &str, line: usize, component: &mut Component) 
             return Err(syntax_error(&format!("{name} is written twice")));
         }
         if name == "style" {
-            return Err(Diag::new(file, line, "invalid-name", &format!("{prelude}: {STYLE_KEPT}"), STYLE_FIX));
+            return Err(Diag::new(file, line, "selector-syntax", &format!("{prelude}: {STYLE_KEPT}"), STYLE_FIX));
         }
         fixed.push(Fixed { name, value });
     }
@@ -117,7 +117,7 @@ fn read_block(file: &str, items: &[Item], nested: bool, component: &mut Componen
                             diags.push(Diag::new(
                                 file,
                                 *line,
-                                "style-syntax",
+                                "selector-syntax",
                                 &format!("{selector}: {problem}"),
                                 "a nested selector is & (the component's element) and what is asked of it: &[data-tone=\"info\"], &[data-strong], &:not([data-tone]), &:hover, &::before; to style another element, give it its own component",
                             ));
@@ -139,7 +139,7 @@ pub fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: 
             Item::Declaration { property, line, .. } => diags.push(Diag::new(
                 file,
                 *line,
-                "one-rule",
+                "file-syntax",
                 &format!("{property}: a declaration outside the component's rule"),
                 "move it inside the rule",
             )),
@@ -155,7 +155,7 @@ pub fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: 
                     diags.push(Diag::new(
                         file,
                         *line,
-                        "one-rule",
+                        "file-syntax",
                         &format!("{at} beside the component's rule: only {} go there", GLOBAL_AT_RULES.join(", ")),
                         "move it inside the rule: CSS nesting reads @media (…) { … } there",
                     ));
@@ -164,7 +164,7 @@ pub fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: 
             Item::Block { prelude, line, .. } if found => diags.push(Diag::new(
                 file,
                 *line,
-                "one-rule",
+                "file-syntax",
                 &format!("{prelude}: a second rule"),
                 "nest it inside the component's rule, starting with &: &[data-tone=\"info\"] { … }, &:hover { … }; to style another element, give it its own component",
             )),
@@ -181,7 +181,7 @@ pub fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: 
         diags.push(Diag::new(
             file,
             1,
-            "no-rule",
+            "file-syntax",
             &format!("{}: no rule for its element", component.name),
             &format!("write the element it renders and its name: span[data-component=\"{}\"] {{ … }}", component.name),
         ));
@@ -232,19 +232,19 @@ mod tests {
 
     #[test]
     fn reports_css_that_is_not_one_rule() {
-        assert_eq!(parse_file("/**\n * A card.\n */\n").1, ["no-rule"]);
+        assert_eq!(parse_file("/**\n * A card.\n */\n").1, ["file-syntax"]);
         assert_eq!(parse("").1.len(), 0);
-        assert_eq!(parse("section[data-component=\"Card\"] {\n}\n").1, ["one-rule"]);
-        assert_eq!(parse_file("h2 {\n}\n").1, ["root-syntax"]);
-        assert_eq!(parse("color: red;\n").1, ["one-rule"]);
-        assert_eq!(parse("@media (width < 600px) {\n}\n").1, ["one-rule"]);
+        assert_eq!(parse("section[data-component=\"Card\"] {\n}\n").1, ["file-syntax"]);
+        assert_eq!(parse_file("h2 {\n}\n").1, ["selector-syntax"]);
+        assert_eq!(parse("color: red;\n").1, ["file-syntax"]);
+        assert_eq!(parse("@media (width < 600px) {\n}\n").1, ["file-syntax"]);
         // a file that is not well formed gives that error alone
         assert_eq!(parse_file("section[data-component=\"Card\"] {\n").1, ["css-syntax"]);
     }
 
     #[test]
     fn refuses_a_fixed_style() {
-        assert_eq!(parse_file("div[style=\"color: red\"][data-component=\"Card\"] {\n}\n").1, ["invalid-name"]);
+        assert_eq!(parse_file("div[style=\"color: red\"][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
     }
 
     #[test]
@@ -261,7 +261,7 @@ mod tests {
             "div section[data-component=\"Card\"]",
             "SECTION[data-component=\"Card\"]",
         ] {
-            assert_eq!(rule(selector), ["root-syntax"], "{selector}");
+            assert_eq!(rule(selector), ["selector-syntax"], "{selector}");
         }
         assert_eq!(rule("section[data-component=\"card\"]"), ["invalid-name"]);
         assert_eq!(rule("section[data-component=\"Badge\"]"), ["wrong-name"]);
@@ -290,7 +290,7 @@ mod tests {
     #[test]
     fn reports_a_nested_selector_kachi_does_not_read() {
         let (_, codes) = parse_file("section[data-component=\"Card\"] {\n  svg { color: red; }\n  & > h2 { color: red; }\n  @media print {\n    &[data-tone^=\"in\"] { gap: 0; }\n  }\n  &:hover { color: red; }\n}\n");
-        assert_eq!(codes, ["style-syntax"; 3]);
+        assert_eq!(codes, ["selector-syntax"; 3]);
     }
 
     #[test]

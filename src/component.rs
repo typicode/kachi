@@ -224,7 +224,7 @@ fn read_doc(
         Some("-") => {
             let text = words.collect::<Vec<&str>>().join(" ");
             if text.is_empty() {
-                return Err(doc_error(file, doc, "doc-syntax", "no text after the hyphen", fix));
+                return Err(doc_error(file, doc, "tag-syntax", "no text after the hyphen", fix));
             }
             Ok(text)
         }
@@ -232,7 +232,7 @@ fn read_doc(
         Some(word) => Err(doc_error(
             file,
             doc,
-            "doc-syntax",
+            "tag-syntax",
             &format!("\"{word}\" after the declaration, without a hyphen"),
             fix,
         )),
@@ -241,37 +241,32 @@ fn read_doc(
 
 // a tag's line that kachi cannot read: what is wrong, and how to write it
 fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
-    let (code, problem, fix) = match tag {
+    let (problem, fix) = match tag {
         "@variant" => (
-            "variant-syntax",
             "not a name and its values",
             "write @variant tone info|danger (the values separated by |; @variant size? sm|lg: optional)",
         ),
-        "@flag" => ("flag-syntax", "no name", "write @flag strong"),
+        "@flag" => ("no name", "write @flag strong"),
         "@attr" => (
-            "attr-syntax",
             "not a name and its type",
             "write @attr value string (@attr placeholder? string: optional)",
         ),
         "@value" => (
-            "value-syntax",
             "not a name and the type number",
             "write @value progress number (@value progress? number: optional); number is the only type for now",
         ),
-        "@event" => ("event-syntax", "no name", "write @event click"),
+        "@event" => ("no name", "write @event click"),
         "@slot" => (
-            "slot-syntax",
             "not a name and its component",
             "write @slot header CardHeader (@slot header? CardHeader: can be left empty; @slot bodies CardBody+: takes several)",
         ),
         // the last tag with a syntax of its own: @host
         _ => (
-            "host-syntax",
             "not a component, or several separated by |, and nothing else",
             "write @host Card, or @host Card|Dialog",
         ),
     };
-    doc_error(file, doc, code, problem, fix)
+    doc_error(file, doc, "tag-syntax", problem, fix)
 }
 
 // what is wrong with a list of values written a|b|c: an empty one, or one written twice
@@ -308,18 +303,18 @@ fn check_attr_type(file: &str, doc: &DocLine, kind: &str) -> Result<(), Diag> {
             Some(near) => format!("did you mean {near}? {types}"),
             None => types.to_string(),
         };
-        return Err(doc_error(file, doc, "attr-syntax", &format!("{kind} is not a type"), &fix));
+        return Err(doc_error(file, doc, "tag-syntax", &format!("{kind} is not a type"), &fix));
     }
     if let Some(problem) = values_problem(kind) {
         let fix = "write each value once, separated by |: @attr loading? lazy|eager";
-        return Err(doc_error(file, doc, "attr-syntax", &problem, fix));
+        return Err(doc_error(file, doc, "tag-syntax", &problem, fix));
     }
     Ok(())
 }
 
 // a tag a component has once at most, already read on an earlier line
 fn written_twice(file: &str, doc: &DocLine, tag: &str, first: usize, fix: &str) -> Diag {
-    doc_error(file, doc, "duplicate-name", &format!("{tag} is already written line {first}"), fix)
+    doc_error(file, doc, "duplicate", &format!("{tag} is already written line {first}"), fix)
 }
 
 // a component with both @slot and @content: where would the free content go?
@@ -372,7 +367,7 @@ fn check_name(
         return Err(doc_error(
             file,
             doc,
-            "duplicate-name",
+            "duplicate",
             &format!("{name} is already declared line {line}"),
             "rename one of them: variants, flags, attributes and slots share their names",
         ));
@@ -399,7 +394,7 @@ fn read_tag(
             let text = read_doc(file, doc, words.next(), words)?;
             if let Some(problem) = values_problem(values) {
                 let fix = "write each value once, separated by |: @variant tone info|danger";
-                return Err(doc_error(file, doc, "variant-syntax", &problem, fix));
+                return Err(doc_error(file, doc, "tag-syntax", &problem, fix));
             }
             let (name, optional) = split_optional(name);
             check_name(file, doc, name, false, taken)?;
@@ -433,7 +428,7 @@ fn read_tag(
             check_attr_type(file, doc, kind)?;
             let (name, optional) = split_optional(name);
             if name == "style" {
-                return Err(doc_error(file, doc, "invalid-name", STYLE_KEPT, STYLE_FIX));
+                return Err(doc_error(file, doc, "tag-syntax", STYLE_KEPT, STYLE_FIX));
             }
             // an attribute keeps HTML's spelling: aria-label
             check_name(file, doc, name, true, taken)?;
@@ -482,7 +477,7 @@ fn read_tag(
                 return Err(doc_error(
                     file,
                     doc,
-                    "duplicate-name",
+                    "duplicate",
                     &format!("{name} is already declared line {}", event.line),
                     "remove one of the two lines",
                 ));
@@ -691,7 +686,7 @@ mod tests {
     fn reports_values_empty_or_written_twice() {
         let src = "/**\n * @variant tone info||danger\n * @variant size sm|lg|sm\n * @attr loading lazy|\n * @attr mode on|off|on\n */\n";
         let (component, codes) = parse(src);
-        assert_eq!(codes, ["variant-syntax", "variant-syntax", "attr-syntax", "attr-syntax"]);
+        assert_eq!(codes, ["tag-syntax"; 4]);
         assert_eq!(component.variants.len(), 0);
         assert_eq!(component.attrs.len(), 0);
     }
@@ -701,7 +696,7 @@ mod tests {
         let mut diags = Vec::new();
         parse_component("components/Card.css", "/**\n * @attr key strnig\n * @attr mode eager\n */\nsection[data-component=\"Card\"] {\n}\n", &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
-        assert_eq!(codes, ["attr-syntax", "attr-syntax"]);
+        assert_eq!(codes, ["tag-syntax"; 2]);
         assert_eq!(diags[0].message, "@attr key strnig: strnig is not a type");
         assert!(diags[0].fix.starts_with("did you mean string? "));
         // a set of a single value is no set
@@ -710,7 +705,7 @@ mod tests {
 
     #[test]
     fn refuses_an_attr_style() {
-        assert_eq!(parse("/**\n * @attr style string\n * @attr style? string\n */\n").1, ["invalid-name", "invalid-name"]);
+        assert_eq!(parse("/**\n * @attr style string\n * @attr style? string\n */\n").1, ["tag-syntax"; 2]);
     }
 
     #[test]
@@ -763,17 +758,7 @@ mod tests {
     fn reports_lines_kachi_cannot_read() {
         let src = "/**\n * @variant tone\n * @flag\n * @attr value\n * @slot header\n * @host\n * @host Card Dialog\n */\n";
         let (component, codes) = parse(src);
-        assert_eq!(
-            codes,
-            [
-                "variant-syntax",
-                "flag-syntax",
-                "attr-syntax",
-                "slot-syntax",
-                "host-syntax",
-                "host-syntax"
-            ]
-        );
+        assert_eq!(codes, ["tag-syntax"; 6]);
         assert_eq!(component.slots.len(), 0);
         assert_eq!(component.content, Content::None);
         assert_eq!(component.hosts.len(), 0);
@@ -785,7 +770,7 @@ mod tests {
         let src = "/**\n * @host Card\n * @content\n * @host Dialog\n * @content text\n */\nh2[data-component=\"CardHeader\"] {\n}\n";
         let component = parse_component("components/CardHeader.css", src, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
-        assert_eq!(codes, ["duplicate-name", "duplicate-name"]);
+        assert_eq!(codes, ["duplicate"; 2]);
         assert_eq!(diags[0].message, "@host Dialog: @host is already written line 2");
         assert_eq!(diags[1].line, 5);
         // the first lines are the ones kept
@@ -810,7 +795,7 @@ mod tests {
         let mut diags = Vec::new();
         let component = parse_component("components/Card.css", src, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
-        assert_eq!(codes, ["doc-syntax"; 6]);
+        assert_eq!(codes, ["tag-syntax"; 6]);
         assert_eq!(
             diags[0].message,
             "@variant tone info | danger: \"|\" after the declaration, without a hyphen"
@@ -838,7 +823,7 @@ mod tests {
         let mut diags = Vec::new();
         let component = parse_component("components/Card.css", src, &mut diags);
         assert_eq!(diags.len(), 3);
-        assert_eq!(diags[0].code, "duplicate-name");
+        assert_eq!(diags[0].code, "duplicate");
         assert_eq!(diags[0].line, 3);
         assert_eq!(diags[0].message, "@attr size number: size is already declared line 2");
         // the first one is kept
@@ -874,7 +859,7 @@ mod tests {
     #[test]
     fn reads_values() {
         let (component, codes) = parse("/**\n * @value progress number - How far.\n * @value maxWidth? number\n * @value size length\n * @value\n */\n");
-        assert_eq!(codes, ["value-syntax", "value-syntax"]);
+        assert_eq!(codes, ["tag-syntax"; 2]);
         assert_eq!(component.values.len(), 2);
         assert_eq!(component.values[0].name, "progress");
         assert_eq!(component.values[0].property, "--progress");
@@ -900,7 +885,7 @@ mod tests {
         let mut diags = Vec::new();
         let component = parse_component("components/Card.css", src, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
-        assert_eq!(codes, ["event-syntax", "invalid-name", "invalid-name", "duplicate-name"]);
+        assert_eq!(codes, ["tag-syntax", "invalid-name", "invalid-name", "duplicate"]);
         assert_eq!(diags[1].message, "@event onClick: \"onClick\" is not an event's name");
         assert_eq!(diags[3].message, "@event click: click is already declared line 5");
         // a variant with the name of an event is not a duplicate

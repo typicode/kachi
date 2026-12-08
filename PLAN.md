@@ -46,10 +46,10 @@ phase 5 (fait : `cssparser`).
 - [x] 16. Un lecteur en JS : `readers/react.mjs` écrit `design.ts`, les types et les fonctions React
   (`kachi json design | node readers/react.mjs > design.ts`). Sans dépendance, tests avec
   `node --test`. Le JSON porte l'attribut d'un variant et d'un flag (`attribute`).
-- [x] 16c. Les événements : `@event click` déclaré par le composant, tout nom en minuscules (`event-syntax`, `invalid-name`), `events` dans le JSON, `onClick` typé dans `design.ts`. La liste des événements connus est dans le lecteur React, pas en Rust. À rediscuter : voir NOTES.
+- [x] 16c. Les événements : `@event click` déclaré par le composant, tout nom en minuscules (`tag-syntax`, `invalid-name`), `events` dans le JSON, `onClick` typé dans `design.ts`. La liste des événements connus est dans le lecteur React, pas en Rust. À rediscuter : voir NOTES.
 - [x] 17. Lire le CSS avec `cssparser` (le découpage de la norme, celui de Servo), isolé dans le module `css` qui ne rend que des commentaires, des déclarations et des blocs. Ce que kachi ne sait pas lire est une erreur (`css-syntax`), jamais une lecture approximative. Deux passes (vérifier, regrouper), une seule erreur de syntaxe par fichier. `tokens.css` et le commentaire de doc passent par lui : `impl`, méthodes, `find_map`.
 - [x] 18. Lire la règle racine `span[data-component="Badge"]` : élément (`element` dans le JSON), nom, attributs fixes (`fixed`). Le nom : majuscule au début, lettres et chiffres seulement, et le même que le fichier. Une seule règle par composant : closures, `Result` rendu par `read_css`.
-- [x] 19. Relever les styles `&[data-tone="info"]`, `&[data-strong]`, `&:not([data-tone])` ; les autres formes de sélecteur imbriqué sont bornées (`style-syntax`). Pas dans le JSON pour l'instant : `Result<_, &str>`, `ok_or`, récursion.
+- [x] 19. Relever les styles `&[data-tone="info"]`, `&[data-strong]`, `&:not([data-tone])` ; les autres formes de sélecteur imbriqué sont bornées (`selector-syntax`). Pas dans le JSON pour l'instant : `Result<_, &str>`, `ok_or`, récursion.
 - [x] 20. Vérification croisée : chaque valeur déclarée a un style, chaque `data-*` stylé est déclaré, avec une valeur qui existe ; un `@attr` n'est pas aussi fixé dans le sélecteur : module `style`, closure `mut`, `if let … else if`.
 - [x] 21. Relever les `var(--x)` : le token existe, et son `@for` couvre la propriété. Pas de valeur de repli, pas de propriété locale (pour l'instant) : module `vars`, `matches!`, `while let`.
 
@@ -57,7 +57,7 @@ phase 5 (fait : `cssparser`).
 
 - [x] 22. Pas d'`index.css` à écrire ni à vérifier : `kachi css [dir]` écrit la feuille de style, tous les fichiers en un, dans les couches `kachi.tokens` et `kachi.components` : module `stylesheet`, fonction qui rend un tuple.
 - [x] 23. Les slots : cohérence entre `@slot` et `@host` (fait en avance, avec la revue du vocabulaire : `@slot`, `@host` au lieu de `@parent`, `Card|Dialog`, `type`, `children` en simple mot) : module `slots`, durée de vie `'a`, `#[serde(skip)]`.
-- [x] 24. Pas de `global.css` : le thème va dans `tokens.css` (`color-scheme` dans `:root`, et `:root[data-theme="dark"]`). `tokens.css` devient borné lui aussi (`tokens-syntax`) : `strip_prefix`, `and_then`, `or_else`. Le `body` et le reset restent à la page : à revoir avec une vraie application.
+- [x] 24. Pas de `global.css` : le thème va dans `tokens.css` (`color-scheme` dans `:root`, et `:root[data-theme="dark"]`). `tokens.css` devient borné lui aussi (`file-syntax`) : `strip_prefix`, `and_then`, `or_else`. Le `body` et le reset restent à la page : à revoir avec une vraie application.
 - [x] 25. Tests d'intégration (`tests/cli.rs`) : le vrai binaire lancé sur `example/design` et sur un design system cassé (`tests/broken`) : les trois commandes, ce qu'elles écrivent, les codes de sortie 0, 1, 2. Dossier `tests/`, `std::process::Command`, `env!`.
 
 ## Publication (npm)
@@ -78,11 +78,12 @@ binaire et déclare `os` et `cpu`. Un script `bin` trouve le binaire installé e
 ## Phase 6b : une vraie application
 
 - [x] 26. `example/app` : une petite application Vite + React qui utilise `example/design` (`npm run design` écrit `src/design.css` et `src/design.ts`). Ce qu'elle a montré est dans NOTES.
-- [x] 27. `@value progress number` : une valeur libre, posée sur l'élément comme `--progress`. Lue par un `var()` (`unstyled`), sans collision avec un token (`duplicate-name`) : module `values`. Le `@property` est facultatif.
-- [x] 28. `base.css` : le reset et la page, un fichier optionnel et borné (`base-syntax`), dans sa couche `kachi.base`. Pas de `*` ni de reset global. Les cinq conditions pour qu'une forme entre dans kachi sont en tête de NOTES.
+- [x] 27. `@value progress number` : une valeur libre, posée sur l'élément comme `--progress`. Lue par un `var()` (`unstyled`), sans collision avec un token (`duplicate`) : module `values`. Le `@property` est facultatif.
+- [x] 28. `base.css` : le reset et la page, un fichier optionnel et borné (`file-syntax`), dans sa couche `kachi.base`. Pas de `*` ni de reset global. Les cinq conditions pour qu'une forme entre dans kachi sont en tête de NOTES.
 - [x] 29. Un plugin Vite (`readers/vite.mjs`) : écrit `design.css` et `design.ts` au démarrage, puis à chaque CSS modifié ; les erreurs de kachi s'affichent sur la page. `example/app` l'utilise.
-- [x] 30. Un token déclaré deux fois est une erreur (`duplicate-name`).
+- [x] 30. Un token déclaré deux fois est une erreur (`duplicate`).
 - [x] 31. Plus de `data-theme` : `tokens.css` ne tient que `:root`. La page force un thème avec `color-scheme` sur sa racine.
+- [x] 32. Moins de codes d'erreur : 33 → 21 (`tag-syntax`, `file-syntax`, `selector-syntax`, `slot-host`, `duplicate`). Les messages et les fix ne changent pas ; la liste est dans NOTES.
 
 ## Phase 7 : plus tard
 

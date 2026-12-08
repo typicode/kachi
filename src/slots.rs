@@ -39,7 +39,7 @@ pub fn check_slots(components: &[Component], diags: &mut Vec<Diag>) {
                 diags.push(Diag::new(
                     &component.file,
                     slot.line,
-                    "slot-without-host",
+                    "slot-host",
                     &format!(
                         "{child} fills a slot of {name}, but does not name {name} as a host"
                     ),
@@ -70,7 +70,7 @@ pub fn check_slots(components: &[Component], diags: &mut Vec<Diag>) {
                 diags.push(Diag::new(
                     &component.file,
                     component.host_line,
-                    "host-without-slot",
+                    "slot-host",
                     &format!(
                         "{name} names {host} as a host, but {host} has no slot for it: nothing can show it"
                     ),
@@ -128,7 +128,7 @@ mod tests {
     fn reports_a_slot_whose_component_has_no_host() {
         let diags = check(&[("Card", " * @slot action? Button"), ("Button", " * @content text")]);
         assert_eq!(diags.len(), 1);
-        assert_eq!(diags[0].code, "slot-without-host");
+        assert_eq!(diags[0].code, "slot-host");
         assert_eq!(diags[0].file, "components/Card.css");
         assert!(diags[0].fix.starts_with("in components/Button.css, write @host Card:"));
     }
@@ -154,7 +154,7 @@ mod tests {
         ]);
         // in the order of the components: CardHeader, then CardFooter
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
-        assert_eq!(codes, ["host-without-slot", "unknown-component"]);
+        assert_eq!(codes, ["slot-host", "unknown-component"]);
         assert_eq!(diags[0].file, "components/CardHeader.css");
         assert_eq!(diags[0].line, 2);
         assert_eq!(diags[1].file, "components/CardFooter.css");

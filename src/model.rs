@@ -150,7 +150,7 @@ mod tests {
         let mut diags = Vec::new();
         build_model(&sources, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
-        assert_eq!(codes, ["token-without-for", "flag-syntax", "unknown-component"]);
+        assert_eq!(codes, ["token-without-for", "tag-syntax", "unknown-component"]);
     }
 
     #[test]
