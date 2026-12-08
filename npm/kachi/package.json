@@ -10,5 +10,5 @@
   "bin": {
     "kachi": "bin/kachi.mjs"
   },
-  "files": ["bin", "readers", "!readers/*.test.mjs", "run.mjs", "wasm"]
+  "files": ["bin", "readers", "!**/*.test.mjs", "run.mjs", "wasm"]
 }
