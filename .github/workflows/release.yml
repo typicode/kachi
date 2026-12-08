@@ -29,10 +29,8 @@ jobs:
       - name: Build the .wasm and its JavaScript into npm/kachi/wasm
         run: mise run wasm
 
-      - name: Run it once
-        run: node npm/kachi/bin/kachi.mjs check example/design
-
-      - run: node --test npm/kachi/readers/
+      # The command and the readers, on the .wasm just built
+      - run: node --test npm/kachi/
 
       - name: Write the version of Cargo.toml in the package
         run: echo "VERSION=$(node npm/version.js)" >> "$GITHUB_ENV"
