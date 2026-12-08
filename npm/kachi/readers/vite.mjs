@@ -4,21 +4,18 @@
 //   import { kachi } from "kachi/readers/vite.mjs";
 //   export default defineConfig({ plugins: [kachi({ design: "design", out: "src" })] });
 
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 
+import { run } from "../run.mjs";
 import { react } from "./react.mjs";
 
-// runs kachi and gives what it printed; its errors are thrown as they are printed
-function run(command, args) {
-  try {
-    return execFileSync(command[0], [...command.slice(1), ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  } catch (error) {
-    // kachi ended with a code: what it wrote on stderr is the message; otherwise it did not start
-    throw new Error(error.stderr ? error.stderr.trimEnd() : `kachi did not run: ${error.message}`);
-  }
+// what kachi printed for this command; its errors are thrown as they are printed
+function kachiOutput(command, design) {
+  // no color: the errors are shown in Vite's own page and terminal
+  const output = run(command, design, false);
+  if (output.code !== 0) throw new Error(output.stderr.trimEnd());
+  return output.stdout;
 }
 
 // a file is only written when its content changes: Vite reloads what is written
@@ -27,14 +24,10 @@ function write(file, content) {
   writeFileSync(file, content);
 }
 
-// kachi as installed with this reader, in the same package: started by Node, whatever the path is
-const INSTALLED = [process.execPath, fileURLToPath(new URL("../bin/kachi.js", import.meta.url))];
-
 // writes design.css and design.ts in out, from the design system in design
-// command: how kachi is started, as a program and its first arguments
-export function generate({ design, out, command = INSTALLED }) {
-  const css = run(command, ["css", design]);
-  const model = JSON.parse(run(command, ["json", design]));
+export function generate({ design, out }) {
+  const css = kachiOutput("css", design);
+  const model = JSON.parse(kachiOutput("json", design));
   // the components are written out before any file: an error of the reader leaves both as they were
   const components = react(model);
   write(join(out, "design.css"), css);

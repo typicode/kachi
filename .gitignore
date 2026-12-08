@@ -12,6 +12,5 @@
 /npm/*/kachi.exe
 
 # What the release copies into the kachi package
-/npm/kachi/readers
 /npm/kachi/README.md
 /npm/kachi/LICENSE

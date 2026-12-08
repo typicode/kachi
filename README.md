@@ -242,9 +242,6 @@ export default defineConfig({
 });
 ```
 
-It starts the kachi installed with it. `command` starts another:
-`command: ["cargo", "run", "-q", "--"]`.
-
 [example/design](example/design) is a design system to try kachi on, and
-[example/app](example/app) a small Vite and React application that uses it: `npm install`, then
-`npm run dev`.
+[example/app](example/app) a small Vite and React application that uses it: `mise run wasm` here,
+then `npm install` and `npm run dev` there.

@@ -8,7 +8,7 @@
     "url": "git+https://github.com/typicode/kachi.git"
   },
   "bin": {
-    "kachi": "bin/kachi.js"
+    "kachi": "bin/kachi.mjs"
   },
   "files": ["bin", "readers"],
   "optionalDependencies": {

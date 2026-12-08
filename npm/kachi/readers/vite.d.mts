@@ -5,8 +5,6 @@ export type Options = {
   design: string;
   /** The folder design.css and design.ts are written in. */
   out: string;
-  /** How kachi is started, as a program and its first arguments. Without it, the kachi of this package. */
-  command?: string[];
 };
 
 /** Writes design.css and design.ts, and throws kachi's errors. */

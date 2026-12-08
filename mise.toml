@@ -8,6 +8,6 @@ rust = { version = "latest", targets = "wasm32-unknown-unknown" }
 run = [
   # --lib: without it, cargo would also build the program, as a .wasm of the same name
   "cargo rustc --lib --release --crate-type cdylib --target wasm32-unknown-unknown",
-  # no .d.ts: only bin/kachi.js and the readers call it
+  # no .d.ts: only run.mjs calls it
   "wasm-bindgen --target nodejs --no-typescript --out-dir npm/kachi/wasm target/wasm32-unknown-unknown/release/kachi.wasm",
 ]
