@@ -1,6 +1,7 @@
 /**
  * A text field on one line.
  *
+ * @fixed type="text"
  * @attr value string
  * @attr placeholder? string
  * @attr aria-label? string
@@ -11,7 +12,7 @@
  *
  * @example <input data-component="TextField" type="text" value="" placeholder="Search" aria-label="Search">
  */
-input[type="text"][data-component="TextField"] {
+input[data-component="TextField"] {
   padding: var(--space-sm);
   color: var(--color-fg);
   background: var(--color-bg);

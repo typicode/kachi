@@ -1,9 +1,10 @@
 /**
  * The button that submits a form.
  *
+ * @fixed type="submit"
  * @content text
  */
-button[type="submit"][data-component="SubmitButton"] {
+button[data-component="SubmitButton"] {
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-sm);
   color: var(--color-on-accent);

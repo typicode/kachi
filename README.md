@@ -82,6 +82,8 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - `@flag strong`: present or absent.
 - `@attr value string`, `@attr placeholder? string`, `@attr loading? lazy|eager`: the type is
   `string`, `number`, `boolean` or a set of values.
+- `@fixed type="checkbox"`: an attribute every instance has, written as in HTML; a view does not
+  choose it. No text after it.
 - `@value progress number`: a free value given to each instance, written on the element as the
   custom property `--progress`. `number` is the only type for now.
 - `@event click`: an event of its element a view can listen to, by its name in the DOM; any
@@ -96,16 +98,16 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - The CSS is well formed: nothing left open, nothing that is neither a declaration nor a rule. One such error per file;
   when `tokens.css` cannot be read, it is the only error: nothing can be checked without the tokens.
 - A component's CSS is one rule, written `element[data-component="Name"]`, with the name of its
-  file. An attribute before `data-component` is fixed: `input[type="checkbox"][data-component="Checkbox"]`.
-  Only `@keyframes`, `@property` and `@font-face` go beside the rule.
+  file. Only `@keyframes`, `@property` and `@font-face` go beside the rule.
 - A rule nested in it is about the same element: `&[data-tone="info"]`, `&[data-strong]`,
   `&:not([data-tone])`, `&:hover`, `&::before`, several separated by commas. No descendant, no class.
 - The comment and the CSS agree: every value of a `@variant` and every `@flag` has a style
   (`@variant tone` is `data-tone`, `@flag fullWidth` is `data-full-width`), and every `data-*`
   styled is declared, with a value that exists. `&:not([data-tone])` needs `tone` to be optional.
-- An attribute fixed in the selector is not also an `@attr`.
+- A `@fixed` attribute is written once, is not also an `@attr`, and is no `data-*`: those are the
+  variants and the flags.
 - A `@value progress` is read by a `var(--progress)`, and its name is not a token's. `style` is kept
-  for the values: it is no `@attr`, and no fixed attribute.
+  for the values: it is no `@attr`, and no `@fixed`.
 - `tokens.css` holds `:root` with the tokens and `color-scheme`. Nothing else.
 - Every token has a `@for` comment above it, and is declared once.
 - `base.css` holds rules for `html` and `body`, with declarations only: the page. Anything else
@@ -142,7 +144,7 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 }
 ```
 
-`content` is `none`, `any` or `text`. `fixed` holds the attributes written in the selector, as `{ "name": "type", "value": "checkbox" }`.
+`content` is `none`, `any` or `text`. `fixed` holds the `@fixed` lines, as `{ "name": "type", "value": "checkbox", "line": 4 }`.
 
 ## CSS
 
