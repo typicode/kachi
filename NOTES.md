@@ -279,17 +279,17 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 
 ## Publication (npm)
 
-- Six paquets : `kachi` (le script `bin/kachi.js`, rien de natif) et un paquet par plateforme, `@typicode/kachi-<os>-<cpu>`, qui ne contient que le binaire. `kachi` les liste en `optionalDependencies` ; npm n'installe que celui dont `os` et `cpu` correspondent à la machine.
-- Cinq plateformes : darwin-arm64, darwin-x64, linux-arm64, linux-x64 (Linux en musl : un binaire statique, pour Debian comme pour Alpine), win32-x64.
-- Un seul numéro de version, celui de `Cargo.toml`. Les `package.json` restent à `0.0.0` dans git : `npm/version.js` y écrit la version au moment de publier.
-- `.github/workflows/release.yml` : à chaque tag `v*`, compile les cinq cibles, lance chaque binaire une fois sur `example/design`, puis publie les paquets de plateforme et enfin `kachi`. Lancé à la main (sans tag) : tout pareil, mais `npm publish --dry-run`.
+- Un seul paquet (2026-12-08), `kachi`, dans `npm/kachi/` : `bin/kachi.mjs`, `run.mjs`, `readers/` (sans les tests : `"!readers/*.test.mjs"` dans `files`) et `wasm/` (le `.wasm` et son JavaScript, écrits par `mise run wasm`). Huit fichiers, 116 Ko compressé, 324 Ko déplié. Le même pour toutes les plateformes : c'est Node qui lance le `.wasm`.
+- Avant : six paquets, `kachi` et un paquet par plateforme (`@typicode/kachi-<os>-<cpu>`, cinq binaires natifs en `optionalDependencies`). Supprimés : cinq compilations par version, cinq paquets à créer et à faire confiance sur npm. Le binaire natif se compile toujours (`cargo build --release`) ; sa distribution hors npm est pour plus tard.
+- Un seul numéro de version, celui de `Cargo.toml`. Le `package.json` reste à `0.0.0` dans git : `npm/version.js` y écrit la version au moment de publier.
+- `.github/workflows/release.yml` : encore celui des six paquets (cinq cibles compilées, `readers/` copié) : il ne marche plus tel quel, à réécrire en un seul job (`mise run wasm`, puis `npm publish`).
 - Le tag doit être la version (`v0.1.0` pour `0.1.0`), sinon rien n'est publié.
 - Publier une version : changer `version` dans `Cargo.toml`, `cargo check` (met `Cargo.lock` à jour, le workflow compile avec `--locked`), commit, tag, push du tag.
-- Pas de jeton npm dans GitHub : npm fait confiance au workflow (« trusted publishing »). À régler une fois, pour chacun des six paquets : `npm trust github <paquet> --file release.yml --repo typicode/kachi --allow-publish`. Le paquet doit déjà exister sur npm, et la première publication doit suivre dans les 2 jours.
-- Coût : `bin/kachi.js` ajoute le démarrage de Node, environ 25 ms par lancement.
+- Pas de jeton npm dans GitHub : npm fait confiance au workflow (« trusted publishing »). À régler une fois, pour le paquet `kachi` : `npm trust github <paquet> --file release.yml --repo typicode/kachi --allow-publish`. Le paquet doit déjà exister sur npm, et la première publication doit suivre dans les 2 jours.
+- Coût : environ 32 ms par lancement, dont 28 ms de démarrage de Node ; le binaire natif seul prend 5 ms. Avec les six paquets, le script lançait déjà Node avant le binaire.
 - Les lecteurs sont dans le dossier du paquet, `npm/kachi/readers/` (depuis le 2026-12-08 ; avant, `readers/` à la racine, copié par le workflow) : le plugin importe `../run.mjs`, qui importe `./wasm/kachi.js`, et ces chemins sont les mêmes dans le dépôt et une fois installé. Reste à ne pas publier les tests (`*.test.mjs`).
 - `vite.d.mts` : les types du plugin, pour un `vite.config.ts` vérifié par tsc (sinon l'import d'un `.mjs` sans types est une erreur en mode strict).
-- Essai en local (2026-12-07), hors du dépôt : `npm pack` des deux paquets après `version.js`, dépliés dans le `node_modules` d'une copie de `example/app` ; `vite build && tsc --noEmit` réussit avec `import { kachi } from "kachi/readers/vite.mjs"` sans `command`, `vite.config.ts` inclus dans tsc. Pas par `npm install` (`allow-file = none`).
+- Essai en local (2026-12-08), hors du dépôt : `npm pack`, déplié dans le `node_modules` d'un dossier vide avec une copie de `example/design` : `kachi check`, `kachi json | react.mjs` et `generate` importé de `kachi/readers/vite.mjs` marchent. Pas par `npm install` (`allow-file = none`). Le 2026-12-07, avec les deux paquets d'alors : `vite build && tsc --noEmit` d'une copie de `example/app`, `vite.config.ts` inclus dans tsc.
 - Le nom `kachi` existe déjà sur npm, à Vincent : 0.0.2, un ancien outil (« Count CSS variable usage »). La 0.1.0 le remplacera.
 - Le README copié dans le paquet pointe sur `logo.svg`, qui n'y est pas : l'image sera cassée sur npm sauf URL absolue.
 

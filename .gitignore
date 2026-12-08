@@ -7,10 +7,6 @@
 # What mise run wasm writes: kachi as WebAssembly
 /npm/kachi/wasm
 
-# The binaries copied into the npm packages
-/npm/*/kachi
-/npm/*/kachi.exe
-
 # What the release copies into the kachi package
 /npm/kachi/README.md
 /npm/kachi/LICENSE

@@ -61,7 +61,7 @@ understood as JSON, for other tools to generate code from.
 npm install kachi
 ```
 
-It installs the `kachi` binary for macOS, Linux or Windows, and the readers below. Run it with
+It installs the `kachi` command, run by Node on any platform, and the readers below. Run it with
 `npx kachi`, or from a script of `package.json`.
 
 ```
