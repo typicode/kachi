@@ -85,6 +85,7 @@ abandonné à P7.
 - [x] 30. Un token déclaré deux fois est une erreur (`duplicate`).
 - [x] 31. Plus de `data-theme` : `tokens.css` ne tient que `:root`. La page force un thème avec `color-scheme` sur sa racine.
 - [x] 32. Moins de codes d'erreur : 33 → 21 (`tag-syntax`, `file-syntax`, `selector-syntax`, `slot-host`, `duplicate`). Les messages et les fix ne changent pas ; la liste est dans NOTES.
+- [x] 33. Un `data-*` fixe dans le sélecteur est une erreur (`selector-syntax`) : c'est l'espace des variants et des flags.
 
 ## Phase 7 : plus tard
 
