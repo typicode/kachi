@@ -7,6 +7,9 @@
     "type": "git",
     "url": "git+https://github.com/typicode/kachi.git"
   },
+  "engines": {
+    "node": ">=18"
+  },
   "bin": {
     "kachi": "bin/kachi.mjs"
   },
