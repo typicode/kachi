@@ -45,6 +45,16 @@ fn read_root(file: &str, prelude: &str, line: usize, component: &mut Component) 
         if name == "style" {
             return Err(Diag::new(file, line, "selector-syntax", &format!("{prelude}: {STYLE_KEPT}"), STYLE_FIX));
         }
+        // data-* is where variants and flags go: the view chooses them, the selector fixes none
+        if name.starts_with("data-") {
+            return Err(Diag::new(
+                file,
+                line,
+                "selector-syntax",
+                &format!("{prelude}: {name} is fixed, and a data-* attribute is a variant or a flag"),
+                "remove it from the selector: what every instance has is styled in the rule itself, what the view chooses is a @variant or a @flag",
+            ));
+        }
         fixed.push(Fixed { name, value });
     }
     if !is_component_name(&name) {
@@ -245,6 +255,15 @@ mod tests {
     #[test]
     fn refuses_a_fixed_style() {
         assert_eq!(parse_file("div[style=\"color: red\"][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
+    }
+
+    #[test]
+    fn refuses_a_fixed_data_attribute() {
+        // with or without a variant or a flag of that name
+        let (_, codes) = parse_file("/**\n * @variant tone info|danger\n */\nsection[data-tone=\"info\"][data-component=\"Card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"] { gap: 0; }\n}\n");
+        assert_eq!(codes, ["selector-syntax"]);
+        assert_eq!(parse_file("section[data-testid=\"card\"][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
+        assert_eq!(parse_file("section[data-strong=\"\"][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
     }
 
     #[test]

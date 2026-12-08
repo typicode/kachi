@@ -40,7 +40,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Une propriété = un seul nom, suivi de `:`.
 - 21 codes (33 avant le 2026-12-08). Un code nomme la famille ; le message et le fix disent le cas. Personne ne désactive une règle par son code, donc pas besoin d'un code par cas.
 - `file-syntax` : un fichier qui tient autre chose que sa forme. `tokens.css` : autre chose que `:root { … }` avec des tokens et `color-scheme`. `base.css` : un autre sélecteur que `html`, `body`, une propriété personnalisée, une règle imbriquée. Un composant : pas de règle, ou à côté de sa règle une deuxième règle, une déclaration, ou un `@…` autre que `@keyframes`, `@property`, `@font-face`.
-- `selector-syntax` : un sélecteur que kachi ne lit pas. Celui de la règle n'est pas `element[attr="valeur"]…[data-component="Nom"]` : valeur sans guillemets, `data-component` pas en dernier, attribut écrit deux fois, élément en majuscules, `[style="…"]` fixe, tout le reste (`:hover`, `.classe`, espace, virgule). Un sélecteur imbriqué : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut.
+- `selector-syntax` : un sélecteur que kachi ne lit pas. Celui de la règle n'est pas `element[attr="valeur"]…[data-component="Nom"]` : valeur sans guillemets, `data-component` pas en dernier, attribut écrit deux fois, élément en majuscules, `[style="…"]` ou `data-*` fixe, tout le reste (`:hover`, `.classe`, espace, virgule). Un sélecteur imbriqué : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut.
 - `undeclared-style` : un `data-*` stylé sans `@variant` ni `@flag` (did you mean).
 - `unknown-value` : `[data-tone="dangr"]`, valeur que le variant n'a pas (did you mean).
 - `wrong-style` : le style ne va pas avec ce qui est déclaré : variant sans valeur (`&[data-tone]`), `&:not([data-tone])` sur un variant obligatoire, flag avec une valeur.
@@ -108,7 +108,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Propriétés locales refusées pour l'instant : elles permettraient de contourner le `@for` (`--pad: var(--color-fg); padding: var(--pad)`). À décider : les lire et suivre l'indirection, ou rester sans.
 - `@property --progress` à côté de la règle : utilisable en `var()` dans ce fichier seulement, sans contrôle de propriété. (jig : global à la page.)
 - Pas fait : `var()` dans les valeurs de `tokens.css` (un token qui en cite un autre) ; valeur littérale là où des tokens existent (`padding: 13px`).
-- Valeurs d'un variant ou d'un ensemble d'`@attr` : chacune écrite une fois, aucune vide. Un variant ou un flag dont l'attribut est fixé dans le sélecteur : à décider, voir « Attributs fixes ».
+- Valeurs d'un variant ou d'un ensemble d'`@attr` : chacune écrite une fois, aucune vide. Un variant ou un flag dont l'attribut est fixé dans le sélecteur : refusé, comme tout `data-*` fixe (voir « Attributs fixes »).
 
 ## JSON
 
@@ -346,18 +346,14 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Exemple : le variant de `Button` s'appelle `kind` (jig : `variant`, d'où `@variant variant`).
 - Tiret obligatoire avant le texte d'un tag (comme TSDoc : `@param x - …`). jig : texte libre sans séparateur.
 
-## Attributs fixes : à décider (2026-12-07)
+## Attributs fixes
 
-Aujourd'hui, un attribut fixe (avant `data-component`) est accepté s'il a une valeur, est écrit une fois, et n'est pas aussi une `@attr` (`fixed-attr`). `style` est refusé. Décision remise à plus tard, par Vincent : elle est importante.
+Un attribut fixe (avant `data-component`) est accepté s'il a une valeur, est écrit une fois, n'est ni `style` ni un `data-*`, et n'est pas aussi une `@attr` (`fixed-attr`).
 
-- `data-*` fixe. `[data-tone="info"]` avec `@variant tone`, ou `[data-strong=""]` avec `@flag strong` : passent, et se contredisent (toujours cette valeur / au choix de la vue). Deux options :
-  - comme jig : refuser tout `data-*` fixe, l'espace des variantes et des flags (« a data-* attribute is a variant or a flag ») ; simple, mais refuse aussi un `data-testid` sans rapport ;
-  - plus étroite : refuser seulement l'attribut d'une `@variant` ou d'un `@flag` du composant.
-  Penchant de Claude : la règle de jig, cohérente avec `style` réservé aux valeurs.
-- `id` fixe : accepté ; jig le refusait (il se répète sur chaque instance ; fix : `@attr id string`). Bonne pratique HTML plutôt qu'incohérence : condition 5 à appliquer.
-- `class` fixe : accepté ; jig le refusait (un composant ne prend pas de `className`).
-- `on…` fixe : accepté ; jig le refusait (un gestionnaire n'est pas un attribut).
-- Attribut sans valeur (`input[disabled]`) : refusé avec un message peu clair (« not an element and its component »). Au minimum un meilleur message ; peut-être l'accepter (attribut booléen). jig le refusait aussi. Une valeur vide (`img[alt=""]`) est acceptée, comme dans jig.
+- Décidé (2026-12-08) : un `data-*` fixe est refusé, quel qu'il soit (`selector-syntax`). `[data-tone="info"]` avec `@variant tone`, ou `[data-strong=""]` avec `@flag strong`, passaient et se contredisaient (toujours cette valeur / au choix de la vue). `data-testid` est refusé aussi : `data-component` identifie déjà le composant. C'était la règle de jig.
+- La raison, plutôt qu'une liste de noms : un attribut fixe est libre, sauf s'il appartient à une forme de kachi. `style` appartient à `@value`, `data-*` aux variants, aux flags et à `data-component`. Une liste de noms permis (`type`, `role`, `aria-*`) suivrait HTML ; une liste d'interdits grandirait.
+- `id`, `class`, `on…` fixes : toujours acceptés (jig les refusait). Penchant de Claude : les laisser, c'est de la bonne pratique HTML et pas une incohérence (condition 5) ; un lecteur refuse ce qu'il ne sait pas écrire. Pas tranché par Vincent.
+- Attribut sans valeur (`input[disabled]`) : refusé avec un message peu clair (« not an element and its component »). Au minimum un meilleur message ; peut-être l'accepter (attribut booléen). jig le refusait aussi. Une valeur vide (`img[alt=""]`) est acceptée, comme dans jig. `[multiple=""]` ne remplace pas `[multiple]` : React lit une chaîne vide comme « faux » pour un attribut booléen. Pas de cas réel dans l'exemple (condition 1) : reste à décider.
 
 ## Le mapper tsc : écrit, puis écarté (2026-12-07)
 
