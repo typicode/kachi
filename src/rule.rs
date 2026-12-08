@@ -1,19 +1,19 @@
 // The CSS of a component, after its doc comment: one rule, for its own element.
 //
-//   input[type="checkbox"][data-component="Checkbox"] {   the element, fixed attributes, the name
-//     padding: var(--space-sm);                            a token
-//     &[data-tone="info"] { … }                            a rule nested in it, about the same element
+//   input[data-component="Checkbox"] {   the element, the name
+//     padding: var(--space-sm);           a token
+//     &[data-tone="info"] { … }           a rule nested in it, about the same element
 //   }
 
-use crate::component::{Component, Fixed, STYLE_FIX, STYLE_KEPT, Var, is_component_name};
+use crate::component::{Component, Var, is_component_name};
 use crate::css::{Item, read_selector, read_styled, read_vars};
 use crate::diag::Diag;
 
 // the at-rules that go beside a component's rule: what they declare is global to the page
 const GLOBAL_AT_RULES: [&str; 3] = ["@keyframes", "@property", "@font-face"];
 
-// the selector of the component's rule: its element, its fixed attributes, then its name
-// input[type="checkbox"][data-component="Checkbox"]
+// the selector of the component's rule: its element, then its name
+// input[data-component="Checkbox"]
 fn read_root(file: &str, prelude: &str, line: usize, component: &mut Component) -> Result<(), Diag> {
     let syntax_error = |problem: &str| {
         Diag::new(
@@ -21,7 +21,7 @@ fn read_root(file: &str, prelude: &str, line: usize, component: &mut Component) 
             line,
             "selector-syntax",
             &format!("{prelude}: {problem}"),
-            "write the element, then the component: span[data-component=\"Badge\"]; an attribute every instance has goes between them: input[type=\"checkbox\"][data-component=\"Checkbox\"]",
+            "write the element, then the component: span[data-component=\"Badge\"]; an attribute every instance has is a line of the doc comment: @fixed type=\"checkbox\"",
         )
     };
     let Some(mut selector) = read_selector(prelude) else {
@@ -31,32 +31,11 @@ fn read_root(file: &str, prelude: &str, line: usize, component: &mut Component) 
     if !selector.element.chars().all(lowercase) {
         return Err(syntax_error("the element is not in lowercase"));
     }
-    // the last attribute names the component
+    // the name of the component is its only attribute
     let name = match selector.attributes.pop() {
-        Some((attribute, name)) if attribute == "data-component" => name,
-        _ => return Err(syntax_error("data-component is not the last attribute")),
+        Some((attribute, name)) if attribute == "data-component" && selector.attributes.is_empty() => name,
+        _ => return Err(syntax_error("data-component is not its only attribute")),
     };
-    // the ones before it are fixed, each written once
-    let mut fixed: Vec<Fixed> = Vec::new();
-    for (name, value) in selector.attributes {
-        if name == "data-component" || fixed.iter().any(|other| other.name == name) {
-            return Err(syntax_error(&format!("{name} is written twice")));
-        }
-        if name == "style" {
-            return Err(Diag::new(file, line, "selector-syntax", &format!("{prelude}: {STYLE_KEPT}"), STYLE_FIX));
-        }
-        // data-* is where variants and flags go: the view chooses them, the selector fixes none
-        if name.starts_with("data-") {
-            return Err(Diag::new(
-                file,
-                line,
-                "selector-syntax",
-                &format!("{prelude}: {name} is fixed, and a data-* attribute is a variant or a flag"),
-                "remove it from the selector: what every instance has is styled in the rule itself, what the view chooses is a @variant or a @flag",
-            ));
-        }
-        fixed.push(Fixed { name, value });
-    }
     if !is_component_name(&name) {
         return Err(Diag::new(
             file,
@@ -77,7 +56,6 @@ fn read_root(file: &str, prelude: &str, line: usize, component: &mut Component) 
         ));
     }
     component.element = selector.element;
-    component.fixed = fixed;
     Ok(())
 }
 
@@ -217,21 +195,10 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_element_and_the_fixed_attributes() {
+    fn reads_the_element() {
         let (component, codes) = parse_file("section[data-component=\"Card\"] {\n  color: red;\n}\n");
         assert_eq!(codes.len(), 0);
         assert_eq!(component.element, "section");
-        assert_eq!(component.fixed.len(), 0);
-        let (component, codes) = parse_file("div[role=\"tab\"][aria-live=\"off\"][data-component=\"Card\"] {\n}\n");
-        assert_eq!(codes.len(), 0);
-        assert_eq!(component.element, "div");
-        assert_eq!(
-            component.fixed,
-            [
-                Fixed { name: "role".to_string(), value: "tab".to_string() },
-                Fixed { name: "aria-live".to_string(), value: "off".to_string() },
-            ]
-        );
     }
 
     #[test]
@@ -253,20 +220,6 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_fixed_style() {
-        assert_eq!(parse_file("div[style=\"color: red\"][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
-    }
-
-    #[test]
-    fn refuses_a_fixed_data_attribute() {
-        // with or without a variant or a flag of that name
-        let (_, codes) = parse_file("/**\n * @variant tone info|danger\n */\nsection[data-tone=\"info\"][data-component=\"Card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"] { gap: 0; }\n}\n");
-        assert_eq!(codes, ["selector-syntax"]);
-        assert_eq!(parse_file("section[data-testid=\"card\"][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
-        assert_eq!(parse_file("section[data-strong=\"\"][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
-    }
-
-    #[test]
     fn reports_a_selector_that_is_not_the_component() {
         let rule = |selector: &str| parse_file(&format!("{selector} {{\n}}\n")).1;
         for selector in [
@@ -275,7 +228,8 @@ mod tests {
             ".card",
             "section[data-component=Card]",
             "section[data-component=\"Card\"][role=\"tab\"]",
-            "section[role=\"tab\"][role=\"tab\"][data-component=\"Card\"]",
+            // an attribute every instance has is a @fixed line, not a part of the selector
+            "section[role=\"tab\"][data-component=\"Card\"]",
             "section[data-component=\"Card\"]:hover",
             "div section[data-component=\"Card\"]",
             "SECTION[data-component=\"Card\"]",

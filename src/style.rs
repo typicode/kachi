@@ -146,17 +146,6 @@ pub fn check_styles(component: &Component, diags: &mut Vec<Diag>) {
             );
         }
     }
-    // an attribute fixed in the selector is on every instance: it cannot also be given
-    for attr in &component.attrs {
-        if let Some(fixed) = component.fixed.iter().find(|fixed| fixed.name == attr.name) {
-            error(
-                attr.line,
-                "fixed-attr",
-                format!("@attr {}: fixed in the selector, [{}=\"{}\"]", attr.name, fixed.name, fixed.value),
-                "remove the line, or take the attribute out of the selector; another value is another component".to_string(),
-            );
-        }
-    }
 }
 
 #[cfg(test)]
@@ -166,11 +155,7 @@ mod tests {
 
     // the codes of the errors of components/Card.css, from its tags and what its rule holds
     fn check(tags: &str, styles: &str) -> Vec<&'static str> {
-        check_rule("section[data-component=\"Card\"]", tags, styles)
-    }
-
-    fn check_rule(selector: &str, tags: &str, styles: &str) -> Vec<&'static str> {
-        let src = format!("/**\n{tags}\n */\n{selector} {{\n{styles}\n}}\n");
+        let src = format!("/**\n{tags}\n */\nsection[data-component=\"Card\"] {{\n{styles}\n}}\n");
         let mut diags = Vec::new();
         let component = parse_component("components/Card.css", &src, &mut diags);
         assert_eq!(diags.len(), 0);
@@ -222,12 +207,5 @@ mod tests {
         // a :not() does not style the value it names, but it styles a flag
         let styles = "&[data-tone=\"info\"] { gap: 0; }\n&:not([data-tone=\"danger\"]) { gap: 0; }\n&:not([data-strong]) { gap: 0; }";
         assert_eq!(check(tags, styles), ["unstyled"]);
-    }
-
-    #[test]
-    fn reports_an_attr_fixed_in_the_selector() {
-        let selector = "input[type=\"checkbox\"][data-component=\"Card\"]";
-        assert_eq!(check_rule(selector, " * @attr type string", ""), ["fixed-attr"]);
-        assert_eq!(check_rule(selector, " * @attr name string", "").len(), 0);
     }
 }

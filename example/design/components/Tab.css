@@ -1,11 +1,12 @@
 /**
  * A tab of a TabList. Selection, focus and keys come from a hand-written Tabs (React Aria).
  *
+ * @fixed role="tab"
  * @event click
  *
  * @content
  */
-div[role="tab"][data-component="Tab"] {
+div[data-component="Tab"] {
   padding: var(--space-sm) var(--space-md);
   border-block-end: 2px solid transparent;
   cursor: default;

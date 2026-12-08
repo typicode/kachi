@@ -1,10 +1,11 @@
 /**
  * A checkbox; its label is a <label> around it or linked by htmlFor.
  *
+ * @fixed type="checkbox"
  * @attr checked boolean
  * @event change
  */
-input[type="checkbox"][data-component="Checkbox"] {
+input[data-component="Checkbox"] {
   /* eslint-disable-next-line css/use-baseline -- not in Chrome Android yet; elsewhere the browser's accent */
   accent-color: var(--color-accent);
 

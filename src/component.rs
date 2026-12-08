@@ -7,8 +7,8 @@ use crate::rule::read_rules;
 use crate::suggest::did_you_mean;
 
 // the tags a doc comment can use
-const TAGS: [&str; 9] = [
-    "@variant", "@flag", "@attr", "@value", "@event", "@slot", "@content", "@host", "@example",
+const TAGS: [&str; 10] = [
+    "@variant", "@flag", "@attr", "@fixed", "@value", "@event", "@slot", "@content", "@host", "@example",
 ];
 
 // a name as CSS and HTML write it, after a prefix: fullWidth -> data-full-width
@@ -119,11 +119,13 @@ pub enum Content {
     Text,
 }
 
-// an attribute written in the component's selector: every instance has it, with that value
+// an attribute every instance has, with that value: @fixed type="checkbox"
+// the view does not choose it: it is no property of the component
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Fixed {
     pub name: String,
     pub value: String,
+    pub line: usize,
 }
 
 // a custom property read by a declaration: padding: var(--space-sm)
@@ -145,7 +147,7 @@ pub struct Component {
     pub file: String,
     // the HTML element it renders: span
     pub element: String,
-    // input[type="checkbox"][data-component="Checkbox"]: type is fixed
+    // @fixed type="checkbox": what every instance has
     pub fixed: Vec<Fixed>,
     // the text before the first tag
     pub description: String,
@@ -251,6 +253,10 @@ fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
             "not a name and its type",
             "write @attr value string (@attr placeholder? string: optional)",
         ),
+        "@fixed" => (
+            "not an attribute and its value, and nothing else",
+            "write @fixed type=\"checkbox\": the attribute, =, then its value in double quotes",
+        ),
         "@value" => (
             "not a name and the type number",
             "write @value progress number (@value progress? number: optional); number is the only type for now",
@@ -285,8 +291,8 @@ fn values_problem(list: &str) -> Option<String> {
 }
 
 // style holds the @value lines, and nothing else: a view styles through variants, flags and values
-pub const STYLE_KEPT: &str = "style is kept for the @value lines";
-pub const STYLE_FIX: &str = "use a @variant, a @flag or a @value: @value progress number is written style=\"--progress: 40\"";
+const STYLE_KEPT: &str = "style is kept for the @value lines";
+const STYLE_FIX: &str = "use a @variant, a @flag or a @value: @value progress number is written style=\"--progress: 40\"";
 
 // the types an @attr can have, besides a set of values
 const ATTR_TYPES: [&str; 3] = ["string", "number", "boolean"];
@@ -310,6 +316,17 @@ fn check_attr_type(file: &str, doc: &DocLine, kind: &str) -> Result<(), Diag> {
         return Err(doc_error(file, doc, "tag-syntax", &problem, fix));
     }
     Ok(())
+}
+
+// type="checkbox" -> ("type", "checkbox"): an attribute, =, then its value in double quotes
+fn read_fixed(text: &str) -> Option<(&str, &str)> {
+    let (name, quoted) = text.split_once('=')?;
+    let value = quoted.strip_prefix('"')?.strip_suffix('"')?;
+    // a quote inside the value would end it in HTML
+    if value.contains('"') {
+        return None;
+    }
+    Some((name, value))
 }
 
 // a tag a component has once at most, already read on an earlier line
@@ -437,6 +454,50 @@ fn read_tag(
                 optional,
                 kind: kind.to_string(),
                 doc: text,
+                line: doc.line,
+            });
+        }
+        Some("@fixed") => {
+            // the line is not cut into words here: a value can hold spaces
+            let rest = doc.text["@fixed".len()..].trim();
+            let Some((name, value)) = read_fixed(rest) else {
+                return Err(syntax_error(file, doc, "@fixed"));
+            };
+            if name == "style" {
+                return Err(doc_error(file, doc, "tag-syntax", STYLE_KEPT, STYLE_FIX));
+            }
+            // data-* is where variants and flags go: the view chooses them
+            if name.starts_with("data-") {
+                return Err(doc_error(
+                    file,
+                    doc,
+                    "tag-syntax",
+                    &format!("{name} is fixed, and a data-* attribute is a variant or a flag"),
+                    "remove the line: what every instance has is styled in the rule itself, what the view chooses is a @variant or a @flag",
+                ));
+            }
+            if !is_name(name, true) {
+                return Err(doc_error(
+                    file,
+                    doc,
+                    "invalid-name",
+                    &format!("\"{name}\" is not an attribute's name"),
+                    "an attribute is named as HTML names it, in lowercase: type, aria-live",
+                ));
+            }
+            // a fixed attribute is no property: its name is not one of taken
+            if let Some(fixed) = component.fixed.iter().find(|fixed| fixed.name == name) {
+                return Err(doc_error(
+                    file,
+                    doc,
+                    "duplicate",
+                    &format!("{name} is already fixed line {}", fixed.line),
+                    "remove one of the two lines",
+                ));
+            }
+            component.fixed.push(Fixed {
+                name: name.to_string(),
+                value: value.to_string(),
                 line: doc.line,
             });
         }
@@ -625,6 +686,18 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
         }
     }
     component.description = description.join(" ");
+    // once every line is read: @attr can be written before @fixed, or after
+    for attr in &component.attrs {
+        if let Some(fixed) = component.fixed.iter().find(|fixed| fixed.name == attr.name) {
+            diags.push(Diag::new(
+                file,
+                attr.line,
+                "duplicate",
+                &format!("@attr {}: also fixed line {}, @fixed {}=\"{}\"", attr.name, fixed.line, fixed.name, fixed.value),
+                "remove one of the two lines: an attribute every instance has is not given by the view; another value is another component",
+            ));
+        }
+    }
     read_rules(file, &items, &mut component, diags);
     component
 }
@@ -706,6 +779,56 @@ mod tests {
     #[test]
     fn refuses_an_attr_style() {
         assert_eq!(parse("/**\n * @attr style string\n * @attr style? string\n */\n").1, ["tag-syntax"; 2]);
+    }
+
+    #[test]
+    fn reads_fixed_attributes() {
+        // a value can hold spaces, or nothing
+        let (component, codes) = parse("/**\n * @fixed role=\"tab\"\n * @fixed aria-label=\"Close the dialog\"\n * @fixed alt=\"\"\n */\n");
+        assert_eq!(codes.len(), 0);
+        let fixed = |name: &str, value: &str, line: usize| Fixed { name: name.to_string(), value: value.to_string(), line };
+        assert_eq!(
+            component.fixed,
+            [fixed("role", "tab", 2), fixed("aria-label", "Close the dialog", 3), fixed("alt", "", 4)]
+        );
+    }
+
+    #[test]
+    fn reports_a_fixed_line_kachi_cannot_read() {
+        let line = |text: &str| parse(&format!("/**\n * {text}\n */\n")).1;
+        // no value, no quotes, the wrong quotes, a quote in the value, text after it
+        for text in [
+            "@fixed",
+            "@fixed multiple",
+            "@fixed type=checkbox",
+            "@fixed type='checkbox'",
+            "@fixed title=\"a \"b\" c\"",
+            "@fixed type=\"checkbox\" - A checkbox.",
+        ] {
+            assert_eq!(line(text), ["tag-syntax"], "{text}");
+        }
+        // style is kept for the values, data-* for the variants and the flags
+        assert_eq!(line("@fixed style=\"color: red\""), ["tag-syntax"]);
+        assert_eq!(line("@fixed data-tone=\"info\""), ["tag-syntax"]);
+        assert_eq!(line("@fixed Type=\"checkbox\""), ["invalid-name"]);
+    }
+
+    #[test]
+    fn reports_an_attribute_fixed_twice_or_also_given() {
+        let (component, codes) = parse("/**\n * @fixed type=\"text\"\n * @fixed type=\"email\"\n */\n");
+        assert_eq!(codes, ["duplicate"]);
+        // the first one is kept
+        assert_eq!(component.fixed[0].value, "text");
+        // @attr before @fixed or after: the error is on the @attr line
+        let src = "/**\n * @attr type string\n * @fixed type=\"text\"\n * @fixed role=\"tab\"\n * @attr role string\n */\nsection[data-component=\"Card\"] {\n}\n";
+        let mut diags = Vec::new();
+        parse_component("components/Card.css", src, &mut diags);
+        let found: Vec<(&str, usize)> = diags.iter().map(|diag| (diag.code, diag.line)).collect();
+        assert_eq!(found, [("duplicate", 2), ("duplicate", 5)]);
+        assert_eq!(diags[0].message, "@attr type: also fixed line 3, @fixed type=\"text\"");
+        // a fixed attribute is no property: a variant can have its name
+        let src = "/**\n * @fixed type=\"button\"\n * @variant type primary|plain\n */\nsection[data-component=\"Card\"] {\n  &[data-type=\"primary\"], &[data-type=\"plain\"] { gap: 0; }\n}\n";
+        assert_eq!(parse_file(src).1.len(), 0);
     }
 
     #[test]

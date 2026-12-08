@@ -1,13 +1,16 @@
 /**
  * How far something has gone, as a thin bar: an agent's share of the open tickets.
  *
+ * @fixed role="progressbar"
+ * @fixed aria-valuemin="0"
+ * @fixed aria-valuemax="100"
  * @value progress number - How far, from 0 to 100: the bar's fill.
  * @attr aria-valuenow number - The same value as progress, from 0 to 100, for assistive technology.
  * @attr aria-label string - What the bar measures.
  *
  * @example <div data-component="ProgressBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40" aria-label="Share of the open tickets" style="--progress: 40"></div>
  */
-div[role="progressbar"][aria-valuemin="0"][aria-valuemax="100"][data-component="ProgressBar"] {
+div[data-component="ProgressBar"] {
   block-size: 6px;
   border-radius: var(--radius-sm);
   background: linear-gradient(to right, var(--color-accent) calc(var(--progress) * 1%), var(--color-border) 0);

@@ -38,14 +38,13 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Une seule `css-syntax` par fichier, et rien d'autre n'est lu dans ce fichier. Si quelque chose n'est pas fermé, c'est lui qui est signalé (le plus à l'intérieur).
 - Limite : un composant en erreur de syntaxe n'a plus ni slot ni host, donc les liens slot/host des autres fichiers peuvent se plaindre aussi.
 - Une propriété = un seul nom, suivi de `:`.
-- 21 codes (33 avant le 2026-12-08). Un code nomme la famille ; le message et le fix disent le cas. Personne ne désactive une règle par son code, donc pas besoin d'un code par cas.
+- 20 codes (33 avant le 2026-12-08). Un code nomme la famille ; le message et le fix disent le cas. Personne ne désactive une règle par son code, donc pas besoin d'un code par cas.
 - `file-syntax` : un fichier qui tient autre chose que sa forme. `tokens.css` : autre chose que `:root { … }` avec des tokens et `color-scheme`. `base.css` : un autre sélecteur que `html`, `body`, une propriété personnalisée, une règle imbriquée. Un composant : pas de règle, ou à côté de sa règle une deuxième règle, une déclaration, ou un `@…` autre que `@keyframes`, `@property`, `@font-face`.
-- `selector-syntax` : un sélecteur que kachi ne lit pas. Celui de la règle n'est pas `element[attr="valeur"]…[data-component="Nom"]` : valeur sans guillemets, `data-component` pas en dernier, attribut écrit deux fois, élément en majuscules, `[style="…"]` ou `data-*` fixe, tout le reste (`:hover`, `.classe`, espace, virgule). Un sélecteur imbriqué : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut.
+- `selector-syntax` : un sélecteur que kachi ne lit pas. Celui de la règle n'est pas `element[data-component="Nom"]` : valeur sans guillemets, un autre attribut que `data-component` (un attribut fixe est une ligne `@fixed`), élément en majuscules, tout le reste (`:hover`, `.classe`, espace, virgule). Un sélecteur imbriqué : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut.
 - `undeclared-style` : un `data-*` stylé sans `@variant` ni `@flag` (did you mean).
 - `unknown-value` : `[data-tone="dangr"]`, valeur que le variant n'a pas (did you mean).
 - `wrong-style` : le style ne va pas avec ce qui est déclaré : variant sans valeur (`&[data-tone]`), `&:not([data-tone])` sur un variant obligatoire, flag avec une valeur.
 - `unstyled` : une valeur de `@variant` ou un `@flag` sans style.
-- `fixed-attr` : un `@attr` déjà fixé dans le sélecteur.
 - `unknown-token` : `var(--x)` qui n'est ni un token ni un `@property` du fichier (did you mean).
 - `token-not-for` : un token dans une propriété que son `@for` ne liste pas ; le fix cite les tokens faits pour cette propriété.
 - `var-syntax` : un `var()` qui n'est pas `var(--nom)` : valeur de repli (`var(--x, 8px)`), vide, pas un nom.
@@ -93,7 +92,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Garde-fou : tout composant dans un slot déclare `@host`, et tout `@host` a son slot. Pas de composant public dans un slot.
 - `@example` et son HTML : pas lus.
 - `check` lit chaque composant : le commentaire et la règle racine. Les styles dans la règle : pas encore.
-- Règle racine : `span[data-component="Badge"]`. Les attributs avant `data-component` sont fixes (`type`, `role`, `aria-…`) : sur chaque instance, jamais une prop.
+- Règle racine : `span[data-component="Badge"]`, et rien d'autre. Les attributs fixes (`type`, `role`, `aria-…`) sont des lignes `@fixed` du commentaire : sur chaque instance, jamais une prop.
 - Guillemets simples ou doubles acceptés (même sens en CSS) ; sans guillemets : refusé.
 - Les `@keyframes`, `@property`, `@font-face` à côté de la règle sont acceptés mais pas lus.
 - Sélecteur imbriqué accepté : `&` puis `[nom]`, `[nom="valeur"]`, `:not([nom])`, `:etat`, `::pseudo-element`, `:fonction(…)` sans attribut dedans ; plusieurs séparés par des virgules. Les `@media` etc. dans la règle : leur contenu est lu pareil.
@@ -108,13 +107,13 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Propriétés locales refusées pour l'instant : elles permettraient de contourner le `@for` (`--pad: var(--color-fg); padding: var(--pad)`). À décider : les lire et suivre l'indirection, ou rester sans.
 - `@property --progress` à côté de la règle : utilisable en `var()` dans ce fichier seulement, sans contrôle de propriété. (jig : global à la page.)
 - Pas fait : `var()` dans les valeurs de `tokens.css` (un token qui en cite un autre) ; valeur littérale là où des tokens existent (`padding: 13px`).
-- Valeurs d'un variant ou d'un ensemble d'`@attr` : chacune écrite une fois, aucune vide. Un variant ou un flag dont l'attribut est fixé dans le sélecteur : refusé, comme tout `data-*` fixe (voir « Attributs fixes »).
+- Valeurs d'un variant ou d'un ensemble d'`@attr` : chacune écrite une fois, aucune vide. Un `@fixed data-…` : refusé, c'est l'espace des variants et des flags (voir « Attributs fixes »).
 
 ## JSON
 
 - `{ "version": 1, "tokens": […], "components": […] }`.
 - Token : `name`, `value`, `properties`, `line`.
-- Composant : `name` (`Badge`), `file`, `element` (`span`), `fixed` (`[{ name, value }]`), `description`, `variants`, `flags`, `attrs`, `slots`, `content`, `hosts`.
+- Composant : `name` (`Badge`), `file`, `element` (`span`), `fixed` (`[{ name, value, line }]`), `description`, `variants`, `flags`, `attrs`, `slots`, `content`, `hosts`.
 - Attribut : `name`, `optional`, `type`, `line`.
 - `content` : `"none"`, `"any"` ou `"text"`.
 - Slot : `name`, `optional`, `component`, `multiple`, `doc`, `line`.
@@ -172,7 +171,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Un seul type : `number`, et c'est voulu. Une longueur, un pourcentage, un angle ou une durée se font dans le CSS à partir d'un nombre (`calc(var(--x) * 1px)`, `* 1%`) : l'unité est le choix du composant, pas de la vue. Une couleur libre irait contre les tokens. jig avait des types pour tout ça ; pas de cas réel ici (condition 1).
 - Piste pour plus tard : `attr(data-progress type(<number>))` lit un attribut HTML depuis le CSS. La valeur deviendrait un `data-*` comme un variant : plus de `style`, plus de propriété personnalisée, donc plus de collision avec un token ni d'héritage. Pas encore dans tous les navigateurs en décembre 2026 (Chrome oui, Firefox récent, Safari pas clair) : à revoir quand ce sera partout.
 - Pas vérifié, et voulu (condition 5) : l'`initial-value` contre le `syntax` ; la valeur donnée par la vue (0 à 100). `aria-valuenow` répète `progress` dans l'exemple.
-- `style` est réservé aux valeurs : ni `@attr style`, ni `[style="…"]` fixe (`tag-syntax`, `selector-syntax`), avec ou sans `@value`. Une `@attr style` laissait la vue écrire n'importe quel CSS, et React refuse une chaîne pour `style` (types et exécution). Les besoins réels passent par `@variant`, `@flag` ou `@value`. jig refusait aussi `style` et `class` fixes.
+- `style` est réservé aux valeurs : ni `@attr style`, ni `@fixed style="…"` (`tag-syntax`), avec ou sans `@value`. Une `@attr style` laissait la vue écrire n'importe quel CSS, et React refuse une chaîne pour `style` (types et exécution). Les besoins réels passent par `@variant`, `@flag` ou `@value`. jig refusait aussi `style` et `class` fixes.
 - React : `style: { "--progress": props.progress } as CSSProperties` (les types de React ne connaissent pas les propriétés personnalisées).
 
 ## Ce que l'application a montré (`example/app`)
@@ -350,14 +349,25 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Exemple : le variant de `Button` s'appelle `kind` (jig : `variant`, d'où `@variant variant`).
 - Tiret obligatoire avant le texte d'un tag (comme TSDoc : `@param x - …`). jig : texte libre sans séparateur.
 
-## Attributs fixes
+## Attributs fixes (`@fixed`)
 
-Un attribut fixe (avant `data-component`) est accepté s'il a une valeur, est écrit une fois, n'est ni `style` ni un `data-*`, et n'est pas aussi une `@attr` (`fixed-attr`).
-
-- Décidé (2026-12-08) : un `data-*` fixe est refusé, quel qu'il soit (`selector-syntax`). `[data-tone="info"]` avec `@variant tone`, ou `[data-strong=""]` avec `@flag strong`, passaient et se contredisaient (toujours cette valeur / au choix de la vue). `data-testid` est refusé aussi : `data-component` identifie déjà le composant. C'était la règle de jig.
-- La raison, plutôt qu'une liste de noms : un attribut fixe est libre, sauf s'il appartient à une forme de kachi. `style` appartient à `@value`, `data-*` aux variants, aux flags et à `data-component`. Une liste de noms permis (`type`, `role`, `aria-*`) suivrait HTML ; une liste d'interdits grandirait.
+- `@fixed type="checkbox"` dans le commentaire : un attribut que chaque instance porte, avec cette valeur. Le lecteur l'écrit ; la vue ne le choisit pas, ce n'est pas une prop. La règle racine est toujours `element[data-component="Nom"]`.
+- Décidé avec Vincent le 2026-12-08. Avant, l'attribut était dans le sélecteur : `input[type="checkbox"][data-component="Checkbox"]`. Raisons du changement :
+  - `[…]` voulait dire « toujours » à la racine et « quand » en imbriqué. Vincent a lu `input[disabled][data-component]` comme « le style d'un champ désactivé ». Maintenant le commentaire dit ce que l'élément porte, et un `[…]` dans le CSS veut toujours dire « quand ».
+  - La racine a une seule forme : plus de règle d'ordre, plus d'attribut écrit deux fois, plus de `style` ni de `data-*` à refuser dans le sélecteur.
+  - Les autres faits HTML (`@attr`, `@event`, `@slot`, `@content`) étaient déjà dans le commentaire.
+  - `aria-valuemin="0"` n'était dans le sélecteur que pour que le lecteur l'écrive : le CSS n'en a pas besoin.
+- Ce qu'on perd : le sélecteur ne filtre plus un HTML faux écrit à la main (`<input type="text" data-component="Checkbox">` reçoit le style). Accepté : `data-component` suffit à distinguer les composants (un fichier, une règle, un nom), un lecteur écrit toujours l'attribut, et l'ancien filtre avait ses ratés (`<input data-component="TextField">` sans `type` est un champ texte valide, et n'avait aucun style). Qui veut le filtre écrit `&[type="checkbox"] { … }` en imbriqué.
+- Écarté : la même chose en imbriqué sans tag (`input[data-component="X"] { &[type="checkbox"] { … } }`) : kachi ne distinguerait pas « toujours » de « quand ». Écarté aussi : `@attr type="checkbox"` (un tag, deux sens : prop ou pas). Noms pesés : `@always`, `@const`, `@static`, `@has`, `@set` ; `fixed` était déjà le mot du JSON.
+- La forme : le nom, `=`, la valeur entre guillemets doubles, et rien après (pas de texte : ce n'est pas une prop, comme `@host`). La valeur peut contenir des espaces ou être vide (`@fixed alt=""`). Pas de guillemets simples, pas de guillemet dans la valeur (`tag-syntax`).
+- Vérifications : écrit une fois (`duplicate`) ; pas aussi une `@attr` (`duplicate`, sur la ligne de l'`@attr`, dans un ordre ou dans l'autre ; c'était `fixed-attr`) ; ni `style` ni `data-*` (`tag-syntax`) ; un nom d'attribut en minuscules (`invalid-name`).
+  - Un attribut fixe n'est pas une prop : il ne partage pas les noms des variants, flags, attrs et slots. `@fixed type="button"` avec `@variant type primary|plain` (`data-type`) est accepté.
+  - `data-*` : `[data-tone="info"]` avec `@variant tone` se contredisaient (toujours cette valeur / au choix de la vue). `data-testid` est refusé aussi : `data-component` identifie déjà le composant. C'était la règle de jig.
+  - La raison, plutôt qu'une liste de noms : un attribut fixe est libre, sauf s'il appartient à une forme de kachi. `style` appartient à `@value`, `data-*` aux variants, aux flags et à `data-component`. Une liste de noms permis (`type`, `role`, `aria-*`) suivrait HTML ; une liste d'interdits grandirait.
+- Pas vérifié : un `&[type="text"]` imbriqué alors que `@fixed type="checkbox"` (un style qui ne s'applique jamais). kachi connaît la valeur et pourrait le refuser sans table HTML ; proposé à Vincent, pas demandé.
 - `id`, `class`, `on…` fixes : toujours acceptés (jig les refusait). Penchant de Claude : les laisser, c'est de la bonne pratique HTML et pas une incohérence (condition 5) ; un lecteur refuse ce qu'il ne sait pas écrire. Pas tranché par Vincent.
-- Attribut sans valeur (`input[disabled]`) : refusé avec un message peu clair (« not an element and its component »). Au minimum un meilleur message ; peut-être l'accepter (attribut booléen). jig le refusait aussi. Une valeur vide (`img[alt=""]`) est acceptée, comme dans jig. `[multiple=""]` ne remplace pas `[multiple]` : React lit une chaîne vide comme « faux » pour un attribut booléen. Pas de cas réel dans l'exemple (condition 1) : reste à décider.
+- Attribut sans valeur (`@fixed multiple`) : refusé (`tag-syntax`). `@fixed multiple=""` ne le remplace pas : React lit une chaîne vide comme « faux » pour un attribut booléen. La forme naturelle serait `@fixed multiple`, que le lecteur écrirait `true`. Pas de cas réel dans l'exemple (condition 1) : à ajouter quand il y en a un (`select[multiple]`, `video[controls]`).
+- Dans l'exemple : huit composants (`type`, `role`, `aria-valuemin`, `aria-valuemax`).
 
 ## Le mapper tsc : écrit, puis écarté (2026-12-07)
 
