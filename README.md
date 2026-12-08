@@ -180,7 +180,7 @@ kachi json design | node node_modules/kachi/readers/react.mjs > design.ts
 
 ```ts
 import { createElement } from "react";
-import type { Key, ReactElement } from "react";
+import type { ComponentProps, Key, ReactElement } from "react";
 
 export type Keyed<T> = T & { key?: Key };
 
@@ -197,7 +197,7 @@ export type CardProps = {
 export function Card(props: CardProps): ReactElement {
   return createElement(
     "section",
-    { "data-component": "Card", "data-tone": props.tone, "data-strong": props.strong ? "" : undefined, id: props.id },
+    { "data-component": "Card", "data-tone": props.tone, "data-strong": props.strong ? "" : undefined, id: props.id satisfies ComponentProps<"section">["id"] },
     props.header && createElement(CardHeader, props.header),
     props.bodies.map((item, index) => createElement(CardBody, { ...item, key: item.key ?? index })),
   );
@@ -226,6 +226,8 @@ An item of a slot that takes several can have a `key`, for a list that changes:
 An `@event click` is an `onClick` prop, typed as React types it for the element; the reader knows
 the common events, and refuses one it has no name for. A
 `@value progress number` is a `progress` prop, written as `style={{ "--progress": 40 }}`.
+An `@attr` is written with `satisfies`: tsc refuses `design.ts` when React does not take its type for
+this attribute of the element (`@attr href number`, or `@attr href string` on a `div`).
 A prop named `key` or `ref` is refused: React keeps them for itself.
 
 ## Vite

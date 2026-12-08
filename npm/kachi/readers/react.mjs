@@ -66,8 +66,11 @@ function handler(event) {
   return name;
 }
 
+// an HTML attribute as React names it: for -> htmlFor
+const reactName = (name) => REACT_NAMES[name] ?? name;
+
 // an HTML attribute as a key of the object given to React: for -> htmlFor, aria-label -> "aria-label"
-const attribute = (name) => key(REACT_NAMES[name] ?? name);
+const attribute = (name) => key(reactName(name));
 
 // a prop as the function reads it: props.tone, props["aria-label"]
 const read = (name) => (key(name) === name ? `props.${name}` : `props[${JSON.stringify(name)}]`);
@@ -121,7 +124,11 @@ function componentFunction(component) {
   for (const variant of component.variants) attributes.push(`${JSON.stringify(variant.attribute)}: ${read(variant.name)}`);
   // a flag is an attribute with no value, or no attribute: React leaves out what is undefined
   for (const flag of component.flags) attributes.push(`${JSON.stringify(flag.attribute)}: ${read(flag.name)} ? "" : undefined`);
-  for (const attr of component.attrs) attributes.push(`${attribute(attr.name)}: ${read(attr.name)}`);
+  // satisfies: tsc refuses a declared type that React's type for this attribute of the element does not take
+  for (const attr of component.attrs) {
+    const expected = `ComponentProps<"${component.element}">[${JSON.stringify(reactName(attr.name))}]`;
+    attributes.push(`${attribute(attr.name)}: ${read(attr.name)} satisfies ${expected}`);
+  }
   for (const event of component.events) attributes.push(`${handler(event)}: ${read(handler(event))}`);
   // a value is a custom property on the element; React's types do not know custom properties
   if (component.values.length > 0) {
@@ -156,7 +163,7 @@ export function react(model) {
   // a slot that takes several is the only place a key is given
   const keyed = some((component) => component.slots.some((slot) => slot.multiple));
   const types = [
-    some((component) => component.events.length > 0) && "ComponentProps",
+    some((component) => component.events.length > 0 || component.attrs.length > 0) && "ComponentProps",
     some((component) => component.values.length > 0) && "CSSProperties",
     keyed && "Key",
     "ReactElement",

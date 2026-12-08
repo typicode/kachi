@@ -139,6 +139,10 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Refuse une `version` du JSON qu'il ne connaît pas.
 - Tests : `mise run wasm` puis `mise exec -- node --test npm/kachi/readers/`. Vérifié à la main sur `example/design` avec tsc 7 et les vrais types de React 19 (ceux de `../kachi-fumadocs-app`), réglages stricts : bons usages acceptés, mauvais refusés ; HTML rendu avec `react-dom/server`.
 - `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, qui refuse un événement qu'il ne connaît pas.
+- `@attr href string` → `href: props.href satisfies ComponentProps<"a">["href"]` (décidé avec Vincent le 2026-12-08). Sans cela, ni kachi ni tsc ne voyaient `@attr href number` ou `@attr disabled string` : `createElement` accepte un objet plus large que ce que l'élément attend. Le type reste écrit dans `@attr` : c'est une borne (`value string` là où React accepte aussi un nombre), et le JSON se suffit pour un lecteur sans table HTML. Écarté : déduire le type de l'élément.
+  - Refuse aussi un attribut que l'élément n'a pas (`@attr href` sur un `div`), et donc un attribut valide que les types de React du projet ne connaissent pas encore : pas d'échappatoire aujourd'hui, comme pour un événement inconnu.
+  - L'erreur de tsc désigne `design.ts`, pas le fichier CSS.
+  - Vérifié : `example/app` se construit (11 composants avec des `@attr`), et un échantillon avec `@attr href number` sur un `a` et `@attr href string` sur un `div` est refusé par tsc (TS1360, TS2339).
 - Limites : `@attr checked`/`value` sans `onChange` passé reste accepté par les types et donne un champ en lecture seule (avertissement de React). Un élément vide (`input`) avec `@content` n'est pas refusé. Pas de sortie `.js`.
 
 ## La page (`base.css`)
