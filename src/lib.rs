@@ -8,7 +8,6 @@ pub mod diag;
 mod doc;
 pub mod model;
 mod rule;
-mod slots;
 pub mod sources;
 mod style;
 pub mod stylesheet;

@@ -1,9 +1,0 @@
-/**
- * One item of a list.
- *
- * @host List
- *
- * @content
- */
-li[data-component="ListItem"] {
-}

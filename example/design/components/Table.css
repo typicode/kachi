@@ -1,9 +1,6 @@
 /**
  * A table: a head row, then a row per item.
  *
- * @slot head TableHead
- * @slot body TableBody
- *
  * @example
  *   <table data-component="Table">
  *     <thead data-component="TableHead">
@@ -25,4 +22,58 @@ table[data-component="Table"] {
   inline-size: 100%;
   border-collapse: collapse;
   font-size: var(--font-size-sm);
+
+  /**
+   * The head of a table: its column names.
+   *
+   * @slot head
+   */
+  & > thead[data-component="TableHead"] {
+    /**
+     * The row of column names.
+     *
+     * @slot row
+     */
+    & > tr[data-component="TableHeadRow"] {
+      /**
+       * A column name.
+       *
+       * @slot cells+
+       *
+       * @content text
+       */
+      & > th[data-component="TableHeaderCell"] {
+        padding: var(--space-sm);
+        text-align: start;
+        font-weight: var(--font-weight-strong);
+        border-block-end: 2px solid var(--color-border);
+      }
+    }
+  }
+
+  /**
+   * The body of a table: a row per item.
+   *
+   * @slot body
+   */
+  & > tbody[data-component="TableBody"] {
+    /**
+     * The row of one item.
+     *
+     * @slot rows*
+     */
+    & > tr[data-component="TableRow"] {
+      /**
+       * A cell of a row.
+       *
+       * @slot cells+
+       *
+       * @content
+       */
+      & > td[data-component="TableCell"] {
+        padding: var(--space-sm);
+        border-block-end: 1px solid var(--color-border);
+      }
+    }
+  }
 }

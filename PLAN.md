@@ -88,6 +88,19 @@ abandonné à P7.
 - [x] 33. Un `data-*` fixe dans le sélecteur est une erreur (`selector-syntax`) : c'est l'espace des variants et des flags.
 - [x] 34. Le lecteur React écrit chaque `@attr` avec `satisfies` : tsc refuse un type que React n'accepte pas pour cet attribut de l'élément (`@attr href number`). Rien ne change en Rust.
 - [x] 35. `@fixed type="checkbox"` : les attributs fixes quittent le sélecteur pour le commentaire. La racine est toujours `element[data-component="Nom"]` ; `fixed-attr` devient un `duplicate` (20 codes). Le JSON garde `fixed`, avec la ligne.
+- [x] 35b. `@fixed` est retiré : les attributs fixes reviennent dans le sélecteur (`input[type="checkbox"][data-component="Checkbox"]`), pièces comprises. kachi doit marcher aussi bien en HTML + CSS seuls qu'en JSX, et `@fixed` ne tenait que par un lecteur. `fixed-attr` revient (20 codes) ; le JSON garde `fixed`, sans la ligne.
+
+## Phase 6c : les pièces imbriquées
+
+Un composant privé s'écrit dans la règle de son hôte (`& > h2[data-component="CardHeader"] { … }`)
+au lieu d'un fichier à lui avec `@host`. Le pourquoi est dans NOTES.
+
+- [x] 35. Une pièce est reconnue : la règle imbriquée `& > h2[data-component="CardHeader"]` n'est plus une erreur, son sélecteur est vérifié comme celui d'un composant. Ce qu'elle contient n'est pas encore lu : une `struct` rendue par une fonction (`Result<Head, Diag>`), un `&str` rendu sans copie.
+- [x] 36. La pièce est un composant : son commentaire `/** … */` juste au-dessus d'elle, ses styles et ses `var()`, vérifiés comme ceux d'un composant, à toute profondeur. Pas encore dans le JSON : type récursif (`Vec<Component>` dans `Component`), `Option::take`, constructeur `Component::new`.
+- [x] 37. `@slot header?` dans le commentaire de la pièce : le nom de sa place chez l'hôte et un signe au plus (`?` zéro ou un, `+` un ou plusieurs, `*` zéro ou plusieurs). Une pièce sans `@slot`, un `@slot header` sur le composant d'un fichier (`slot-host`), un nom déjà pris chez l'hôte (`duplicate`) : une `struct` dans un `Option` (`Option<Place>`), lue par référence (`if let Some(place) = &part.place`).
+- [x] 38. Un slot porte son composant : l'hôte tire ses slots de ses pièces, dans leur ordre. `@host`, `@slot header? CardHeader` sur l'hôte, `slots.rs` et `unknown-component` disparaissent ; `slots-and-content` vaut pour les pièces ; un nom de composant est unique dans tout le design system, pièces comprises (`duplicate`). `example/design` en pièces imbriquées (43 fichiers → 27). Le JSON suit les `struct` : plus de `hosts`, `component` est un objet. README à jour, sauf la partie React : `#[serde(flatten)]`, `take()` pour déplacer la place dans le slot.
+- [x] 39. Le lecteur React lit le composant dans le slot : chaque hôte, puis ses pièces, à toute profondeur. `design.ts` de l'exemple garde les mêmes 88 blocs, dans un autre ordre ; `example/app` se construit et tsc l'accepte. Rien ne change en Rust.
+- [ ] 40. Relire les messages d'erreur et le `fix` de chacun avec des pièces sous les yeux.
 
 ## Phase 7 : plus tard
 

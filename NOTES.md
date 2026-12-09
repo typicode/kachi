@@ -17,6 +17,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
    - Non : « un composant qui fixe une taille déclare `box-sizing` », un contraste, un `:focus-visible`.
    - Borner une forme (pas de sélecteur descendant, pas de `:is()`) n'est pas une bonne pratique : c'est ce qui rend la vérification possible.
 
+- Règle de Vincent (2026-12-09) : kachi doit fonctionner aussi bien en HTML + CSS seuls qu'en JSX. Lu par Claude comme : ce qu'une forme garantit ne doit pas dépendre d'un lecteur. `@fixed` est sorti pour ça (voir « Attributs fixes »).
 - Un « non » ne bloque personne : le CSS de l'application, hors des couches, gagne sur tout. La promesse est « ce qui est dans le design system est vérifié », pas « on ne peut rien faire d'autre ». Chaque erreur dit donc comment l'écrire autrement.
 - Ce que la règle ne décide pas : un cas réel dont la vérification coûterait cher ; à partir de combien de « non » on abandonne l'outil. Là, c'est un jugement.
 - Exemples : `:is(…)` non (4) ; `var(--x, 8px)` non (3) ; `@value size length` pas encore (1).
@@ -36,11 +37,10 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Couleurs seulement si la sortie d'erreur est un terminal et que `NO_COLOR` n'est pas défini.
 - `css-syntax` : CSS que kachi ne sait pas lire : bloc, chaîne, commentaire ou parenthèse non fermés, `}` en trop, ni déclaration ni règle (`color red;`, `color red: blue;`, `@import "a.css";`).
 - Une seule `css-syntax` par fichier, et rien d'autre n'est lu dans ce fichier. Si quelque chose n'est pas fermé, c'est lui qui est signalé (le plus à l'intérieur).
-- Limite : un composant en erreur de syntaxe n'a plus ni slot ni host, donc les liens slot/host des autres fichiers peuvent se plaindre aussi.
 - Une propriété = un seul nom, suivi de `:`.
 - 20 codes (33 avant le 2026-12-08). Un code nomme la famille ; le message et le fix disent le cas. Personne ne désactive une règle par son code, donc pas besoin d'un code par cas.
 - `file-syntax` : un fichier qui tient autre chose que sa forme. `tokens.css` : autre chose que `:root { … }` avec des tokens et `color-scheme`. `base.css` : un autre sélecteur que `html`, `body`, une propriété personnalisée, une règle imbriquée. Un composant : pas de règle, ou à côté de sa règle une deuxième règle, une déclaration, ou un `@…` autre que `@keyframes`, `@property`, `@font-face`.
-- `selector-syntax` : un sélecteur que kachi ne lit pas. Celui de la règle n'est pas `element[data-component="Nom"]` : valeur sans guillemets, un autre attribut que `data-component` (un attribut fixe est une ligne `@fixed`), élément en majuscules, tout le reste (`:hover`, `.classe`, espace, virgule). Un sélecteur imbriqué : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut.
+- `selector-syntax` : un sélecteur que kachi ne lit pas. Celui de la règle n'est pas `element[attr="valeur"]…[data-component="Nom"]` : valeur sans guillemets, `data-component` pas en dernier, attribut écrit deux fois, élément en majuscules, `[style="…"]` ou `data-*` fixe, tout le reste (`:hover`, `.classe`, espace, virgule). Un sélecteur imbriqué : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut.
 - `undeclared-style` : un `data-*` stylé sans `@variant` ni `@flag` (did you mean).
 - `unknown-value` : `[data-tone="dangr"]`, valeur que le variant n'a pas (did you mean).
 - `wrong-style` : le style ne va pas avec ce qui est déclaré : variant sans valeur (`&[data-tone]`), `&:not([data-tone])` sur un variant obligatoire, flag avec une valeur.
@@ -50,16 +50,16 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - `var-syntax` : un `var()` qui n'est pas `var(--nom)` : valeur de repli (`var(--x, 8px)`), vide, pas un nom.
 - `local-property` : une propriété personnalisée déclarée dans un composant (`--card-gap: 8px;`).
 - `wrong-name` : le nom dans le sélecteur n'est pas celui du fichier.
+- `fixed-attr` : un `@attr` déjà fixé dans le sélecteur.
 - `token-without-for` : token sans `@for` au-dessus de lui.
 - `unknown-tag` : tag inconnu dans un commentaire de doc (`@varient`) ; propose le plus proche à 2 lettres près.
-- `tag-syntax` : une ligne de tag que kachi ne sait pas lire. Incomplète (`@variant tone`, `@flag`, `@slot header` sans composant, `@host` seul) ; une valeur vide ou écrite deux fois (`info||danger`) ; un type d'`@attr` inconnu, `@value` avec un autre type que `number`, `@attr style` ; du texte après la déclaration sans ` - ` (`@variant tone info | danger`, `@flag strong Draws the eye.`), ou un ` - ` sans texte.
-- `invalid-name` : nom mal formé (aussi pour le nom dans le sélecteur). Variant, flag, slot : minuscule puis lettres et chiffres. Attribut : tirets permis (`aria-label`). Composant (dans `@slot`, `@host`) : majuscule puis lettres et chiffres.
-- `duplicate` : déclaré deux fois. Un nom dans le composant (variants, flags, attributs et slots partagent leurs noms), un événement, `@content` ou `@host`, un token, un `@value` qui porte le nom d'un token. Pas de noms réservés : React n'est pas la seule cible.
-- `slots-and-content` : `@slot` et `@content` sur le même composant.
-- `unknown-component` : un slot ou un `@host` cite un composant qui n'existe pas (did you mean).
-- `slot-host` : un slot et un `@host` qui ne disent pas la même chose : le composant d'un slot ne déclare pas cet hôte, ou l'hôte n'a pas de slot pour ce composant.
-- Revu le 2026-12-08 et gardé : `&:not([data-tone])` sur un variant obligatoire (le commentaire et le CSS se contredisent : le miroir de `unstyled`) ; l'élément en minuscules (le lecteur React écrit `ComponentProps<"div">`) ; `@host`, non déduit des slots (il dit que le composant est privé : si l'hôte ou son slot disparaît, c'est une erreur, pas un composant devenu public en silence).
-- Ordre : `tokens.css`, puis la syntaxe de chaque composant par nom de fichier, puis les liens slot/host.
+- `tag-syntax` : une ligne de tag que kachi ne sait pas lire. Incomplète (`@variant tone`, `@flag`, `@slot` sans nom) ; une valeur vide ou écrite deux fois (`info||danger`) ; un type d'`@attr` inconnu, `@value` avec un autre type que `number`, `@attr style` ; du texte après la déclaration sans ` - ` (`@variant tone info | danger`, `@flag strong Draws the eye.`), ou un ` - ` sans texte.
+- `invalid-name` : nom mal formé (aussi pour le nom dans le sélecteur). Variant, flag, slot : minuscule puis lettres et chiffres. Attribut : tirets permis (`aria-label`). Composant : majuscule puis lettres et chiffres.
+- `duplicate` : déclaré deux fois. Un nom dans le composant (variants, flags, attributs et slots partagent leurs noms), un nom de composant dans le design system, un événement, `@content` ou `@slot`, un token, un `@value` qui porte le nom d'un token. Pas de noms réservés : React n'est pas la seule cible.
+- `slots-and-content` : `@content` sur un composant qui a des pièces.
+- `slot-host` : une pièce et sa place ne vont pas l'une sans l'autre : une pièce sans `@slot`, ou un `@slot header` sur le composant d'un fichier, qui n'a pas d'hôte.
+- Revu le 2026-12-08 et gardé : `&:not([data-tone])` sur un variant obligatoire (le commentaire et le CSS se contredisent : le miroir de `unstyled`) ; l'élément en minuscules (le lecteur React écrit `ComponentProps<"div">`). (`@host`, gardé ce jour-là, a disparu le même jour avec les pièces imbriquées.)
+- Ordre : `tokens.css`, puis chaque composant par nom de fichier, puis les noms de composants écrits deux fois.
 
 ## Fichiers lus
 
@@ -82,17 +82,15 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Lu en lignes : texte sans le `*` du début, numéro de ligne ; lignes vides ignorées.
 - `@variant tone info|danger` : nom, valeurs séparées par `|`. `@variant size? sm|lg` : optionnel.
 - `@flag strong` : nom.
-- Le texte d'un tag va après un tiret : `@variant tone info|danger - The severity.` Gardé dans `doc`. Sans tiret : erreur. `@host` ne prend pas de texte. Le texte avant le premier tag : `description` du composant, lignes jointes par un espace.
+- Le texte d'un tag va après un tiret : `@variant tone info|danger - The severity.` Gardé dans `doc`. Sans tiret : erreur. Le texte avant le premier tag : `description` du composant, lignes jointes par un espace.
 - Ligne incomplète ou tag inconnu : une erreur (voir Erreurs), la ligne n'est pas gardée.
 - `@attr value string`, `@attr placeholder? string`, `@attr loading? lazy|eager` : nom, optionnel ou non, type tel qu'écrit.
-- `@host Card` ou `@host Card|Dialog` : les seuls composants qui le rendent (il est privé).
 - `@content` : tout contenu. `@content text` : texte seul. Les deux peuvent avoir ` - texte` (`contentDoc` dans le JSON). Sans ligne `@content` : rien.
-- `@slot header CardHeader` : une place nommée. `header?` : peut rester vide. `CardBody+` : en prend plusieurs. Les deux ensemble (`@slot items? ListItem+`) : zéro ou plus. Ordre des lignes = ordre de rendu.
-- Slots ou contenu libre, pas les deux. Contenu libre au milieu de slots = un slot dont le composant prend `@content`.
-- Garde-fou : tout composant dans un slot déclare `@host`, et tout `@host` a son slot. Pas de composant public dans un slot.
+- `@slot header`, dans le commentaire d'une pièce : sa place chez son hôte. Voir « Pièces imbriquées ».
+- Pièces ou contenu libre, pas les deux. Contenu libre au milieu de pièces = une pièce qui prend `@content`.
 - `@example` et son HTML : pas lus.
 - `check` lit chaque composant : le commentaire et la règle racine. Les styles dans la règle : pas encore.
-- Règle racine : `span[data-component="Badge"]`, et rien d'autre. Les attributs fixes (`type`, `role`, `aria-…`) sont des lignes `@fixed` du commentaire : sur chaque instance, jamais une prop.
+- Règle racine : `span[data-component="Badge"]`. Les attributs avant `data-component` sont fixes (`type`, `role`, `aria-…`) : sur chaque instance, jamais une prop.
 - Guillemets simples ou doubles acceptés (même sens en CSS) ; sans guillemets : refusé.
 - Les `@keyframes`, `@property`, `@font-face` à côté de la règle sont acceptés mais pas lus.
 - Sélecteur imbriqué accepté : `&` puis `[nom]`, `[nom="valeur"]`, `:not([nom])`, `:etat`, `::pseudo-element`, `:fonction(…)` sans attribut dedans ; plusieurs séparés par des virgules. Les `@media` etc. dans la règle : leur contenu est lu pareil.
@@ -107,13 +105,35 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Propriétés locales refusées pour l'instant : elles permettraient de contourner le `@for` (`--pad: var(--color-fg); padding: var(--pad)`). À décider : les lire et suivre l'indirection, ou rester sans.
 - `@property --progress` à côté de la règle : utilisable en `var()` dans ce fichier seulement, sans contrôle de propriété. (jig : global à la page.)
 - Pas fait : `var()` dans les valeurs de `tokens.css` (un token qui en cite un autre) ; valeur littérale là où des tokens existent (`padding: 13px`).
-- Valeurs d'un variant ou d'un ensemble d'`@attr` : chacune écrite une fois, aucune vide. Un `@fixed data-…` : refusé, c'est l'espace des variants et des flags (voir « Attributs fixes »).
+- Valeurs d'un variant ou d'un ensemble d'`@attr` : chacune écrite une fois, aucune vide. Un `data-*` fixé dans le sélecteur : refusé, c'est l'espace des variants et des flags (voir « Attributs fixes »).
+
+## Pièces imbriquées (décidé le 2026-12-08, en cours : voir PLAN, phase 6c)
+
+- Un composant privé (une pièce) s'écrit dans la règle de son hôte : `& > h2[data-component="CardHeader"] { … }`. Il n'a plus de fichier ni de `@host`.
+- Pourquoi : l'imbrication dit toute seule ce que `@slot` et `@host` disaient chacun de son côté. Plus de `slot-host`, plus de vérification entre fichiers ; le sélecteur ne s'applique que dans l'hôte.
+- Ce que l'imbrication ne dit pas reste dans un commentaire, au-dessus de la pièce : sa description, ses tags, et `@slot header?` (le nom de la place, `?`, `+`). L'ordre des pièces est l'ordre de rendu.
+- Renoncement : une pièce pour deux hôtes (`@host Card|Dialog`) s'écrit deux fois. Rien ne s'en servait dans `example/design` (16 `@host`, tous à un seul hôte).
+- Rien n'est publié : le JSON change aussi (un slot porte son composant).
+- Fait (35) : `part_selector` reconnaît `& >` et rend le reste, lu par `read_head` comme le sélecteur d'un composant. Le contenu de la pièce n'est pas lu.
+- Fait (36) : la pièce est un `Component` dans `parts` de son hôte (`#[serde(skip)]` : pas dans le JSON avant le pas 40). Son commentaire est le `/** … */` juste au-dessus d'elle : un autre élément entre les deux (une déclaration, un commentaire simple) et il n'est plus le sien. `check_component` (dans `model.rs`) vérifie le composant puis ses pièces. Un `@property` à côté de la règle vaut pour toutes les pièces du fichier (`share_registered`).
+- Fait (37) : `@slot header?` dans le commentaire de la pièce, sans nom de composant : `Place` (`name`, `optional`, `multiple`, `doc`, `line`) dans `place` de la pièce. Un signe au plus, décidé avec Vincent le 2026-12-08 : rien (un), `?` (zéro ou un), `+` (un ou plusieurs), `*` (zéro ou plusieurs). `items?+` est écarté : deux signes à combiner, et un autre sens en regex. `*` est le seul cas optionnel sans `?`.
+  - Le nom de la place est un nom de l'hôte : comparé à ses variants, flags, attributs, valeurs et aux autres places (`names`, gardé sur le composant après la lecture du commentaire) : `duplicate`.
+  - `slot-host` change de sens : une pièce sans `@slot` (sur la ligne de la pièce), ou un `@slot header` sur le composant d'un fichier, qui n'a pas d'hôte.
+- Fait (38) : `Slot { place, component }` : le slot possède sa pièce, `Component.slots` remplace `parts`. La place est lue dans `place` de la pièce, puis déplacée dans le slot (`take()`) ; en JSON ses champs sont ceux du slot (`#[serde(flatten)]`). `@host`, l'ancien `@slot`, `hosts`, `slots.rs`, `unknown-component` : supprimés.
+  - `slots-and-content` : un composant avec `@content` et des pièces ; dit une fois, sur la ligne de `@content`.
+  - Un nom de composant est unique dans tout le design system, pièces comprises (`check_names` dans `model.rs`, `duplicate`). Choix de Claude, à confirmer : le sélecteur imbriqué permettrait deux `Header` dans deux hôtes, mais un lecteur écrit un type par nom (`CardHeaderProps`).
+  - `ok: 27 components` compte les fichiers, pas les pièces (43 composants avec elles).
+  - `example/design` migré par un script (hors du dépôt) : chaque fichier avec `@host` est replié dans la règle de son hôte. `tests/broken` n'avait ni slot ni host.
+- Fait (39) : le lecteur React aplatit l'arbre (`withParts` : un composant, puis ses pièces et les leurs) et écrit chacun comme avant. Une pièce porte `part: true` : sa fonction n'est pas exportée, son type de props l'est (la vue l'écrit).
+  - Vérifié : `design.ts` de `example/design` a les mêmes 88 blocs qu'avant la migration, dans un autre ordre (chaque hôte suivi de ses pièces, au lieu de l'ordre des fichiers). `example/app` : `vite build` et `tsc --noEmit` passent ; dans la page, les pièces sont stylées par les sélecteurs imbriqués (`CardHeader`, `TableHeaderCell`, `TableCell`, `FieldLabel`).
+  - Le plugin Vite n'a pas changé : il ne lit pas le JSON.
+- À décider en route : le signe pour « zéro ou plusieurs » (`@slot items? ListItem+` aujourd'hui) ; un nom de pièce unique dans le design system ou seulement dans son hôte ; styler une pièce selon l'état de l'hôte (`&[data-tone="danger"] > h2[…]`) ; une pièce ailleurs que directement dans la règle (dans `&:hover`, acceptée pour l'instant).
 
 ## JSON
 
 - `{ "version": 1, "tokens": […], "components": […] }`.
 - Token : `name`, `value`, `properties`, `line`.
-- Composant : `name` (`Badge`), `file`, `element` (`span`), `fixed` (`[{ name, value, line }]`), `description`, `variants`, `flags`, `attrs`, `slots`, `content`, `hosts`.
+- Composant : `name` (`Badge`), `file`, `element` (`span`), `fixed` (`[{ name, value }]`), `description`, `variants`, `flags`, `attrs`, `slots`, `content`, `hosts`.
 - Attribut : `name`, `optional`, `type`, `line`.
 - `content` : `"none"`, `"any"` ou `"text"`.
 - Slot : `name`, `optional`, `component`, `multiple`, `doc`, `line`.
@@ -126,7 +146,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 ## Lecteur React (`npm/kachi/readers/react.mjs`)
 
 - JS sans dépendance, Node via mise (`mise.toml` du projet). Lit le JSON sur l'entrée standard, écrit un seul `design.ts` : types et fonctions ensemble, ils ne peuvent pas diverger.
-- Par composant : `export type CardProps = { … }` et sa fonction. Avec `@host` : la fonction n'est pas exportée, seul l'hôte la rend.
+- Par composant : `export type CardProps = { … }` et sa fonction. Une pièce : la fonction n'est pas exportée, seul l'hôte la rend.
 - Variant → union de chaînes ; flag → `boolean` toujours optionnel ; attr → `string`/`number`/`boolean` ou union (`lazy|eager`) ; nom avec tiret entre guillemets.
 - Slot → les props du composant du slot (pas un élément React : tsc ne sait pas vérifier le type d'un élément JSX). Plusieurs : tableau ; obligatoire et plusieurs : au moins un (`readonly [T, ...T[]]`).
 - `@content` → `children: ReactNode` ; `@content text` → `children: string`. Obligatoire dans les deux cas.
@@ -136,7 +156,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Slot multiple : un tableau de `Keyed<Props>` (`Props & { key?: Key }`), rendu avec `key: item.key ?? index`. La clé est facultative : la vue la donne quand la liste bouge (tri, suppression), une liste fixe n'écrit rien. Rien n'oblige à la donner, comme en React. jig l'exigeait (`Keyed` avec `key` obligatoire).
 - Le code généré passe les réglages sévères : seuls les imports utilisés, pas de paramètre `props` quand rien n'est lu.
 - Refuse une `version` du JSON qu'il ne connaît pas.
-- Tests : `mise run wasm` puis `mise exec -- node --test npm/kachi/readers/`. Vérifié à la main sur `example/design` avec tsc 7 et les vrais types de React 19 (ceux de `../kachi-fumadocs-app`), réglages stricts : bons usages acceptés, mauvais refusés ; HTML rendu avec `react-dom/server`.
+- Tests : `mise run wasm` puis `mise exec -- node --test npm/kachi/`. Vérifié à la main sur `example/design` avec tsc 7 et les vrais types de React 19 (ceux de `../kachi-fumadocs-app`), réglages stricts : bons usages acceptés, mauvais refusés ; HTML rendu avec `react-dom/server`.
 - `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, qui refuse un événement qu'il ne connaît pas.
 - `@attr href string` → `href: props.href satisfies ComponentProps<"a">["href"]` (décidé avec Vincent le 2026-12-08). Sans cela, ni kachi ni tsc ne voyaient `@attr href number` ou `@attr disabled string` : `createElement` accepte un objet plus large que ce que l'élément attend. Le type reste écrit dans `@attr` : c'est une borne (`value string` là où React accepte aussi un nombre), et le JSON se suffit pour un lecteur sans table HTML. Écarté : déduire le type de l'élément.
   - Refuse aussi un attribut que l'élément n'a pas (`@attr href` sur un `div`), et donc un attribut valide que les types de React du projet ne connaissent pas encore : pas d'échappatoire aujourd'hui, comme pour un événement inconnu.
@@ -171,7 +191,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Un seul type : `number`, et c'est voulu. Une longueur, un pourcentage, un angle ou une durée se font dans le CSS à partir d'un nombre (`calc(var(--x) * 1px)`, `* 1%`) : l'unité est le choix du composant, pas de la vue. Une couleur libre irait contre les tokens. jig avait des types pour tout ça ; pas de cas réel ici (condition 1).
 - Piste pour plus tard : `attr(data-progress type(<number>))` lit un attribut HTML depuis le CSS. La valeur deviendrait un `data-*` comme un variant : plus de `style`, plus de propriété personnalisée, donc plus de collision avec un token ni d'héritage. Pas encore dans tous les navigateurs en décembre 2026 (Chrome oui, Firefox récent, Safari pas clair) : à revoir quand ce sera partout.
 - Pas vérifié, et voulu (condition 5) : l'`initial-value` contre le `syntax` ; la valeur donnée par la vue (0 à 100). `aria-valuenow` répète `progress` dans l'exemple.
-- `style` est réservé aux valeurs : ni `@attr style`, ni `@fixed style="…"` (`tag-syntax`), avec ou sans `@value`. Une `@attr style` laissait la vue écrire n'importe quel CSS, et React refuse une chaîne pour `style` (types et exécution). Les besoins réels passent par `@variant`, `@flag` ou `@value`. jig refusait aussi `style` et `class` fixes.
+- `style` est réservé aux valeurs : ni `@attr style`, ni `[style="…"]` fixe (`tag-syntax`, `selector-syntax`), avec ou sans `@value`. Une `@attr style` laissait la vue écrire n'importe quel CSS, et React refuse une chaîne pour `style` (types et exécution). Les besoins réels passent par `@variant`, `@flag` ou `@value`. jig refusait aussi `style` et `class` fixes.
 - React : `style: { "--progress": props.progress } as CSSProperties` (les types de React ne connaissent pas les propriétés personnalisées).
 
 ## Ce que l'application a montré (`example/app`)
@@ -233,7 +253,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Vérifié : `check`, `json`, `css` sur `example/design` (code 0) ; sur `tests/broken` (deux erreurs voulues) code 1 et rien sur la sortie standard ; commande inconnue ou dossier sans `tokens.css` : code 2.
 - Pas de couleurs dans les tests : la sortie d'erreur n'est pas un terminal.
 - `cargo test` lance les deux : les tests des modules (79), puis ceux-ci (6).
-- Pas couvert : les lecteurs JS (leurs tests sont à part : `mise run wasm` puis `mise exec -- node --test npm/kachi/readers/`), le rendu dans un navigateur.
+- Pas couvert : les lecteurs JS (leurs tests sont à part : `mise run wasm` puis `mise exec -- node --test npm/kachi/`), le rendu dans un navigateur.
 
 ## Thème et `tokens.css` borné
 
@@ -280,12 +300,12 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 
 ## Publication (npm)
 
-- Un seul paquet (2026-12-08), `kachi`, dans `npm/kachi/` : `bin/kachi.mjs`, `run.mjs`, `readers/` (sans les tests : `"!readers/*.test.mjs"` dans `files`) et `wasm/` (le `.wasm` et son JavaScript, écrits par `mise run wasm`). Huit fichiers, 116 Ko compressé, 324 Ko déplié. Le même pour toutes les plateformes : c'est Node qui lance le `.wasm`.
+- Un seul paquet (2026-12-08), `kachi`, dans `npm/kachi/` : `bin/kachi.mjs`, `run.mjs`, `readers/` (sans les tests : `"!**/*.test.mjs"` dans `files`) et `wasm/` (le `.wasm` et son JavaScript, écrits par `mise run wasm`). Huit fichiers, 116 Ko compressé, 324 Ko déplié. Le même pour toutes les plateformes : c'est Node qui lance le `.wasm`.
 - `"engines": { "node": ">=18" }` : la commande et `generate` du plugin essayés avec Node 18, 20, 22 et 26 sur `example/design`. Pas essayé en dessous.
 - Le logo du README est une adresse absolue vers `main` (`raw.githubusercontent.com/typicode/kachi/main/logo.svg`) : la page npm ne dépend pas d'un fichier du paquet. Il ne s'affiche que lorsque `logo.svg` est sur `main` : aujourd'hui `main` est l'ancien outil (0.0.2), il faut y fusionner `rust-rewrite`.
 - Avant : six paquets, `kachi` et un paquet par plateforme (`@typicode/kachi-<os>-<cpu>`, cinq binaires natifs en `optionalDependencies`). Supprimés : cinq compilations par version, cinq paquets à créer et à faire confiance sur npm. Le binaire natif se compile toujours (`cargo build --release`) ; sa distribution hors npm est pour plus tard.
 - Un seul numéro de version, celui de `Cargo.toml`. Le `package.json` reste à `0.0.0` dans git : `npm/version.js` y écrit la version au moment de publier.
-- `.github/workflows/release.yml` (2026-12-08) : un seul job, sur Linux. À chaque tag `v*` : les outils de `mise.toml`, `cargo test --locked`, `mise run wasm`, `kachi check` sur `example/design`, les tests des lecteurs, la version, puis `npm publish`. Lancé à la main (sans tag) : tout pareil, mais `npm publish --dry-run`. Essayé en local dans un clone neuf, étape par étape, jusqu'à `npm pack --dry-run` (dix fichiers avec le README et la licence, 120 Ko) ; Lancé à blanc sur GitHub le 2026-12-08 (à la main, sans tag, sur `rust-rewrite`) : vert en 4 min 10 s, `npm publish --dry-run` réussi pour `kachi@0.1.0` (dix fichiers, 120 Ko). Dont 3 min 29 s pour `mise-action` : Rust, Node, et `wasm-bindgen-cli` compilé depuis ses sources ; le reste prend 40 s. Second lancement à blanc le même jour : le cache de `mise-action` sert (116 Mo), `mise-action` prend 15 s et le job 44 s. Mais ce cache aide peu une release : GitHub efface un cache resté sept jours sans servir, et un tag ne lit que les caches de la branche par défaut, pas celui de `rust-rewrite`. Une release rare recompilera donc `wasm-bindgen-cli` (4 min) ; si ça gêne, prendre le binaire publié de `wasm-bindgen` au lieu de `cargo:`.
+- `.github/workflows/release.yml` (2026-12-08) : un seul job, sur Linux. À chaque tag `v*` : les outils de `mise.toml`, `cargo test --locked`, `mise run wasm`, les tests de la commande et des lecteurs (`node --test npm/kachi/`), la version, puis `npm publish`. Lancé à la main (sans tag) : tout pareil, mais `npm publish --dry-run`. Essayé en local dans un clone neuf, étape par étape, jusqu'à `npm pack --dry-run` (dix fichiers avec le README et la licence, 120 Ko) ; Lancé à blanc sur GitHub le 2026-12-08 (à la main, sans tag, sur `rust-rewrite`) : vert en 4 min 10 s, `npm publish --dry-run` réussi pour `kachi@0.1.0` (dix fichiers, 120 Ko). Dont 3 min 29 s pour `mise-action` : Rust, Node, et `wasm-bindgen-cli` compilé depuis ses sources ; le reste prend 40 s. Second lancement à blanc le même jour : le cache de `mise-action` sert (116 Mo), `mise-action` prend 15 s et le job 44 s. Mais ce cache aide peu une release : GitHub efface un cache resté sept jours sans servir, et un tag ne lit que les caches de la branche par défaut, pas celui de `rust-rewrite`. Une release rare recompilera donc `wasm-bindgen-cli` (4 min) ; si ça gêne, prendre le binaire publié de `wasm-bindgen` au lieu de `cargo:`.
 - Le tag doit être la version (`v0.1.0` pour `0.1.0`), sinon rien n'est publié.
 - Publier une version : changer `version` dans `Cargo.toml`, `cargo check` (met `Cargo.lock` à jour, le workflow compile avec `--locked`), commit, tag, push du tag.
 - Pas de jeton npm dans GitHub : npm fait confiance au workflow (« trusted publishing »). À régler une fois, pour le paquet `kachi` : `npm trust github <paquet> --file release.yml --repo typicode/kachi --allow-publish`. Le paquet doit déjà exister sur npm, et la première publication doit suivre dans les 2 jours.
@@ -308,7 +328,8 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
   - Comparé au binaire natif : mêmes sorties et mêmes codes pour `check`/`json`/`css` sur l'exemple, sans commande, commande inconnue, `tests/broken`, les 12 cas d'essai, et les couleurs dans un terminal (avec et sans `NO_COLOR`). 32 ms par lancement.
   - Une différence voulue : un fichier illisible. Natif : `kachi: tests/tokens.css: No such file or directory (os error 2)` ; Node : `kachi: ENOENT: no such file or directory, open 'tests/tokens.css'`. Même code 2 ; le texte est celui du système de chacun. C'est le seul texte écrit par JavaScript (le préfixe `kachi: ` et le code 2).
   - Une différence en mieux : `kachi json … | :` finit sans bruit (EPIPE ignoré), là où le binaire natif panique.
-  - Pas vu : un fichier qui n'est pas de l'UTF-8 (Node le lit en remplaçant les octets faux, Rust le refuse). Pas de test automatique de ce script pour l'instant.
+  - Pas vu : un fichier qui n'est pas de l'UTF-8 (Node le lit en remplaçant les octets faux, Rust le refuse).
+  - `bin/kachi.test.mjs` : quatre tests de surface, qui lancent le script comme un programme. Seulement ce que le script fait lui-même : la réponse sur la sortie standard et code 0, les erreurs sur la sortie d'erreur et le code de kachi, l'usage sans lire de fichier, la fin sans bruit quand le lecteur part. Ce que kachi répond est testé en Rust, pas ici. Chacun échoue quand on casse la ligne qu'il garde (vérifié une fois à la main).
 - Compiler le `.wasm` : `cargo rustc --lib --release --crate-type cdylib --target wasm32-unknown-unknown` → `target/wasm32-unknown-unknown/release/kachi.wasm`. Pas de `crate-type` dans `Cargo.toml` : avec `cdylib` déclaré, le programme et la bibliothèque écrivaient le même `kachi.wasm` (avertissement de cargo), et chaque build natif liait une bibliothèque dynamique inutile. Ne pas lancer `cargo build --target wasm32-unknown-unknown` sans `--lib` : il compile `main.rs` et écrit le programme sous ce même nom.
 - `parse_sources` refuse une clé inconnue (`deny_unknown_fields`) et trie les fichiers. Elle ne vérifie ni la forme `components/<nom>.css` ni un fichier donné deux fois : l'appelant est notre JavaScript, qui lit un dossier. À remettre si le .wasm devient une interface publique.
 - `src/stylesheet.rs` : `write_stylesheet`, les fichiers assemblés en une feuille de style.
@@ -316,8 +337,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - `src/sources.rs` : `read_sources` donne des `Sources` : le texte de `tokens.css` + les fichiers de composants (`file`, `source`), triés. `parse_sources` : les mêmes depuis du JSON, pour JavaScript.
 - `src/tokens.rs` : `Token`, `parse_tokens`, `check_tokens`, les tests.
 - `src/component.rs` : `Component`, `Variant`, `Flag`, `Attr`, `Slot`, `Content`, `Fixed`, `Var`, `parse_component` (le commentaire de doc) ; `read_tag` lit une ligne de tag et rend `Result<(), Diag>` (opérateur `?`) ; les tests.
-- `src/rule.rs` : le CSS d'un composant après son commentaire : `read_rules` (une seule règle), `read_root` (le sélecteur), `read_block` (déclarations, `var()` et règles imbriquées, en un seul parcours).
-- `src/slots.rs` : `check_slots`, les liens slot/host entre composants.
+- `src/rule.rs` : le CSS d'un composant après son commentaire : `read_rules` (une seule règle), `read_head` (le sélecteur), `part_selector` (une pièce), `read_block` (déclarations, `var()` et règles imbriquées, en un seul parcours).
 - `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend `Result<Vec<Item>, Diag>` (`Item` : `Comment`, `Declaration`, `Block`) ; `read_selector` lit `element[attr="valeur"]…`, `read_vars` les `var(--x)` d'une valeur, `read_styled` un sélecteur imbriqué (`&[…]:hover`) et rend les attributs stylés (`Styled`).
 - `src/doc.rs` : `doc_lines`, les lignes d'un `/** … */`.
 - `src/style.rs` : `check_styles`, le commentaire comparé au CSS.
@@ -349,24 +369,22 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Exemple : le variant de `Button` s'appelle `kind` (jig : `variant`, d'où `@variant variant`).
 - Tiret obligatoire avant le texte d'un tag (comme TSDoc : `@param x - …`). jig : texte libre sans séparateur.
 
-## Attributs fixes (`@fixed`)
+## Attributs fixes
 
-- `@fixed type="checkbox"` dans le commentaire : un attribut que chaque instance porte, avec cette valeur. Le lecteur l'écrit ; la vue ne le choisit pas, ce n'est pas une prop. La règle racine est toujours `element[data-component="Nom"]`.
-- Décidé avec Vincent le 2026-12-08. Avant, l'attribut était dans le sélecteur : `input[type="checkbox"][data-component="Checkbox"]`. Raisons du changement :
-  - `[…]` voulait dire « toujours » à la racine et « quand » en imbriqué. Vincent a lu `input[disabled][data-component]` comme « le style d'un champ désactivé ». Maintenant le commentaire dit ce que l'élément porte, et un `[…]` dans le CSS veut toujours dire « quand ».
-  - La racine a une seule forme : plus de règle d'ordre, plus d'attribut écrit deux fois, plus de `style` ni de `data-*` à refuser dans le sélecteur.
-  - Les autres faits HTML (`@attr`, `@event`, `@slot`, `@content`) étaient déjà dans le commentaire.
-  - `aria-valuemin="0"` n'était dans le sélecteur que pour que le lecteur l'écrive : le CSS n'en a pas besoin.
-- Ce qu'on perd : le sélecteur ne filtre plus un HTML faux écrit à la main (`<input type="text" data-component="Checkbox">` reçoit le style). Accepté : `data-component` suffit à distinguer les composants (un fichier, une règle, un nom), un lecteur écrit toujours l'attribut, et l'ancien filtre avait ses ratés (`<input data-component="TextField">` sans `type` est un champ texte valide, et n'avait aucun style). Qui veut le filtre écrit `&[type="checkbox"] { … }` en imbriqué.
-- Écarté : la même chose en imbriqué sans tag (`input[data-component="X"] { &[type="checkbox"] { … } }`) : kachi ne distinguerait pas « toujours » de « quand ». Écarté aussi : `@attr type="checkbox"` (un tag, deux sens : prop ou pas). Noms pesés : `@always`, `@const`, `@static`, `@has`, `@set` ; `fixed` était déjà le mot du JSON.
-- La forme : le nom, `=`, la valeur entre guillemets doubles, et rien après (pas de texte : ce n'est pas une prop, comme `@host`). La valeur peut contenir des espaces ou être vide (`@fixed alt=""`). Pas de guillemets simples, pas de guillemet dans la valeur (`tag-syntax`).
-- Vérifications : écrit une fois (`duplicate`) ; pas aussi une `@attr` (`duplicate`, sur la ligne de l'`@attr`, dans un ordre ou dans l'autre ; c'était `fixed-attr`) ; ni `style` ni `data-*` (`tag-syntax`) ; un nom d'attribut en minuscules (`invalid-name`).
-  - Un attribut fixe n'est pas une prop : il ne partage pas les noms des variants, flags, attrs et slots. `@fixed type="button"` avec `@variant type primary|plain` (`data-type`) est accepté.
-  - `data-*` : `[data-tone="info"]` avec `@variant tone` se contredisaient (toujours cette valeur / au choix de la vue). `data-testid` est refusé aussi : `data-component` identifie déjà le composant. C'était la règle de jig.
+- Un attribut écrit avant `data-component` est fixe : `input[type="checkbox"][data-component="Checkbox"]`. Chaque instance le porte, avec cette valeur ; la vue ne le choisit pas, ce n'est pas une prop. Pareil pour une pièce : `& > h2[role="heading"][data-component="CardHeader"]`.
+- Vérifications : une valeur, écrit une fois, `data-component` en dernier, ni `style` ni `data-*` (`selector-syntax`) ; pas aussi une `@attr` (`fixed-attr`).
+  - `data-*` (décidé le 2026-12-08) : `[data-tone="info"]` avec `@variant tone` se contredisaient (toujours cette valeur / au choix de la vue). `data-testid` est refusé aussi : `data-component` identifie déjà le composant. C'était la règle de jig.
   - La raison, plutôt qu'une liste de noms : un attribut fixe est libre, sauf s'il appartient à une forme de kachi. `style` appartient à `@value`, `data-*` aux variants, aux flags et à `data-component`. Une liste de noms permis (`type`, `role`, `aria-*`) suivrait HTML ; une liste d'interdits grandirait.
-- Pas vérifié : un `&[type="text"]` imbriqué alors que `@fixed type="checkbox"` (un style qui ne s'applique jamais). kachi connaît la valeur et pourrait le refuser sans table HTML ; proposé à Vincent, pas demandé.
-- `id`, `class`, `on…` fixes : toujours acceptés (jig les refusait). Penchant de Claude : les laisser, c'est de la bonne pratique HTML et pas une incohérence (condition 5) ; un lecteur refuse ce qu'il ne sait pas écrire. Pas tranché par Vincent.
-- Attribut sans valeur (`@fixed multiple`) : refusé (`tag-syntax`). `@fixed multiple=""` ne le remplace pas : React lit une chaîne vide comme « faux » pour un attribut booléen. La forme naturelle serait `@fixed multiple`, que le lecteur écrirait `true`. Pas de cas réel dans l'exemple (condition 1) : à ajouter quand il y en a un (`select[multiple]`, `video[controls]`).
+- `@fixed type="checkbox"`, une ligne du commentaire à la place du sélecteur : écrit le 2026-12-08, retiré le 2026-12-09 par Vincent.
+  - Pourquoi il avait été écrit : `[…]` veut dire « toujours » à la racine et « quand » en imbriqué (Vincent a lu `input[disabled][data-component]` comme « le style d'un champ désactivé ») ; la racine n'avait plus qu'une forme.
+  - Pourquoi il est retiré : il ne tenait que par un lecteur. Le lecteur React écrivait l'attribut sur chaque instance ; en HTML + CSS seuls, plus rien ne le faisait respecter (`<input type="text" data-component="Checkbox">` recevait le style). Dans le sélecteur, c'est le CSS écrit qui le fait, sans outil.
+  - L'ambiguïté « toujours / quand » revient avec le sélecteur. Acceptée.
+  - Évoqué par Vincent, pas tranché : garder `@fixed` et laisser `kachi css` écrire le sélecteur complet dans la feuille générée. Avis de Claude : non. La feuille générée ne serait plus le CSS écrit (aujourd'hui `kachi css` ne fait que ranger les fichiers en couches), et un fichier de composant chargé tel quel perdrait le filtre : la garantie dépendrait encore d'un outil.
+  - Écarté aussi ces jours-là : la même chose en imbriqué sans tag (`input[data-component="X"] { &[type="checkbox"] { … } }`, kachi ne distinguerait pas « toujours » de « quand ») ; `@attr type="checkbox"` (un tag, deux sens).
+- Le filtre a un raté connu : `<input data-component="TextField">` sans `type` est un champ texte valide, et n'a aucun style.
+- Pas vérifié : un `&[type="text"]` imbriqué alors que le sélecteur fixe `type="checkbox"` (un style qui ne s'applique jamais). kachi connaît la valeur et pourrait le refuser sans table HTML ; proposé à Vincent, pas demandé.
+- `id`, `class`, `on…` fixes : acceptés (jig les refusait). Penchant de Claude : les laisser, c'est de la bonne pratique HTML et pas une incohérence (condition 5) ; un lecteur refuse ce qu'il ne sait pas écrire. Pas tranché par Vincent.
+- Attribut sans valeur (`input[disabled]`, `select[multiple]`) : refusé, avec un message peu clair (« not an element and its component »). `[multiple=""]` ne le remplace pas : React lit une chaîne vide comme « faux » pour un attribut booléen. Une valeur vide (`img[alt=""]`) est acceptée. Pas de cas réel dans l'exemple (condition 1) : reste à décider.
 - Dans l'exemple : huit composants (`type`, `role`, `aria-valuemin`, `aria-valuemax`).
 
 ## Le mapper tsc : écrit, puis écarté (2026-12-07)
