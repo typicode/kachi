@@ -14,7 +14,9 @@ Each component is one CSS file. A comment declares what it accepts, the CSS styl
  */
 span[data-component="badge"] {
   padding: var(--space-sm);
+  &[data-tone="info"] { color: var(--color-info); }
   &[data-tone="danger"] { color: var(--color-danger); }
+  &[data-strong] { font-weight: bold; }
 }
 ```
 

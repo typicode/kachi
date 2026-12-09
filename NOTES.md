@@ -545,6 +545,14 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - `example/design` : les 27 fichiers renommés (`git mv`, en deux temps : un changement de majuscules seul n'est pas un renommage sur le disque d'un Mac). Le texte des descriptions dit encore « A tab of a TabList » : c'est de la prose, laissée.
 - Coût accepté : `DatePicker` est aussi le nom qu'on donne au composant hors du code ; le CSS écrit maintenant `date-picker`.
 
+## Review du 2026-12-09, après le pas 61 : quatre défauts corrigés (pas 62)
+
+- `wrong-name` : pour `components/Card.css` avec `data-component="card"`, le `fix` proposait d'écrire `[data-component="Card"]`, qui n'est plus un nom. Quand le nom du fichier n'en est pas un, le `fix` dit seulement de renommer le fichier. Introduit au pas 61.
+- Un composant `object` cassait `design.ts` : sa fonction s'appelle `Object` et masque le global, que `handlers` appelait (`Object.fromEntries`). `handlers` est maintenant écrit sans aucun global (une boucle `for … in`, et `{ [name: string]: unknown }` au lieu de `Record`). Existait avant le pas 61 (`Object.css`). `date`, `handlers` comme noms de composants passaient déjà. Une vue qui importe `Date` ou `Map` de `design.ts` masque le global chez elle : c'est visible dans son fichier, laissé.
+- Le premier exemple du README ne passait pas `kachi check` (`info` et `data-strong` sans style). Deux lignes de CSS ajoutées ; vérifié avec kachi.
+- Le tri des composants (`page` avant `page-title`) n'avait pas de test, et il y avait deux tris dont un seul corrigé d'abord. Un test dans `sources.rs`.
+- Pas fait, à décider : un `textarea` avec `@content` reçoit `children` et `value` ; tsc l'accepte, React avertit. Le lecteur pourrait refuser `@content` sur un `textarea`.
+
 ## Le mapper tsc : écrit, puis écarté (2026-12-07)
 
 - Décision de Vincent : au plus simple pour sortir kachi. On reste sur `design.ts` écrit par le plugin Vite ; pas de mapper dans le dépôt.
