@@ -3,7 +3,7 @@
  *
  * @content text
  */
-h1[data-component="PageTitle"] {
+h1[data-component="page-title"] {
   margin: 0;
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-strong);

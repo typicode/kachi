@@ -1,7 +1,7 @@
 /**
  * A list of items, one below the other.
  */
-ul[data-component="List"] {
+ul[data-component="list"] {
   margin: 0;
   padding-inline-start: var(--space-lg);
   display: grid;

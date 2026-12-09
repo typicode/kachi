@@ -5,7 +5,7 @@
  *
  * @content
  */
-div[role="tab"][data-component="Tab"] {
+div[role="tab"][data-component="tab"] {
   padding: var(--space-sm) var(--space-md);
   border-block-end: 2px solid transparent;
   cursor: default;

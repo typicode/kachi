@@ -2,7 +2,7 @@
  * A badge with two mistakes.
  * @attr data-tone info|danger
  */
-span[data-component="Badge"] {
+span[data-component="badge"] {
   gap: var(--space-sm);
   &[data-tone="info"] { gap: 0; }
 }

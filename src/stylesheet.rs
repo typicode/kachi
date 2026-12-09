@@ -36,19 +36,19 @@ mod tests {
             base: Some("body {\n  margin: 0;\n}\n".to_string()),
             components: vec![
                 ComponentFile {
-                    file: "components/Badge.css".to_string(),
-                    source: "span[data-component=\"Badge\"] {\n  gap: 0;\n}\n".to_string(),
+                    file: "components/badge.css".to_string(),
+                    source: "span[data-component=\"badge\"] {\n  gap: 0;\n}\n".to_string(),
                 },
                 ComponentFile {
-                    file: "components/Card.css".to_string(),
-                    source: "section[data-component=\"Card\"] {\n  gap: 0;\n}\n".to_string(),
+                    file: "components/card.css".to_string(),
+                    source: "section[data-component=\"card\"] {\n  gap: 0;\n}\n".to_string(),
                 },
             ],
         };
         let out = write_stylesheet(&sources);
         assert_eq!(
             out,
-            "/* Written by kachi from the design system: do not edit. */\n@layer kachi.tokens, kachi.base, kachi.components;\n\n@layer kachi.tokens {\n:root {\n  --space-sm: 8px;\n}\n}\n\n@layer kachi.base {\nbody {\n  margin: 0;\n}\n}\n\n@layer kachi.components {\nspan[data-component=\"Badge\"] {\n  gap: 0;\n}\nsection[data-component=\"Card\"] {\n  gap: 0;\n}\n}\n"
+            "/* Written by kachi from the design system: do not edit. */\n@layer kachi.tokens, kachi.base, kachi.components;\n\n@layer kachi.tokens {\n:root {\n  --space-sm: 8px;\n}\n}\n\n@layer kachi.base {\nbody {\n  margin: 0;\n}\n}\n\n@layer kachi.components {\nspan[data-component=\"badge\"] {\n  gap: 0;\n}\nsection[data-component=\"card\"] {\n  gap: 0;\n}\n}\n"
         );
     }
 }

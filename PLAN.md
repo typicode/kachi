@@ -113,7 +113,7 @@ au lieu d'un fichier à lui avec `@host`. Le pourquoi est dans NOTES.
 
 ## Phase 6d : uniformiser le langage
 
-Revue du langage du 2026-12-09 : rien n'est publié, tout peut changer. Douze changements, du plus simple
+Revue du langage du 2026-12-09 : rien n'est publié, tout peut changer. Treize changements, du plus simple
 au plus gros.
 
 - [x] 49. `@event` est retiré : kachi n'y vérifiait rien. Plus d'`events` dans le JSON ; le lecteur React donne à chaque composant et à chaque pièce les gestionnaires de son élément (`Handlers<"button">`), et refuse une prop nommée comme un gestionnaire (`onTop`). Rust : seulement du code en moins.
@@ -128,6 +128,7 @@ au plus gros.
 - [x] 58. Le lecteur React donne `value` et `defaultValue` à tout `select` et `textarea`, sans rien déclarer : ce n'est pas un attribut HTML. `@attr value` y est refusé par le lecteur. Vérifié sur React 19.3.1, react.dev et MDN.
 - [x] 59. Les noms partagés sortent du Rust : kachi ne refuse plus que le même attribut, le même var ou la même place déclarés deux fois. Deux props du même nom (`data-title` et `title`, un attribut et une place) sont refusées par le lecteur React, qui le faisait déjà. `src/` ne sait plus rien d'un lecteur.
 - [x] 60. L'élément est nommé comme un attribut du navigateur : `foreignObject` et `clipPath` passent, `DIV` reste refusé.
+- [x] 61. Le nom d'un composant s'écrit comme le HTML : `data-component="date-picker"` dans `components/date-picker.css`. Une seule règle de nom (`is_name`). Le lecteur React écrit `DatePicker` ; les 27 fichiers de l'exemple sont renommés.
 
 ## Phase 7 : plus tard
 

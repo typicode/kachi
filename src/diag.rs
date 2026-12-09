@@ -65,10 +65,10 @@ mod tests {
 
     #[test]
     fn an_error_is_three_lines() {
-        let diag = Diag::new("components/Badge.css", 3, "unstyled", "no style for info", "add one");
+        let diag = Diag::new("components/badge.css", 3, "unstyled", "no style for info", "add one");
         assert_eq!(
             diag.render(false),
-            "components/Badge.css:3\n  error  no style for info  [unstyled]\n  fix    add one"
+            "components/badge.css:3\n  error  no style for info  [unstyled]\n  fix    add one"
         );
     }
 

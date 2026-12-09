@@ -31,7 +31,7 @@ test("writes nothing when the React reader refuses the design system", () => {
   const design = mkdtempSync(join(tmpdir(), "kachi-"));
   mkdirSync(join(design, "components"));
   writeFileSync(join(design, "tokens.css"), ":root {\n}\n");
-  writeFileSync(join(design, "components", "Box.css"), "/**\n * @attr key string\n */\ndiv[data-component=\"Box\"] {\n}\n");
+  writeFileSync(join(design, "components", "box.css"), "/**\n * @attr key string\n */\ndiv[data-component=\"box\"] {\n}\n");
   const out = mkdtempSync(join(tmpdir(), "kachi-"));
   assert.throws(() => generate({ design, out }), /key is a prop React keeps for itself/);
   assert.throws(() => readFileSync(join(out, "design.css")), /ENOENT/);

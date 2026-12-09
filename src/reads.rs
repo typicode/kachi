@@ -66,21 +66,21 @@ mod tests {
     use crate::component::parse_component;
     use crate::tokens::parse_tokens;
 
-    // the errors of components/Card.css about its var(), from what its file holds beside the comment
+    // the errors of components/card.css about its var(), from what its file holds beside the comment
     fn check(css: &str) -> Vec<Diag> {
         let mut diags = Vec::new();
         let tokens = parse_tokens(
             ":root {\n  /** @for padding, gap */\n  --space-sm: 8px;\n  --space-md: 12px;\n  /** @for color */\n  --color-fg: black;\n}\n",
             &mut diags,
         );
-        let component = parse_component("components/Card.css", css, &mut diags);
+        let component = parse_component("components/card.css", css, &mut diags);
         assert_eq!(diags.len(), 0);
         check_reads(&component, &tokens, &mut diags);
         diags
     }
 
     fn rule(declarations: &str) -> String {
-        format!("section[data-component=\"Card\"] {{\n  {declarations}\n}}\n")
+        format!("section[data-component=\"card\"] {{\n  {declarations}\n}}\n")
     }
 
     #[test]

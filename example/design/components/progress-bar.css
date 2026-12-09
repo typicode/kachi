@@ -5,7 +5,7 @@
  * @attr aria-valuenow number - The same value as progress, from 0 to 100, for assistive technology.
  * @attr aria-label string - What the bar measures.
  */
-div[role="progressbar"][aria-valuemin="0"][aria-valuemax="100"][data-component="ProgressBar"] {
+div[role="progressbar"][aria-valuemin="0"][aria-valuemax="100"][data-component="progress-bar"] {
   block-size: 6px;
   border-radius: var(--radius-sm);
   background: linear-gradient(to right, var(--color-accent) calc(var(--progress) * 1%), var(--color-border) 0);

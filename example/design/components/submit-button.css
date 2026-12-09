@@ -3,7 +3,7 @@
  *
  * @content text
  */
-button[type="submit"][data-component="SubmitButton"] {
+button[type="submit"][data-component="submit-button"] {
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-sm);
   color: var(--color-on-accent);

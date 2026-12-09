@@ -124,17 +124,17 @@ pub struct Read {
 // what kachi understood of a component's file
 #[derive(Serialize)]
 pub struct Component {
-    // Badge; a part has no name, only the slot it fills: nothing is written in the JSON
+    // badge; a part has no name, only the slot it fills: nothing is written in the JSON
     #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
-    // how the errors call it: Badge, and for a part what the file writes, header of Card; not in the JSON
+    // how the errors call it: badge, and for a part what the file writes, header of card; not in the JSON
     #[serde(skip)]
     pub label: String,
-    // its name in the design system: components/Badge.css
+    // its name in the design system: components/badge.css
     pub file: String,
     // the HTML element it renders: span
     pub element: String,
-    // input[type="checkbox"][data-component="Checkbox"]: type is fixed
+    // input[type="checkbox"][data-component="checkbox"]: type is fixed
     pub fixed: Vec<Fixed>,
     // the text before the first tag
     pub description: String,
@@ -211,7 +211,7 @@ fn split_optional(name: &str) -> (&str, bool) {
     }
 }
 
-// data-tone, aria-label, max-width: what an attribute, a var or a place can be called,
+// data-tone, aria-label, max-width, date-picker: what an attribute, a var, a place or a component can be called,
 // as HTML writes it: lowercase letters and digits, in words joined by hyphens
 // capitals: an attribute of the browser keeps its spelling, and SVG has some: viewBox
 pub fn is_name(word: &str, capitals: bool) -> bool {
@@ -219,13 +219,6 @@ pub fn is_name(word: &str, capitals: bool) -> bool {
     // it starts with a letter, and no word is empty: not 2x, -tone, tone-, full--width
     word.starts_with(|first: char| first.is_ascii_lowercase())
         && word.split('-').all(|part| !part.is_empty() && part.chars().all(letter))
-}
-
-// Card, CardHeader: what a component can be called
-pub fn is_component_name(word: &str) -> bool {
-    let mut letters = word.chars();
-    letters.next().is_some_and(|first| first.is_ascii_uppercase())
-        && letters.all(|letter| letter.is_ascii_alphanumeric())
 }
 
 // an error on a line of the doc comment
@@ -526,7 +519,7 @@ pub fn read_comment(file: &str, lines: Vec<DocLine>, component: &mut Component, 
 
 // the errors found on the way are added to diags
 pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Component {
-    // components/Badge.css -> Badge
+    // components/badge.css -> badge
     let name = file.trim_start_matches("components/").trim_end_matches(".css");
     let mut component = Component::new(name, file);
     // a file whose CSS is not well formed gives that error and nothing else
@@ -564,16 +557,16 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
 mod tests {
     use super::*;
 
-    // the component of components/Card.css and the codes of the errors found while reading it
+    // the component of components/card.css and the codes of the errors found while reading it
     fn parse_file(src: &str) -> (Component, Vec<&'static str>) {
         let mut diags = Vec::new();
-        let component = parse_component("components/Card.css", src, &mut diags);
+        let component = parse_component("components/card.css", src, &mut diags);
         (component, diags.iter().map(|diag| diag.code).collect())
     }
 
-    // the same, from the doc comment alone: the rule of Card is added after it
+    // the same, from the doc comment alone: the rule of card is added after it
     fn parse(doc: &str) -> (Component, Vec<&'static str>) {
-        parse_file(&format!("{doc}section[data-component=\"Card\"] {{\n}}\n"))
+        parse_file(&format!("{doc}section[data-component=\"card\"] {{\n}}\n"))
     }
 
     #[test]
@@ -594,7 +587,7 @@ mod tests {
         let src = "/**\n * A card.\n *\n * @attr data-tone info|danger - The severity.\n * @attr data-size? sm|lg\n * @attr data-strong boolean - Draws the eye.\n */\n";
         let (component, codes) = parse(src);
         assert_eq!(codes.len(), 0);
-        assert_eq!(component.name, "Card");
+        assert_eq!(component.name, "card");
         assert_eq!(component.attrs.len(), 3);
         assert_eq!(component.attrs[0].name, "data-tone");
         assert_eq!(component.attrs[0].optional, false);
@@ -648,7 +641,7 @@ mod tests {
     #[test]
     fn reports_an_attr_type_kachi_does_not_know() {
         let mut diags = Vec::new();
-        parse_component("components/Card.css", "/**\n * @attr key strnig\n * @attr mode eager\n */\nsection[data-component=\"Card\"] {\n}\n", &mut diags);
+        parse_component("components/card.css", "/**\n * @attr key strnig\n * @attr mode eager\n */\nsection[data-component=\"card\"] {\n}\n", &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
         assert_eq!(codes, ["tag-syntax"; 2]);
         assert_eq!(diags[0].message, "@attr key strnig: strnig is not a type");
@@ -695,9 +688,9 @@ mod tests {
         // what @slot says in the comment of a part: (how many, line of @slot)
         let read = |tags: &str| {
             let mut diags = Vec::new();
-            let mut part = Component::new("CardBodies", "components/Card.css");
+            let mut part = Component::new("card-bodies", "components/card.css");
             let lines = doc_lines(&format!("*\n{tags}\n "), 7).unwrap();
-            read_comment("components/Card.css", lines, &mut part, &mut diags);
+            read_comment("components/card.css", lines, &mut part, &mut diags);
             assert_eq!(diags.len(), 0);
             (part.slot_arity, part.slot_line)
         };
@@ -711,9 +704,9 @@ mod tests {
     fn reports_a_slot_line_kachi_cannot_read() {
         let codes = |tags: &str| {
             let mut diags = Vec::new();
-            let mut part = Component::new("CardBodies", "components/Card.css");
+            let mut part = Component::new("card-bodies", "components/card.css");
             let lines = doc_lines(&format!("*\n{tags}\n "), 1).unwrap();
-            read_comment("components/Card.css", lines, &mut part, &mut diags);
+            read_comment("components/card.css", lines, &mut part, &mut diags);
             diags.iter().map(|diag| diag.code).collect::<Vec<_>>()
         };
         // the name of the slot is in the selector, not here
@@ -746,8 +739,8 @@ mod tests {
     #[test]
     fn reports_content_written_twice() {
         let mut diags = Vec::new();
-        let src = "/**\n * @content\n * @content text\n */\nh2[data-component=\"CardHeader\"] {\n}\n";
-        let component = parse_component("components/CardHeader.css", src, &mut diags);
+        let src = "/**\n * @content\n * @content text\n */\nh2[data-component=\"card-header\"] {\n}\n";
+        let component = parse_component("components/card-header.css", src, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
         assert_eq!(codes, ["duplicate"]);
         assert_eq!(diags[0].message, "@content text: @content is already written line 2");
@@ -768,9 +761,9 @@ mod tests {
 
     #[test]
     fn reports_text_without_a_hyphen() {
-        let src = "/**\n * @attr data-tone info | danger\n * @attr data-strong boolean Draws the eye.\n * @attr value string number\n * @slot header The title.\n * @content The content.\n * @attr data-wide boolean -\n */\nsection[data-component=\"Card\"] {\n}\n";
+        let src = "/**\n * @attr data-tone info | danger\n * @attr data-strong boolean Draws the eye.\n * @attr value string number\n * @slot header The title.\n * @content The content.\n * @attr data-wide boolean -\n */\nsection[data-component=\"card\"] {\n}\n";
         let mut diags = Vec::new();
-        let component = parse_component("components/Card.css", src, &mut diags);
+        let component = parse_component("components/card.css", src, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
         assert_eq!(codes, ["tag-syntax"; 6]);
         assert_eq!(
@@ -794,9 +787,9 @@ mod tests {
 
     #[test]
     fn reports_a_name_declared_twice() {
-        let src = "/**\n * @attr data-size sm|lg\n * @attr size number\n * @attr data-size boolean\n * @var size number\n * @var size? number\n */\nsection[data-component=\"Card\"] {\n}\n";
+        let src = "/**\n * @attr data-size sm|lg\n * @attr size number\n * @attr data-size boolean\n * @var size number\n * @var size? number\n */\nsection[data-component=\"card\"] {\n}\n";
         let mut diags = Vec::new();
-        let component = parse_component("components/Card.css", src, &mut diags);
+        let component = parse_component("components/card.css", src, &mut diags);
         // the same attribute twice, the same var twice
         let errors: Vec<(&str, usize)> = diags.iter().map(|diag| (diag.code, diag.line)).collect();
         assert_eq!(errors, [("duplicate", 4), ("duplicate", 6)]);
@@ -808,12 +801,12 @@ mod tests {
 
     #[test]
     fn reports_an_unknown_tag() {
-        let src = "/**\n * A badge.\n * @atr data-tone info|danger\n * @something\n */\nspan[data-component=\"Badge\"] {\n}\n";
+        let src = "/**\n * A badge.\n * @atr data-tone info|danger\n * @something\n */\nspan[data-component=\"badge\"] {\n}\n";
         let mut diags = Vec::new();
-        parse_component("components/Badge.css", src, &mut diags);
+        parse_component("components/badge.css", src, &mut diags);
         assert_eq!(diags.len(), 2);
         assert_eq!(diags[0].code, "unknown-tag");
-        assert_eq!(diags[0].file, "components/Badge.css");
+        assert_eq!(diags[0].file, "components/badge.css");
         assert_eq!(diags[0].line, 3);
         assert_eq!(diags[0].message, "@atr: unknown tag");
         assert!(diags[0].fix.starts_with("did you mean @attr?"));
@@ -855,9 +848,9 @@ mod tests {
         assert_eq!(component.attrs[0].doc, "");
         // @slot takes no text: said once
         let mut diags = Vec::new();
-        let mut part = Component::new("", "components/Card.css");
+        let mut part = Component::new("", "components/card.css");
         let lines = doc_lines("*\n * A title.\n * @slot optional\n * Can be left out,\n * really.\n ", 1).unwrap();
-        read_comment("components/Card.css", lines, &mut part, &mut diags);
+        read_comment("components/card.css", lines, &mut part, &mut diags);
         let errors: Vec<(&str, usize)> = diags.iter().map(|diag| (diag.code, diag.line)).collect();
         assert_eq!(errors, [("tag-syntax", 4)]);
         assert_eq!(diags[0].message, "Can be left out,: text under @slot");
@@ -870,7 +863,7 @@ mod tests {
         assert_eq!(component.description, "A card.");
         assert_eq!(component.attrs.len(), 1);
         // a /** inside a string or inside a rule is not the file's doc comment
-        let (component, codes) = parse_file("section[data-component=\"Card\"] {\n  content: \"/** @attr fake boolean */\";\n  /** @attr inner boolean */\n}\n");
+        let (component, codes) = parse_file("section[data-component=\"card\"] {\n  content: \"/** @attr fake boolean */\";\n  /** @attr inner boolean */\n}\n");
         assert_eq!(codes.len(), 0);
         assert_eq!(component.attrs.len(), 0);
     }

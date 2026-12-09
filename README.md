@@ -12,7 +12,7 @@ Each component is one CSS file. A comment declares what it accepts, the CSS styl
  * @attr data-tone info|danger
  * @attr data-strong boolean
  */
-span[data-component="Badge"] {
+span[data-component="badge"] {
   padding: var(--space-sm);
   &[data-tone="danger"] { color: var(--color-danger); }
 }
@@ -21,7 +21,7 @@ span[data-component="Badge"] {
 A part is a component nested in the rule of its host. Its selector names the slot it fills:
 
 ```css
-section[data-component="Card"] {
+section[data-component="card"] {
   border: 1px solid var(--color-border);
 
   /**
@@ -39,7 +39,7 @@ section[data-component="Card"] {
 ```
 
 ```html
-<section data-component="Card">
+<section data-component="card">
   <h2 data-slot="header">Invoice 42</h2>
   <div data-slot="bodies">Paid.</div>
 </section>
@@ -105,16 +105,16 @@ value, for instance. The text before the first tag describes the component.
 
 - The CSS is well formed: nothing left open, nothing that is neither a declaration nor a rule. One such error per file;
   when `tokens.css` cannot be read, it is the only error: nothing can be checked without the tokens.
-- A component's CSS is one rule, written `element[data-component="Name"]`, with the name of its
-  file. An attribute before `data-component` is fixed: `input[type="checkbox"][data-component="Checkbox"]`,
-  or with no value, `select[multiple][data-component="MultiSelect"]`.
+- A component's CSS is one rule, written `element[data-component="name"]`, with the name of its
+  file. An attribute before `data-component` is fixed: `input[type="checkbox"][data-component="checkbox"]`,
+  or with no value, `select[multiple][data-component="multi-select"]`.
   Only `@keyframes`, `@property` and `@font-face` go beside the rule.
 - A rule nested in it is about the same element: `&[data-tone="info"]`, `&[data-strong]`,
   `&:not([data-tone])`, `&:hover`, `&::before`, several separated by commas. No class.
 - Or it is a part, written `& > element[data-slot="name"]`: a component like the others, checked as
   one, with its doc comment right above it and parts of its own. It is declared in the rule itself,
   not in `&:hover { … }` or a `@media`. The name of a slot is its host's own: `header` can be a slot
-  of `Card` and of `Dialog`.
+  of `card` and of `dialog`.
 - A part in a state of its host is written after it, the state before the `>`:
   `&[data-tone="danger"] > h2[data-slot="header"]`. The state is checked as the host's, what
   the rule holds as the part's. Nothing else reaches another element.
@@ -140,10 +140,10 @@ value, for instance. The text before the first tag describes the component.
   "did you mean".
 - A name is written as HTML writes it, in lowercase with hyphens: `data-tone`, `aria-label`,
   `max-width` for a var, `header-row` for a slot. An element and an attribute of the browser keep
-  their capitals (`foreignObject`, `viewBox`); a component is `DatePicker`.
+  their capitals (`foreignObject`, `viewBox`). A component is named the same way: `date-picker`, in `components/date-picker.css`.
 - An attribute, a var and a slot are each declared once. No `@attr` is `data-slot` or
   `data-component`: kachi reads them.
-- A part has no name of its own, only the slot it fills: `header` of `Card`.
+- A part has no name of its own, only the slot it fills: `header` of `card`.
 - A component takes parts or free content, not both, and writes `@content` once at most.
 - A part is written once. `@slot` is for a part only: the component of a file fills no slot.
 
@@ -154,7 +154,7 @@ value, for instance. The text before the first tag describes the component.
   "version": 1,
   "tokens": [{ "name": "--space-sm", "value": "8px", "properties": ["padding", "gap"], "line": 3 }],
   "components": [{
-    "name": "Card", "file": "components/Card.css", "element": "section", "fixed": [],
+    "name": "card", "file": "components/card.css", "element": "section", "fixed": [],
     "description": "A framed block of content.",
     "attrs": [
       { "name": "data-tone", "optional": false, "type": "info|danger", "doc": "The severity.", "line": 3 },
@@ -192,7 +192,7 @@ the base whatever the selectors weigh. Nothing is written when there is an error
 }
 
 @layer kachi.components {
-  span[data-component="Badge"] { … }
+  span[data-component="badge"] { … }
 }
 ```
 
@@ -225,7 +225,7 @@ export type CardProps = Handlers<"section"> & {
 export function Card(props: CardProps): ReactElement {
   return createElement(
     "section",
-    { ...handlers(props), "data-component": "Card", "data-tone": props.tone, "data-strong": props.strong ? "" : undefined, id: props.id satisfies ComponentProps<"section">["id"] },
+    { ...handlers(props), "data-component": "card", "data-tone": props.tone, "data-strong": props.strong ? "" : undefined, id: props.id satisfies ComponentProps<"section">["id"] },
     props.header && createElement("h2", { ...handlers(props.header), "data-slot": "header" }, props.header.children),
     props.bodies.map((item, index) => createElement("div", { ...handlers(item), "data-slot": "bodies", key: item.key ?? index }, item.children)),
   );
@@ -242,7 +242,7 @@ import { Card } from "./design";
 ```
 
 ```html
-<section data-component="Card" data-tone="info">
+<section data-component="card" data-tone="info">
   <h2 data-slot="header">Invoice 42</h2>
   <div data-slot="bodies">Paid.</div>
 </section>
@@ -251,6 +251,8 @@ import { Card } from "./design";
 An item of a slot that takes several can have a `key`, for a list that changes:
 `rows: tickets.map((ticket) => ({ key: ticket.id, cells: […] }))`. Without it, its place is the key.
 
+A component is named as React names one: `date-picker` is `DatePicker`. Two that get the same name
+(`col-2` and `col2`) are refused.
 A component and each of its parts take the handlers of their element (`onClick`, `onChange`), typed
 as React types them: nothing to declare. A
 `@var progress number` is a `progress` prop, written as `style={{ "--progress": 40 }}`.

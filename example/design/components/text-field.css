@@ -7,7 +7,7 @@
  * @attr aria-describedby? string
  * @attr aria-invalid? true|false
  */
-input[type="text"][data-component="TextField"] {
+input[type="text"][data-component="text-field"] {
   padding: var(--space-sm);
   color: var(--color-fg);
   background: var(--color-bg);

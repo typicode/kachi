@@ -8,7 +8,7 @@
  *
  * @content
  */
-div[data-component="Grid"] {
+div[data-component="grid"] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(var(--size-column), 100%), 1fr));
 

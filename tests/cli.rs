@@ -34,7 +34,7 @@ fn writes_the_example_as_json() {
     assert!(!model["tokens"].as_array().expect("tokens").is_empty());
     // a component a reader needs whole: its element, and its attribute as the HTML writes it
     let components = model["components"].as_array().expect("components");
-    let badge = components.iter().find(|component| component["name"] == "Badge").expect("Badge");
+    let badge = components.iter().find(|component| component["name"] == "badge").expect("badge");
     assert_eq!(badge["element"], "span");
     assert_eq!(badge["attrs"][0]["name"], "data-tone");
 }
@@ -49,7 +49,7 @@ fn writes_the_example_as_one_stylesheet() {
     let base = stdout.find("@layer kachi.base {").expect("the base's layer");
     let components = stdout.find("@layer kachi.components {").expect("the components' layer");
     let token = stdout.find("--space-sm:").expect("a token");
-    let badge = stdout.find("span[data-component=\"Badge\"]").expect("a component");
+    let badge = stdout.find("span[data-component=\"badge\"]").expect("a component");
     assert!(tokens < token && token < base && base < components && components < badge);
 }
 
@@ -62,7 +62,7 @@ fn reports_the_errors_of_a_design_system_and_writes_nothing() {
         assert_eq!(stdout, "");
         // not a terminal: no colors
         assert!(stderr.contains("tokens.css:2\n  error  --color-fg: no @for, so kachi cannot tell where it goes  [token-without-for]\n"));
-        assert!(stderr.contains("components/Badge.css:3\n  error  @attr data-tone: no style for danger  [unstyled]\n"));
+        assert!(stderr.contains("components/badge.css:3\n  error  @attr data-tone: no style for danger  [unstyled]\n"));
         assert!(stderr.ends_with("2 errors\n"));
     }
 }

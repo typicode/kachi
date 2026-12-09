@@ -530,9 +530,20 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Maintenant : le Rust ne refuse que la même chose déclarée deux fois (le même attribut, le même var, la même place). `Component.names` et le paramètre `taken` sont partis ; `check_name` reçoit la ligne de la première déclaration (`Option<usize>`).
 - Le lecteur React refusait déjà deux props du même nom (`checkProps`) : rien à y ajouter, sauf des tests. Message : `components/Card.css:3: title is the name of two props; rename one`.
 - Ce que ça coûte : l'erreur vient du lecteur, donc de `kachi json | react.mjs` ou du plugin Vite, plus de `kachi check`. Un design system peut passer `check` et être refusé par un lecteur.
-- Reste mineur, laissé : les champs du JSON en camelCase (`contentDoc`).
+- Reste mineur, laissé : les champs du JSON en camelCase (`contentDoc`). Le nom d'un composant en PascalCase en était un autre, réglé au pas 61.
 - L'élément (pas 60) : il devait être tout en minuscules, raison notée à l'époque : le lecteur React. La règle bloquait `foreignObject`, `clipPath`, les vrais noms du SVG, qui est sensible à la casse. Maintenant la règle d'un attribut du navigateur (`is_name(…, true)`) : une minuscule, puis lettres, chiffres, tirets, majuscules permises. `DIV` reste refusé. Rien à changer dans le lecteur React.
 - Limite : il n'y a qu'un lecteur. L'indépendance ne sera prouvée qu'avec un deuxième.
+
+## Le nom d'un composant (pas 61, décidé avec Vincent le 2026-12-09)
+
+- Avant : `span[data-component="Badge"]` dans `components/Badge.css`, une majuscule puis des lettres et des chiffres (`DatePicker`). Maintenant : `span[data-component="badge"]` dans `components/badge.css`, et `date-picker` dans `components/date-picker.css`.
+- Les sections d'avant écrivent encore `Card`, `CardHeader`, `components/Card.css` : lire `card`, `components/card.css`. Les erreurs disent `header of card`.
+- Pourquoi : c'était le dernier nom du langage qui ne s'écrivait pas comme le HTML. La majuscule vient des frameworks (JSX l'impose, Vue et Svelte la recommandent), pas du HTML, qui ne demande rien à la valeur d'un attribut. Suite du pas 52 et de « kachi ne connaît pas sa cible ».
+- Une seule règle de nom pour tout : `is_name`. `is_component_name` est parti. `Card`, `date_picker` : `invalid-name`. Un fichier `components/Card.css` ne peut donc plus être juste : `wrong-name` dit de le renommer.
+- Lecteur React : `pascal()` écrit `DatePicker` et `DatePickerProps` depuis `date-picker` ; le HTML garde `data-component="date-picker"`. Deux composants qui donnent le même nom (`col-2` et `col2`) sont refusés par le lecteur.
+- Ordre des composants : par nom, sans le `.css` (`page` avant `page-title` ; avec l'extension, le tiret passait avant le point). `design.ts` de l'exemple garde le même ordre qu'avant.
+- `example/design` : les 27 fichiers renommés (`git mv`, en deux temps : un changement de majuscules seul n'est pas un renommage sur le disque d'un Mac). Le texte des descriptions dit encore « A tab of a TabList » : c'est de la prose, laissée.
+- Coût accepté : `DatePicker` est aussi le nom qu'on donne au composant hors du code ; le CSS écrit maintenant `date-picker`.
 
 ## Le mapper tsc : écrit, puis écarté (2026-12-07)
 

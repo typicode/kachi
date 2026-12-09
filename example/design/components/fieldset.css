@@ -1,7 +1,7 @@
 /**
  * A group of choices, like radio buttons, with its name.
  */
-fieldset[data-component="Fieldset"] {
+fieldset[data-component="fieldset"] {
   margin: 0;
   padding: var(--space-sm);
   display: grid;

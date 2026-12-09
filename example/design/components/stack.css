@@ -8,7 +8,7 @@
  *
  * @content
  */
-div[data-component="Stack"] {
+div[data-component="stack"] {
   display: grid;
 
   &[data-gap="xs"] {

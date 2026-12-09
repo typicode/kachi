@@ -5,7 +5,7 @@
  *
  * @content
  */
-p[data-component="Alert"] {
+p[data-component="alert"] {
   margin: 0;
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-sm);

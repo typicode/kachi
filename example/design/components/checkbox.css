@@ -3,7 +3,7 @@
  *
  * @attr checked boolean
  */
-input[type="checkbox"][data-component="Checkbox"] {
+input[type="checkbox"][data-component="checkbox"] {
   /* eslint-disable-next-line css/use-baseline -- not in Chrome Android yet; elsewhere the browser's accent */
   accent-color: var(--color-accent);
 

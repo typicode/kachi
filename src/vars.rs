@@ -40,12 +40,12 @@ mod tests {
     use crate::component::parse_component;
     use crate::tokens::parse_tokens;
 
-    // the codes of the errors of a ProgressBar with this doc line and this CSS after its rule
+    // the codes of the errors of a progress-bar with this doc line and this CSS after its rule
     fn codes(tag: &str, rule: &str, after: &str) -> Vec<&'static str> {
         let mut diags = Vec::new();
         let tokens = parse_tokens(":root {\n  /** @for gap */\n  --space-sm: 8px;\n}\n", &mut diags);
-        let src = format!("/**\n * {tag}\n */\ndiv[data-component=\"ProgressBar\"] {{\n  {rule}\n}}\n{after}\n");
-        let component = parse_component("components/ProgressBar.css", &src, &mut diags);
+        let src = format!("/**\n * {tag}\n */\ndiv[data-component=\"progress-bar\"] {{\n  {rule}\n}}\n{after}\n");
+        let component = parse_component("components/progress-bar.css", &src, &mut diags);
         assert_eq!(diags.len(), 0);
         check_vars(&component, &tokens, &mut diags);
         diags.iter().map(|diag| diag.code).collect()

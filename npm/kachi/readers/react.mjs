@@ -28,6 +28,9 @@ function attrType(type) {
 // a name of the design system as a prop: header-row -> headerRow
 const camel = (name) => name.replace(/-([a-z0-9])/g, (_, letter) => letter.toUpperCase());
 
+// a component as React names it: date-picker -> DatePicker
+const pascal = (name) => name.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join("");
+
 // data-tone, data-full-width: the component's own attributes
 const isData = (attr) => attr.name.startsWith("data-");
 
@@ -183,7 +186,7 @@ function propsType(component, indent, short) {
 }
 
 function componentType(component) {
-  return `${docComment(component.description)}export type ${component.name}Props = ${propsType(component, "", false)};\n`;
+  return `${docComment(component.description)}export type ${pascal(component.name)}Props = ${propsType(component, "", false)};\n`;
 }
 
 // createElement(…) for a component, or for a part of one
@@ -233,7 +236,7 @@ function element(component, from, part, depth, indent) {
 
 function componentFunction(component) {
   const head = `${docComment(component.description)}export function`;
-  return `${head} ${component.name}(props: ${component.name}Props): ReactElement {\n  return ${element(component, "props", undefined, 0, "  ")};\n}\n`;
+  return `${head} ${pascal(component.name)}(props: ${pascal(component.name)}Props): ReactElement {\n  return ${element(component, "props", undefined, 0, "  ")};\n}\n`;
 }
 
 // a component, then its parts and theirs: what the file imports depends on all of them
@@ -248,6 +251,15 @@ export function react(model) {
   }
   const header = "// Written by kachi from the design system: do not edit.\n";
   if (model.components.length === 0) return header;
+  // col-2 and col2 are two components for HTML, and one name here
+  const named = new Map();
+  for (const component of model.components) {
+    const name = pascal(component.name);
+    if (named.has(name)) {
+      throw new Error(`${component.file}: ${name} is the name of two components, this one and ${named.get(name)}; rename one`);
+    }
+    named.set(name, component.file);
+  }
   const all = model.components.flatMap((component) => withParts(component));
   // only what is used is imported: an unused import is an error under noUnusedLocals
   const some = (test) => all.some(test);

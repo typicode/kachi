@@ -5,7 +5,7 @@
  *
  * @content text
  */
-a[data-component="Link"] {
+a[data-component="link"] {
   color: var(--color-accent);
   text-underline-offset: 2px;
 
