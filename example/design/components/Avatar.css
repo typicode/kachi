@@ -3,8 +3,6 @@
  *
  * @attr src string
  * @attr alt string
- *
- * @example <img data-component="Avatar" src="https://example.com/ada.png" alt="Ada Lovelace">
  */
 img[data-component="Avatar"] {
   box-sizing: border-box;

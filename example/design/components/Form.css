@@ -4,11 +4,6 @@
  * @attr action? string
  *
  * @content
- *
- * @example
- *   <form data-component="Form" action="/save">
- *     <button data-component="SubmitButton">Create</button>
- *   </form>
  */
 form[data-component="Form"] {
   display: grid;

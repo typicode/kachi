@@ -1,12 +1,5 @@
 /**
  * A box that groups a header, one or more bodies and a footer.
- *
- * @example
- *   <section data-component="Card">
- *     <h2 data-slot="header">Ada Lovelace</h2>
- *     <div data-slot="bodies"><p>ada@example.com</p></div>
- *     <footer data-slot="footer"><button data-component="Button" data-kind="ghost">Open</button></footer>
- *   </section>
  */
 section[data-component="Card"] {
   color: var(--color-fg);

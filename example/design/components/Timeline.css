@@ -1,11 +1,5 @@
 /**
  * Events in order, one per item.
- *
- * @example
- *   <ol data-component="Timeline">
- *     <li data-slot="items"><p>Created</p></li>
- *     <li data-slot="items"><p>Updated</p></li>
- *   </ol>
  */
 ol[data-component="Timeline"] {
   margin: 0;
@@ -17,7 +11,7 @@ ol[data-component="Timeline"] {
   /**
    * One event of a timeline.
    *
-   * @slot optional multiple
+   * @slot multiple
    *
    * @content
    */

@@ -6,7 +6,7 @@ use crate::diag::Diag;
 use crate::sources::Sources;
 use crate::style::check_styles;
 use crate::tokens::{Token, check_tokens, parse_tokens};
-use crate::values::check_values;
+use crate::reads::check_reads;
 use crate::vars::check_vars;
 
 // what kachi understood of the design system: written as JSON by kachi json
@@ -22,8 +22,8 @@ pub struct Model {
 // the comment, the CSS and the tokens of a component are compared, then those of its parts
 fn check_component(component: &Component, tokens: &[Token], diags: &mut Vec<Diag>) {
     check_styles(component, diags);
+    check_reads(component, tokens, diags);
     check_vars(component, tokens, diags);
-    check_values(component, tokens, diags);
     for slot in &component.slots {
         check_component(&slot.component, tokens, diags);
     }
@@ -89,7 +89,7 @@ mod tests {
         let sources = sources(&[
             (
                 "components/Card.css",
-                "/**\n * A card.\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n */\nsection[data-component=\"Card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"], &[data-strong] { gap: 0; }\n\n  /**\n   * @slot optional\n   * @content text\n   */\n  & > h2[data-slot=\"header\"] {\n  }\n}\n",
+                "/**\n * A card.\n * @attr data-tone? info|danger\n * @attr data-strong boolean\n * @attr id string\n */\nsection[data-component=\"Card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"], &[data-strong] { gap: 0; }\n\n  /**\n   * @slot optional\n   * @content text\n   */\n  & > h2[data-slot=\"header\"] {\n  }\n}\n",
             ),
         ]);
         let mut diags = Vec::new();
@@ -109,17 +109,17 @@ mod tests {
                         "element": "section",
                         "fixed": [],
                         "description": "A card.",
-                        "variants": [
-                            { "name": "tone", "attribute": "data-tone", "optional": true, "values": ["info", "danger"], "doc": "", "line": 3 }
+                        "attrs": [
+                            { "name": "data-tone", "optional": true, "type": "info|danger", "doc": "", "line": 3 },
+                            // there or not: a boolean can always be left out
+                            { "name": "data-strong", "optional": true, "type": "boolean", "doc": "", "line": 4 },
+                            { "name": "id", "optional": false, "type": "string", "doc": "", "line": 5 }
                         ],
-                        "flags": [{ "name": "strong", "attribute": "data-strong", "doc": "", "line": 4 }],
-                        "attrs": [{ "name": "id", "optional": false, "type": "string", "doc": "", "line": 5 }],
-                        "values": [],
+                        "vars": [],
                         "slots": [
                             {
                                 "name": "header",
-                                "optional": true,
-                                "multiple": false,
+                                "arity": "optional",
                                 // the line of its selector
                                 "line": 14,
                                 // the part, as any component, in the file of its host; it has no name
@@ -128,10 +128,8 @@ mod tests {
                                     "element": "h2",
                                     "fixed": [],
                                     "description": "",
-                                    "variants": [],
-                                    "flags": [],
                                     "attrs": [],
-                                    "values": [],
+                                    "vars": [],
                                     "slots": [],
                                     "content": "text",
                                     "contentDoc": ""
@@ -149,7 +147,7 @@ mod tests {
     #[test]
     fn collects_the_errors_of_tokens_and_components() {
         let mut sources = sources(&[
-            ("components/Badge.css", "/**\n * @flag\n */\nspan[data-component=\"Badge\"] {\n}\n"),
+            ("components/Badge.css", "/**\n * @attr\n */\nspan[data-component=\"Badge\"] {\n}\n"),
             // a part has no name: badge of Card and the component CardBadge are two things
             ("components/Card.css", "section[data-component=\"Card\"] {\n  & > span[data-slot=\"badge\"] {\n  }\n}\n"),
             ("components/CardBadge.css", "span[data-component=\"CardBadge\"] {\n}\n"),
@@ -173,9 +171,9 @@ mod tests {
         let part = |tags: &str, body: &str| {
             codes(&format!("  /**\n   * A title.\n{tags}   */\n  & > h2[data-slot=\"header\"] {{\n{body}  }}"))
         };
-        assert_eq!(part("   * @flag strong\n", "    &[data-strong] { gap: var(--space-sm); }\n"), []);
-        // a flag without a style, a token that does not exist, a token in a property it is not for
-        assert_eq!(part("   * @flag strong\n", ""), [("unstyled", 4)]);
+        assert_eq!(part("   * @attr data-strong boolean\n", "    &[data-strong] { gap: var(--space-sm); }\n"), []);
+        // a data-* attribute without a style, a token that does not exist, a token in a property it is not for
+        assert_eq!(part("   * @attr data-strong boolean\n", ""), [("unstyled", 4)]);
         assert_eq!(part("", "    gap: var(--space-md);\n"), [("unknown-token", 6)]);
         assert_eq!(part("", "    color: var(--space-sm);\n"), [("token-not-for", 6)]);
         // however deep
@@ -189,19 +187,19 @@ mod tests {
         let mut diags = Vec::new();
         build_model(&sources(&[("components/Card.css", source)]), &mut diags);
         // not CardHeader, a name the file does not write
-        assert_eq!(diags[0].message, "[data-big]: no variant or flag big in the doc comment of header of Card");
+        assert_eq!(diags[0].message, "[data-big]: no attribute data-big in the doc comment of header of Card");
     }
 
     #[test]
     fn checks_a_part_in_a_state_of_its_host() {
-        // a Card with a flag, a part, and the look of the part in the given state
+        // a Card with a data-* attribute, a part, and the look of the part in the given state
         let codes = |state: &str, declaration: &str| {
-            let source = format!("/**\n * @flag compact\n */\nsection[data-component=\"Card\"] {{\n  /** A title. */\n  & > h2[data-slot=\"header\"] {{\n  }}\n  {state} > h2[data-slot=\"header\"] {{\n    {declaration}\n  }}\n}}\n");
+            let source = format!("/**\n * @attr data-compact boolean\n */\nsection[data-component=\"Card\"] {{\n  /** A title. */\n  & > h2[data-slot=\"header\"] {{\n  }}\n  {state} > h2[data-slot=\"header\"] {{\n    {declaration}\n  }}\n}}\n");
             let mut diags = Vec::new();
             build_model(&sources(&[("components/Card.css", &source)]), &mut diags);
             diags.iter().map(|diag| (diag.code, diag.line)).collect::<Vec<_>>()
         };
-        // the flag has its style, though only a part shows it
+        // the attribute has its style, though only a part shows it
         assert_eq!(codes("&[data-compact]", "gap: var(--space-sm);"), []);
         // the state is checked as the host's, the declarations as the part's
         assert_eq!(codes("&[data-wide]", "gap: 0;"), [("undeclared-style", 8), ("unstyled", 2)]);
@@ -210,7 +208,7 @@ mod tests {
 
     #[test]
     fn checks_nothing_else_when_tokens_css_cannot_be_read() {
-        let mut sources = sources(&[("components/Badge.css", "/**\n * @flag\n */\nspan[data-component=\"Badge\"] {\n  gap: var(--space-sm);\n}\n")]);
+        let mut sources = sources(&[("components/Badge.css", "/**\n * @attr\n */\nspan[data-component=\"Badge\"] {\n  gap: var(--space-sm);\n}\n")]);
         sources.tokens = ":root {\n  /** @for gap */\n  --space-sm: 8px;\n".to_string();
         let mut diags = Vec::new();
         build_model(&sources, &mut diags);

@@ -9,8 +9,8 @@ Each component is one CSS file. A comment declares what it accepts, the CSS styl
 ```css
 /**
  * A short status label.
- * @variant tone info|danger
- * @flag strong
+ * @attr data-tone info|danger
+ * @attr data-strong boolean
  */
 span[data-component="Badge"] {
   padding: var(--space-sm);
@@ -85,16 +85,19 @@ Without it, the current directory.
 ## Tags
 
 A `?` after a name makes it optional. Text about a tag goes after a hyphen:
-`@flag strong - Draws the eye.` The text before the first tag describes the component.
+`@attr data-strong boolean - Draws the eye.` The lines under a tag go on with its text: one per
+value, for instance. The text before the first tag describes the component.
 
-- `@variant tone info|danger`, `@variant size? sm|lg`.
-- `@flag strong`: present or absent.
-- `@attr value string`, `@attr placeholder? string`, `@attr loading? lazy|eager`: the type is
-  `string`, `number`, `boolean` or a set of values.
-- `@value progress number`: a free value given to each instance, written on the element as the
+- `@attr data-tone info|danger`, `@attr data-strong boolean`, `@attr href? string`: an attribute, named
+  as the HTML writes it. The type is `string`, `number`, `boolean` or a set of values.
+- `boolean` is present or absent, as HTML means it (`data-strong`, `checked`, `open`), and takes no `?`.
+  An attribute HTML writes `true` or `false` is a set: `@attr aria-selected true|false`.
+- A `data-*` attribute is the component's own, there for the style: a set of values, or `boolean`.
+  Any other attribute is the browser's.
+- `@var progress number`: a free value given to each instance, written on the element as the
   custom property `--progress`. `number` is the only type for now.
-- `@slot optional`, `@slot multiple` or `@slot optional multiple`, in the comment of a part: its slot
-  can be left empty, takes several, or both. Without the line, the slot takes exactly one. Parts are
+- `@slot optional` or `@slot multiple`, in the comment of a part: its slot can be left empty, or takes
+  a list, that can be empty. Never both. Without the line, the slot takes exactly one. Parts are
   rendered in the order they are written.
 - `@content` (any content) or `@content text`. Not for a component with parts.
 
@@ -115,13 +118,15 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - A part in a state of its host is written after it, the state before the `>`:
   `&[data-tone="danger"] > h2[data-slot="header"]`. The state is checked as the host's, what
   the rule holds as the part's. Nothing else reaches another element.
-- The comment and the CSS agree: every value of a `@variant` and every `@flag` has a style
-  (`@variant tone` is `data-tone`, `@flag fullWidth` is `data-full-width`), and every `data-*`
-  styled is declared, with a value that exists. `&:not([data-tone])` needs `tone` to be optional.
-- An attribute fixed in the selector is written once, is not also an `@attr`, and is no `data-*`:
-  those are the variants and the flags.
-- A `@value progress` is read by a `var(--progress)`, and its name is not a token's. `style` is kept
-  for the values: it is no `@attr`, and no fixed attribute.
+- The comment and the CSS agree: every attribute styled is an `@attr`, styled as its type allows.
+  `&[data-tone="info"]` needs `@attr data-tone info|…`, `&[open]` needs `@attr open boolean`, and
+  `&:not([data-tone])` needs `data-tone` to be optional. A `string` or a `number` has no value to style.
+- A `data-*` attribute is styled: each of its values, or itself when it is `boolean`. An attribute of
+  the browser (`href`) does not have to be.
+- An attribute fixed in the selector is written once, is not also an `@attr`, is not styled in the
+  rule (it is the same on every instance), and is no `data-*`: those are chosen by the view.
+- A `@var progress` is read by a `var(--progress)`, and its name is not a token's. `style` is kept
+  for the vars: it is no `@attr`, and no fixed attribute.
 - `tokens.css` holds `:root` with the tokens and `color-scheme`. Nothing else.
 - Every token has a `@for` comment above it, and is declared once.
 - `base.css` holds rules for `html` and `body`, with declarations only: the page. Anything else
@@ -129,12 +134,15 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - A `var(--x)` in a component or in `base.css` reads a token, in a property its `@for` lists: `--space-sm` goes in
   `padding`, not in `color`. No fallback value, and no custom property declared in a component
   (a `@property` beside the rule is one of its own).
-- The values of a `@variant` or of an `@attr` set are each written once, none empty.
+- The values of a set are each written once, none empty, and there are two or more: with one value,
+  an attribute is there or not, `boolean`.
 - Every tag is known and complete, with nothing after it but ` - ` and its text; a typo gets a
   "did you mean".
-- A name is well formed (`tone`, `aria-label` for an attribute, `DatePicker` for a component) and
-  declared once per component: variants, flags, attributes and slots share their names. No variant
-  or flag is called `slot` or `component`: `data-slot` and `data-component` are read by kachi.
+- A name is written as HTML writes it, in lowercase with hyphens: `data-tone`, `aria-label`,
+  `max-width` for a var, `header-row` for a slot. An element and an attribute of the browser keep
+  their capitals (`foreignObject`, `viewBox`); a component is `DatePicker`.
+- An attribute, a var and a slot are each declared once. No `@attr` is `data-slot` or
+  `data-component`: kachi reads them.
 - A part has no name of its own, only the slot it fills: `header` of `Card`.
 - A component takes parts or free content, not both, and writes `@content` once at most.
 - A part is written once. `@slot` is for a part only: the component of a file fills no slot.
@@ -148,17 +156,19 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
   "components": [{
     "name": "Card", "file": "components/Card.css", "element": "section", "fixed": [],
     "description": "A framed block of content.",
-    "variants": [{ "name": "tone", "attribute": "data-tone", "optional": false, "values": ["info", "danger"], "doc": "The severity.", "line": 3 }],
-    "flags": [{ "name": "strong", "attribute": "data-strong", "doc": "", "line": 4 }],
-    "attrs": [{ "name": "id", "optional": true, "type": "string", "doc": "", "line": 5 }],
-    "values": [{ "name": "progress", "property": "--progress", "optional": false, "type": "number", "doc": "", "line": 6 }],
-    "slots": [{ "name": "header", "optional": true, "multiple": false, "line": 12, "component": { "element": "h2", … } }],
+    "attrs": [
+      { "name": "data-tone", "optional": false, "type": "info|danger", "doc": "The severity.", "line": 3 },
+      { "name": "data-strong", "optional": true, "type": "boolean", "doc": "", "line": 4 },
+      { "name": "id", "optional": true, "type": "string", "doc": "", "line": 5 }
+    ],
+    "vars": [{ "name": "progress", "property": "--progress", "optional": false, "type": "number", "doc": "", "line": 6 }],
+    "slots": [{ "name": "header", "arity": "optional", "line": 12, "component": { "element": "h2", … } }],
     "content": "none", "contentDoc": ""
   }]
 }
 ```
 
-`content` is `none`, `any` or `text`. A slot holds its part in `component`, with the fields of any
+`content` is `none`, `any` or `text`. `arity` is `one`, `optional` or `multiple`. A slot holds its part in `component`, with the fields of any
 component and slots of its own. `fixed` holds the attributes written in the selector, as `{ "name": "type", "value": "checkbox" }`; `value` is `null` for an attribute with no value.
 
 ## CSS
@@ -223,8 +233,7 @@ export function Card(props: CardProps): ReactElement {
 ```
 
 A slot takes the props of its part, and the host writes the part itself: a part has no type and no
-function of its own. A slot that takes several is an array, which a `.map` can fill: it can be
-empty even where the design system asks for one at least. A view imports the others and cannot write a component another way than the design system allows:
+function of its own. A slot that takes several is an array, which a `.map` can fill. A view imports the others and cannot write a component another way than the design system allows:
 
 ```tsx
 import { Card } from "./design";
@@ -244,11 +253,21 @@ An item of a slot that takes several can have a `key`, for a list that changes:
 
 A component and each of its parts take the handlers of their element (`onClick`, `onChange`), typed
 as React types them: nothing to declare. A
-`@value progress number` is a `progress` prop, written as `style={{ "--progress": 40 }}`.
-An `@attr` is written with `satisfies`: tsc refuses `design.ts` when React does not take its type for
+`@var progress number` is a `progress` prop, written as `style={{ "--progress": 40 }}`.
+A `data-*` attribute is a prop without `data-`, in camelCase: `@attr data-full-width boolean` is
+`fullWidth`. An attribute of the browser keeps its name (`"aria-label"`) and is written with
+`satisfies`: tsc refuses `design.ts` when React does not take its type for
 this attribute of the element (`@attr href number`, or `@attr href string` on a `div`).
 A fixed attribute with no value is written `multiple: true`, with `satisfies` too: tsc refuses one that is not boolean (`img[alt]`).
-A prop named `key` or `ref` is refused: React keeps them for itself. So is one named as a handler (`onTop`).
+A set of `true` and `false` is a `boolean` prop: `@attr aria-invalid? true|false` is given as
+`aria-invalid={invalid}`, and React writes `"true"` or `"false"`.
+A `select` and a `textarea` take `value` and `defaultValue` with nothing to declare: HTML writes their
+value inside them (`selected` on an option, the text of a textarea), and React does it from the prop.
+An `@attr value` on one of them is refused.
+A var and a slot with hyphens are props in camelCase too: the slot `header-row` is `headerRow`.
+A prop named `key` or `ref` is refused: React keeps them for itself. So is one named as a handler
+(`@attr data-on-top boolean`, written `onTop`), and two that get the same name: `data-title` and
+`title`, an attribute and a slot `title`, `data-size-2` and `data-size2`.
 
 ## Vite
 

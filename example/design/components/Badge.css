@@ -1,16 +1,13 @@
 /**
  * A short status label, next to a title or in a list.
  *
- * @variant tone info|success|warning|danger - The kind of status. A tone carries a meaning, not a color: a value with no status is info.
+ * @attr data-tone info|success|warning|danger - The kind of status. A tone carries a meaning, not a color: a value with no status is info.
  *   - info: a neutral fact or a normal state
  *   - success: a completed or positive state
  *   - warning: a state to watch, not yet a problem
  *   - danger: a problem, or something overdue
  *
  * @content text
- *
- * @example <span data-component="Badge" data-tone="success">Done</span>
- * @example <span data-component="Badge" data-tone="danger">Overdue</span>
  */
 span[data-component="Badge"] {
   padding: var(--space-xs) var(--space-sm);

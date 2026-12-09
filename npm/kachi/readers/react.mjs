@@ -17,10 +17,31 @@ const key = (name) => (/^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(n
 const union = (values) => values.map((value) => JSON.stringify(value)).join(" | ");
 
 // the type of an attribute: string, number, boolean, or its values: lazy|eager
-const attrType = (type) => (["string", "number", "boolean"].includes(type) ? type : union(type.split("|")));
+function attrType(type) {
+  if (["string", "number", "boolean"].includes(type)) return type;
+  const values = type.split("|");
+  // true|false: HTML writes aria-invalid="true", and React writes it from a boolean: aria-invalid={invalid}
+  if (values.length === 2 && values.includes("true") && values.includes("false")) return "boolean";
+  return union(values);
+}
 
-// a text as a doc comment on its own line, or nothing when there is no text
-const docComment = (doc, indent = "") => (doc === "" ? "" : `${indent}/** ${doc.replaceAll("*/", "*\\/")} */\n`);
+// a name of the design system as a prop: header-row -> headerRow
+const camel = (name) => name.replace(/-([a-z0-9])/g, (_, letter) => letter.toUpperCase());
+
+// data-tone, data-full-width: the component's own attributes
+const isData = (attr) => attr.name.startsWith("data-");
+
+// an attribute as a prop: data-full-width -> fullWidth; an attribute of the browser keeps HTML's name, aria-label
+const prop = (attr) => (isData(attr) ? camel(attr.name.slice("data-".length)) : attr.name);
+
+// a text as a doc comment above what it is about, or nothing when there is no text
+function docComment(doc, indent = "") {
+  if (doc === "") return "";
+  const lines = doc.replaceAll("*/", "*\\/").split("\n");
+  if (lines.length === 1) return `${indent}/** ${lines[0]} */\n`;
+  // the lines under a tag: one line of the comment each
+  return `${indent}/**\n${lines.map((line) => `${indent} * ${line}\n`).join("")}${indent} */\n`;
+}
 
 // a field of a props type, with its text as a doc comment above it
 function field(name, optional, type, doc, indent) {
@@ -31,11 +52,10 @@ function field(name, optional, type, doc, indent) {
 // else can go there. The part has no name: its props are written here, in the type of its host.
 function slotField(slot, indent) {
   const props = propsType(slot.component, indent, true);
-  // several: an array, each with a key if the view has one; a .map of the view's data fills it, so it
-  // can be empty even when the design system asks for one at least
-  const type = slot.multiple ? `readonly Keyed<${props}>[]` : props;
+  // several: an array, that can be empty, each with a key if the view has one
+  const type = slot.arity === "multiple" ? `readonly Keyed<${props}>[]` : props;
   // what the part's comment says of it is what the slot is for
-  return field(slot.name, slot.optional, type, slot.component.description, indent);
+  return field(camel(slot.name), slot.arity === "optional", type, slot.component.description, indent);
 }
 
 // the HTML attributes React spells its own way
@@ -67,17 +87,17 @@ const read = (from, name) => (key(name) === name ? `${from}.${name}` : `${from}[
 // a slot as a child of its host: the host writes the part itself, with the props the view gave
 // from: where the host's props are; depth: how many arrays of parts are around this one
 function slotChild(slot, from, depth, indent) {
-  const prop = read(from, slot.name);
-  if (slot.multiple) {
+  const prop = read(from, camel(slot.name));
+  if (slot.arity === "multiple") {
     // an array inside an array names its item another way: item, item2
     const item = depth === 0 ? "item" : `item${depth + 1}`;
     const index = depth === 0 ? "index" : `index${depth + 1}`;
     // an array of elements needs keys: the one the view gave, or else the place in the slot
     const part = element(slot.component, item, { slot: slot.name, key: `${item}.key ?? ${index}` }, depth + 1, indent);
-    return `${slot.optional ? `${prop}?` : prop}.map((${item}, ${index}) => ${part})`;
+    return `${prop}.map((${item}, ${index}) => ${part})`;
   }
   const part = element(slot.component, prop, { slot: slot.name }, depth, indent);
-  return slot.optional ? `${prop} && ${part}` : part;
+  return slot.arity === "optional" ? `${prop} && ${part}` : part;
 }
 
 // What every component takes without declaring it: the handlers of its element. The type picks them
@@ -93,37 +113,63 @@ const HANDLERS = [
   "",
 ].join("\n");
 
+// The elements whose value HTML writes inside them: selected on an option, the text of a textarea.
+// React takes it as a prop of the element, so there is no attribute to declare: every one of them takes it.
+const VALUED = ["select", "textarea"];
+const VALUE_PROPS = ["value", "defaultValue"];
+const VALUE = [
+  "/** The value of a select or of a textarea, as React takes it: HTML writes it inside the element. Every one of them takes it. */",
+  'export type Value<E extends "select" | "textarea"> = Pick<ComponentProps<E>, "value" | "defaultValue">;',
+  "",
+].join("\n");
+
 // key and ref are React's own: React takes key out of the props, and gives ref to the element as a reference
 const REACT_PROPS = ["key", "ref"];
 
-// a prop of the component, refused where the design system declares it when React keeps its name
-function checkProp(component, prop) {
-  if (REACT_PROPS.includes(prop.name)) {
-    throw new Error(`${component.file}:${prop.line}: ${prop.name} is a prop React keeps for itself; rename it`);
-  }
-  // onClick, onTop: the function would give it to the element as a handler
-  if (/^on[A-Z]/.test(prop.name)) {
-    throw new Error(`${component.file}:${prop.line}: ${prop.name} is named as React names a handler (on and a capital); rename it`);
+// the props of a component, refused where the design system declares them when React keeps the name,
+// or when two have the same once written as props
+function checkProps(component) {
+  const { attrs, vars, slots } = component;
+  // [name, line]: an attribute of the browser keeps HTML's name, the others are written in camelCase
+  const props = [...attrs.map((attr) => [prop(attr), attr.line]), ...[...vars, ...slots].map((item) => [camel(item.name), item.line])];
+  const seen = new Set(component.content === "none" ? [] : ["children"]);
+  for (const [name, line] of props) {
+    if (REACT_PROPS.includes(name)) {
+      throw new Error(`${component.file}:${line}: ${name} is a prop React keeps for itself; rename it`);
+    }
+    // onClick, and on-top written onTop: the function would give it to the element as a handler
+    if (/^on[A-Z]/.test(name)) {
+      throw new Error(`${component.file}:${line}: ${name} is named as React names a handler (on and a capital); rename it`);
+    }
+    // @attr value string on a select: not an attribute of HTML, and React's prop is already there
+    if (VALUED.includes(component.element) && VALUE_PROPS.includes(name)) {
+      throw new Error(`${component.file}:${line}: ${name} is a prop every ${component.element} takes from React, with nothing to declare; remove the line`);
+    }
+    // data-size-2 and data-size2, data-view-box and the attribute viewBox
+    if (seen.has(name)) {
+      throw new Error(`${component.file}:${line}: ${name} is the name of two props; rename one`);
+    }
+    seen.add(name);
   }
 }
 
 // Handlers<"h2"> & { … }: the props of a component, or of a part: the handlers of its element, then its own
 // indent: the indentation of the line the type starts on; short: a part with one prop fits on a line
 function propsType(component, indent, short) {
-  const { variants, flags, attrs, values, slots } = component;
-  for (const prop of [...variants, ...flags, ...attrs, ...values, ...slots]) checkProp(component, prop);
+  const { attrs, vars, slots } = component;
+  checkProps(component);
   const inner = `${indent}  `;
   // [name, optional, type, doc]
   const props = [];
-  for (const variant of variants) props.push([variant.name, variant.optional, union(variant.values), variant.doc]);
-  // a flag is there or not: never required
-  for (const flag of flags) props.push([flag.name, true, "boolean", flag.doc]);
-  for (const attr of attrs) props.push([attr.name, attr.optional, attrType(attr.type), attr.doc]);
-  for (const value of values) props.push([value.name, value.optional, value.type, value.doc]);
+  // a boolean is there or not: kachi writes it optional
+  for (const attr of attrs) props.push([prop(attr), attr.optional, attrType(attr.type), attr.doc]);
+  for (const item of vars) props.push([camel(item.name), item.optional, item.type, item.doc]);
   if (component.content === "any") props.push(["children", false, "ReactNode", component.contentDoc]);
   if (component.content === "text") props.push(["children", false, "string", component.contentDoc]);
-  const handlers = `Handlers<${JSON.stringify(component.element)}>`;
-  // nothing of its own: only what its element can listen to
+  const tag = JSON.stringify(component.element);
+  // what its element gives it: what it can listen to, and its value for a select or a textarea
+  const handlers = VALUED.includes(component.element) ? `Handlers<${tag}> & Value<${tag}>` : `Handlers<${tag}>`;
+  // nothing of its own
   if (props.length === 0 && slots.length === 0) return handlers;
   if (short && slots.length === 0) {
     const [name, optional, type, doc] = props[0];
@@ -153,16 +199,25 @@ function element(component, from, part, depth, indent) {
     const value = fixed.value === null ? `true satisfies ${reactType(component, fixed.name)}` : JSON.stringify(fixed.value);
     attributes.push(`${attribute(fixed.name)}: ${value}`);
   }
-  for (const variant of component.variants) attributes.push(`${JSON.stringify(variant.attribute)}: ${read(from, variant.name)}`);
-  // a flag is an attribute with no value, or no attribute: React leaves out what is undefined
-  for (const flag of component.flags) attributes.push(`${JSON.stringify(flag.attribute)}: ${read(from, flag.name)} ? "" : undefined`);
-  // satisfies: tsc refuses a declared type that React's type for this attribute of the element does not take
-  for (const attr of component.attrs) {
-    attributes.push(`${attribute(attr.name)}: ${read(from, attr.name)} satisfies ${reactType(component, attr.name)}`);
+  // React sets the value of a select or a textarea from these; what is undefined is left out
+  if (VALUED.includes(component.element)) {
+    for (const name of VALUE_PROPS) attributes.push(`${name}: ${read(from, name)}`);
   }
-  // a value is a custom property on the element; React's types do not know custom properties
-  if (component.values.length > 0) {
-    const properties = component.values.map((value) => `${JSON.stringify(value.property)}: ${read(from, value.name)}`);
+  for (const attr of component.attrs) {
+    const value = read(from, prop(attr));
+    if (!isData(attr)) {
+      // satisfies: tsc refuses a declared type that React's type for this attribute of the element does not take
+      attributes.push(`${attribute(attr.name)}: ${value} satisfies ${reactType(component, attr.name)}`);
+    } else if (attr.type === "boolean") {
+      // an attribute with no value, or no attribute: React leaves out what is undefined
+      attributes.push(`${JSON.stringify(attr.name)}: ${value} ? "" : undefined`);
+    } else {
+      attributes.push(`${JSON.stringify(attr.name)}: ${value}`);
+    }
+  }
+  // a @var is a custom property on the element; React's types do not know custom properties
+  if (component.vars.length > 0) {
+    const properties = component.vars.map((item) => `${JSON.stringify(item.property)}: ${read(from, camel(item.name))}`);
     attributes.push(`style: { ${properties.join(", ")} } as CSSProperties`);
   }
 
@@ -197,10 +252,10 @@ export function react(model) {
   // only what is used is imported: an unused import is an error under noUnusedLocals
   const some = (test) => all.some(test);
   // a slot that takes several is the only place a key is given
-  const keyed = some((component) => component.slots.some((slot) => slot.multiple));
+  const keyed = some((component) => component.slots.some((slot) => slot.arity === "multiple"));
   const types = [
     "ComponentProps",
-    some((component) => component.values.length > 0) && "CSSProperties",
+    some((component) => component.vars.length > 0) && "CSSProperties",
     "JSX",
     keyed && "Key",
     "ReactElement",
@@ -208,6 +263,7 @@ export function react(model) {
   ].filter(Boolean);
   let imports = `import { createElement } from "react";\nimport type { ${types.join(", ")} } from "react";\n`;
   imports += `\n${HANDLERS}`;
+  if (some((component) => VALUED.includes(component.element))) imports += `\n${VALUE}`;
   if (keyed) imports += `\n/** An item of a list: give it a key when the list can change, so that React follows each item. */\nexport type Keyed<T> = T & { key?: Key };\n`;
   // a part is written in its host: in its props type, and in its function
   const components = model.components.map((component) => `${componentType(component)}\n${componentFunction(component)}`);

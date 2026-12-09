@@ -1,12 +1,5 @@
 /**
  * A group of choices, like radio buttons, with its name.
- *
- * @example
- *   <fieldset data-component="Fieldset">
- *     <legend data-slot="legend">Priority</legend>
- *     <label data-slot="options"><input data-component="Radio" type="radio" value="low" name="priority" checked> Low</label>
- *     <label data-slot="options"><input data-component="Radio" type="radio" value="high" name="priority"> High</label>
- *   </fieldset>
  */
 fieldset[data-component="Fieldset"] {
   margin: 0;

@@ -6,7 +6,7 @@
 //     & > h2[data-slot="header"] { … }                     a part: a component of its own, in a place
 //   }
 
-use crate::component::{Component, Content, Fixed, Place, STYLE_FIX, STYLE_KEPT, Slot, Var, is_component_name, is_name, read_comment};
+use crate::component::{Component, Content, Fixed, Place, STYLE_FIX, STYLE_KEPT, Slot, Read, is_component_name, is_name, read_comment};
 use crate::css::{Item, read_selector, read_styled, read_vars, split_child};
 use crate::diag::Diag;
 use crate::doc::{DocLine, doc_lines};
@@ -50,9 +50,9 @@ fn read_head(file: &str, prelude: &str, part: Option<&str>, line: usize) -> Resu
     let Some(mut selector) = read_selector(part.unwrap_or(prelude)) else {
         return Err(syntax_error("not an element and its component"));
     };
-    let lowercase = |letter: char| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-';
-    if !selector.element.chars().all(lowercase) {
-        return Err(syntax_error("the element is not in lowercase"));
+    // named as an attribute of the browser is: h2, my-card, and foreignObject with the capital SVG gives it
+    if !is_name(&selector.element, true) {
+        return Err(syntax_error("the element is not named as HTML names it: h2, my-card; and foreignObject, as the browser spells it"));
     }
     // the last attribute names the component, or the place of the part
     let name = match selector.attributes.pop() {
@@ -75,19 +75,19 @@ fn read_head(file: &str, prelude: &str, part: Option<&str>, line: usize) -> Resu
         if name == "style" {
             return Err(Diag::new(file, line, "selector-syntax", &format!("{prelude}: {STYLE_KEPT}"), STYLE_FIX));
         }
-        // data-* is where variants and flags go: the view chooses them, the selector fixes none
+        // a data-* attribute is declared and styled: the view chooses it, the selector fixes none
         if name.starts_with("data-") {
             return Err(Diag::new(
                 file,
                 line,
                 "selector-syntax",
-                &format!("{prelude}: {name} is fixed, and a data-* attribute is a variant or a flag"),
-                "remove it from the selector: what every instance has is styled in the rule itself, what the view chooses is a @variant or a @flag",
+                &format!("{prelude}: {name} is fixed, and a data-* attribute is one the view chooses"),
+                "remove it from the selector: what every instance has is styled in the rule itself, what the view chooses is an @attr: @attr data-tone info|danger",
             ));
         }
         fixed.push(Fixed { name, value });
     }
-    // a place is named as a variant is: it becomes a property of the host
+    // a place is named as HTML names things: lowercase letters and digits, in words joined by hyphens
     if part.is_some() {
         if !is_name(&name, false) {
             return Err(Diag::new(
@@ -95,7 +95,7 @@ fn read_head(file: &str, prelude: &str, part: Option<&str>, line: usize) -> Resu
                 line,
                 "invalid-name",
                 &format!("{prelude}: \"{name}\" is not the name of a slot"),
-                "the name of a slot starts with a lowercase letter, then letters and digits: header, bodies",
+                "the name of a slot is written as HTML writes it: lowercase letters and digits, in words joined by hyphens: header, header-row",
             ));
         }
     } else if !is_component_name(&name) {
@@ -204,7 +204,7 @@ fn read_block(file: &str, items: &[Item], within: Within, component: &mut Compon
             Item::Declaration { property, value, line } => match read_vars(value) {
                 Some(names) => {
                     for name in names {
-                        component.vars.push(Var {
+                        component.reads.push(Read {
                             property: property.clone(),
                             name,
                             line: *line,
@@ -257,16 +257,15 @@ fn read_block(file: &str, items: &[Item], within: Within, component: &mut Compon
                             ));
                             continue;
                         }
-                        // the place is a name of the host's, as its variants, flags and attributes are
-                        match component.names.iter().find(|(other, _)| *other == head.name) {
-                            Some((_, first)) => diags.push(Diag::new(
+                        // a slot is filled by one part: the same name again is a second declaration
+                        if let Some(first) = component.slots.iter().find(|slot| slot.place.name == head.name) {
+                            diags.push(Diag::new(
                                 file,
                                 *line,
                                 "duplicate",
-                                &format!("{prelude}: {} is already declared line {first}", head.name),
-                                "rename one of them: variants, flags, attributes and slots share their names",
-                            )),
-                            None => component.names.push((head.name.clone(), *line)),
+                                &format!("{prelude}: {} is already declared line {}", head.name, first.place.line),
+                                "keep one of the two parts, or give this one another slot",
+                            ));
                         }
                         // free content has no place among parts: said once, with the first part
                         if component.content != Content::None && component.slots.is_empty() {
@@ -289,8 +288,7 @@ fn read_block(file: &str, items: &[Item], within: Within, component: &mut Compon
                         read_block(file, items, Within::Rule, &mut part, diags);
                         let place = Place {
                             name: head.name,
-                            optional: part.slot_optional,
-                            multiple: part.slot_multiple,
+                            arity: part.slot_arity,
                             line: *line,
                         };
                         component.slots.push(Slot { place, component: part });
@@ -403,7 +401,7 @@ pub fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::component::{Fixed, parse_component};
+    use crate::component::{Fixed, Arity, parse_component};
     use crate::css::Styled;
 
     // the component of components/Card.css and the codes of the errors found while reading it
@@ -465,9 +463,21 @@ mod tests {
     }
 
     #[test]
+    fn reads_an_element_as_the_browser_names_it() {
+        let codes = |element: &str| parse_file(&format!("{element}[data-component=\"Card\"] {{\n}}\n")).1;
+        // SVG has capitals, a custom element has hyphens
+        for element in ["h2", "foreignObject", "clipPath", "my-card"] {
+            assert_eq!(codes(element).len(), 0, "{element}");
+        }
+        for element in ["DIV", "Div", "2col", "my--card"] {
+            assert_eq!(codes(element), ["selector-syntax"], "{element}");
+        }
+    }
+
+    #[test]
     fn refuses_a_fixed_data_attribute() {
-        // with or without a variant or a flag of that name
-        let (_, codes) = parse_file("/**\n * @variant tone info|danger\n */\nsection[data-tone=\"info\"][data-component=\"Card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"] { gap: 0; }\n}\n");
+        // declared or not
+        let (_, codes) = parse_file("/**\n * @attr data-tone info|danger\n */\nsection[data-tone=\"info\"][data-component=\"Card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"] { gap: 0; }\n}\n");
         assert_eq!(codes, ["selector-syntax"]);
         assert_eq!(parse_file("section[data-testid=\"card\"][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
         assert_eq!(parse_file("section[data-strong=\"\"][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
@@ -535,12 +545,12 @@ mod tests {
 
     #[test]
     fn reads_a_part_as_a_component() {
-        let (component, codes) = parse_file("/**\n * A card.\n */\nsection[data-component=\"Card\"] {\n  gap: var(--space-sm);\n\n  /**\n   * A card's title.\n   * @slot optional\n   * @variant tone info\n   */\n  & > h2[role=\"heading\"][data-slot=\"header\"] {\n    padding: var(--space-md);\n    &[data-tone=\"info\"] { color: red; }\n  }\n}\n");
+        let (component, codes) = parse_file("/**\n * A card.\n */\nsection[data-component=\"Card\"] {\n  gap: var(--space-sm);\n\n  /**\n   * A card's title.\n   * @slot optional\n   * @attr data-tone info|danger\n   */\n  & > h2[role=\"heading\"][data-slot=\"header\"] {\n    padding: var(--space-md);\n    &[data-tone=\"info\"] { color: red; }\n  }\n}\n");
         assert_eq!(codes.len(), 0);
         // what the part says and styles is not the host's
         assert_eq!(component.description, "A card.");
         assert_eq!(component.styled.len(), 0);
-        assert_eq!(component.vars.len(), 1);
+        assert_eq!(component.reads.len(), 1);
         assert_eq!(component.slots.len(), 1);
         let part = &component.slots[0].component;
         // it has no name; the errors call it by what the file writes
@@ -551,15 +561,15 @@ mod tests {
         assert_eq!(part.description, "A card's title.");
         // its place: the name from the selector, on its line; how many from the comment
         let place = &component.slots[0].place;
-        assert_eq!((place.name.as_str(), place.optional, place.multiple, place.line), ("header", true, false, 12));
-        assert_eq!((part.variants[0].name.as_str(), part.variants[0].line), ("tone", 10));
+        assert_eq!((place.name.as_str(), place.arity, place.line), ("header", Arity::Optional, 12));
+        assert_eq!((part.attrs[0].name.as_str(), part.attrs[0].line), ("data-tone", 10));
         assert_eq!((part.styled[0].attribute.as_str(), part.styled[0].line), ("data-tone", 14));
-        assert_eq!((part.vars[0].name.as_str(), part.vars[0].line), ("--space-md", 13));
+        assert_eq!((part.reads[0].name.as_str(), part.reads[0].line), ("--space-md", 13));
     }
 
     #[test]
     fn reads_a_part_in_a_part() {
-        let (component, codes) = parse_file("@property --progress {\n  syntax: \"<number>\";\n}\ntable[data-component=\"Card\"] {\n  & > thead[data-slot=\"head\"] {\n    & > tr[data-slot=\"row\"] {\n      /** @slot multiple */\n      & > th[data-slot=\"cells\"] {\n      }\n    }\n  }\n  & > tbody[data-slot=\"body\"] {\n    /** @slot optional multiple */\n    & > tr[data-slot=\"rows\"] {\n      /** @slot multiple */\n      & > td[data-slot=\"cells\"] {\n      }\n    }\n  }\n}\n@property --angle {\n  syntax: \"<angle>\";\n}\n");
+        let (component, codes) = parse_file("@property --progress {\n  syntax: \"<number>\";\n}\ntable[data-component=\"Card\"] {\n  & > thead[data-slot=\"head\"] {\n    & > tr[data-slot=\"row\"] {\n      /** @slot multiple */\n      & > th[data-slot=\"cells\"] {\n      }\n    }\n  }\n  & > tbody[data-slot=\"body\"] {\n    /** @slot multiple */\n    & > tr[data-slot=\"rows\"] {\n      /** @slot multiple */\n      & > td[data-slot=\"cells\"] {\n      }\n    }\n  }\n}\n@property --angle {\n  syntax: \"<angle>\";\n}\n");
         assert_eq!(codes.len(), 0);
         let names: Vec<&str> = component.slots.iter().map(|slot| slot.component.label.as_str()).collect();
         assert_eq!(names, ["head of Card", "body of Card"]);
@@ -576,9 +586,9 @@ mod tests {
         // a declaration between them: the comment is not the part's
         let (component, codes) = parse_file("section[data-component=\"Card\"] {\n  /**\n   * A card's title.\n   * @slot optional\n   */\n  gap: 0;\n  & > h2[data-slot=\"header\"] {\n  }\n}\n");
         assert_eq!(codes.len(), 0);
-        assert_eq!((component.slots[0].component.description.as_str(), component.slots[0].place.optional), ("", false));
+        assert_eq!((component.slots[0].component.description.as_str(), component.slots[0].place.arity), ("", Arity::One));
         // a tag kachi cannot read is an error on its line, as in the comment of the file
-        let (_, codes) = parse_file("section[data-component=\"Card\"] {\n  /**\n   * @slot optional\n   * @flag\n   * @varaint tone info\n   */\n  & > h2[data-slot=\"header\"] {\n  }\n}\n");
+        let (_, codes) = parse_file("section[data-component=\"Card\"] {\n  /**\n   * @slot optional\n   * @attr\n   * @atr data-tone info|danger\n   */\n  & > h2[data-slot=\"header\"] {\n  }\n}\n");
         assert_eq!(codes, ["tag-syntax", "unknown-tag"]);
     }
 
@@ -588,7 +598,6 @@ mod tests {
         let parts = [
             part("/** @slot optional */", "header"),
             part("/** @slot multiple */", "bodies"),
-            part("/** @slot multiple optional */", "items"),
             // no comment, or one without @slot: exactly one
             part("", "legend"),
             part("/** The bottom. */", "footer"),
@@ -596,20 +605,19 @@ mod tests {
         .concat();
         let (component, codes) = parse_file(&format!("section[data-component=\"Card\"] {{\n{parts}}}\n"));
         assert_eq!(codes.len(), 0);
-        // (name, optional, multiple)
-        let slots: Vec<(&str, bool, bool)> = component
+        // (name, how many)
+        let slots: Vec<(&str, Arity)> = component
             .slots
             .iter()
-            .map(|slot| (slot.place.name.as_str(), slot.place.optional, slot.place.multiple))
+            .map(|slot| (slot.place.name.as_str(), slot.place.arity))
             .collect();
         assert_eq!(
             slots,
             [
-                ("header", true, false),
-                ("bodies", false, true),
-                ("items", true, true),
-                ("legend", false, false),
-                ("footer", false, false),
+                ("header", Arity::Optional),
+                ("bodies", Arity::Multiple),
+                ("legend", Arity::One),
+                ("footer", Arity::One),
             ]
         );
         // the line of a slot is the line of its selector
@@ -630,7 +638,7 @@ mod tests {
     }
 
     #[test]
-    fn reports_a_slot_written_twice_or_with_a_name_already_taken() {
+    fn reports_a_slot_written_twice() {
         // the errors of a Card with the given tags and parts, as (code, line)
         let errors = |tags: &str, parts: &str| {
             let mut diags = Vec::new();
@@ -640,9 +648,9 @@ mod tests {
         };
         let header = "& > h2[data-slot=\"header\"] {\n  }";
         let body = "& > div[data-slot=\"bodies\"] {\n  }";
-        assert_eq!(errors(" * @flag strong", &format!("  {header}\n  /** @slot multiple */\n  {body}")), []);
-        // the name of a flag of the host: on the line of the part
-        assert_eq!(errors(" * @flag strong", "  & > h2[data-slot=\"strong\"] {\n  }"), [("duplicate", 5)]);
+        assert_eq!(errors(" * @attr data-strong boolean", &format!("  {header}\n  /** @slot multiple */\n  {body}")), []);
+        // an attribute and a slot of the same name are two things for HTML
+        assert_eq!(errors(" * @attr title string", "  & > h2[data-slot=\"title\"] {\n  }"), []);
         // a slot written a second time, for the same element or another, in the rule or in a @media
         assert_eq!(errors(" * A card.", &format!("  {header}\n  {header}")), [("duplicate", 7)]);
         assert_eq!(errors(" * A card.", &format!("  {header}\n  & > h3[data-slot=\"header\"] {{\n  }}")), [("duplicate", 7)]);
@@ -667,9 +675,10 @@ mod tests {
         ] {
             assert_eq!(part(selector), ["selector-syntax"], "{selector}");
         }
-        // the name of a slot is written as the name of a variant is
+        // the name of a slot is written as HTML writes names
         assert_eq!(part("& > h2[data-slot=\"Header\"]"), ["invalid-name"]);
-        assert_eq!(part("& > h2[data-slot=\"card-header\"]"), ["invalid-name"]);
+        assert_eq!(part("& > h2[data-slot=\"cardHeader\"]"), ["invalid-name"]);
+        assert_eq!(part("& > h2[data-slot=\"card-header\"]").len(), 0);
         // the error shows the selector as written, and how a part is written
         let mut diags = Vec::new();
         parse_component("components/Card.css", "section[data-component=\"Card\"] {\n  & > h2 {\n  }\n}\n", &mut diags);
@@ -695,14 +704,14 @@ mod tests {
 
     #[test]
     fn reads_a_part_in_a_state_of_its_host() {
-        let (component, codes) = parse_file("/**\n * @variant tone danger\n */\nsection[data-component=\"Card\"] {\n  /** A title. */\n  & > h2[data-slot=\"header\"] {\n    margin: 0;\n  }\n  &[data-tone=\"danger\"] > h2[data-slot=\"header\"] {\n    padding: var(--space-md);\n    &:hover {\n      gap: var(--space-sm);\n    }\n  }\n}\n");
+        let (component, codes) = parse_file("/**\n * @attr data-tone info|danger\n */\nsection[data-component=\"Card\"] {\n  /** A title. */\n  & > h2[data-slot=\"header\"] {\n    margin: 0;\n  }\n  &[data-tone=\"danger\"] > h2[data-slot=\"header\"] {\n    padding: var(--space-md);\n    &:hover {\n      gap: var(--space-sm);\n    }\n  }\n}\n");
         assert_eq!(codes.len(), 0);
         // before the >: a style of the host's
         assert_eq!((component.styled[0].attribute.as_str(), component.styled[0].line), ("data-tone", 9));
         // what the rule holds is the part's, and the part is still one
         assert_eq!(component.slots.len(), 1);
         let part = &component.slots[0].component;
-        let vars: Vec<(&str, usize)> = part.vars.iter().map(|var| (var.name.as_str(), var.line)).collect();
+        let vars: Vec<(&str, usize)> = part.reads.iter().map(|read| (read.name.as_str(), read.line)).collect();
         assert_eq!(vars, [("--space-md", 10), ("--space-sm", 12)]);
     }
 
@@ -738,17 +747,17 @@ mod tests {
     fn reads_the_vars_of_the_declarations() {
         let (component, codes) = parse_file("@property --progress {\n  syntax: \"<number>\";\n}\nsection[data-component=\"Card\"] {\n  padding: var(--space-sm) var(--space-md);\n  &:hover {\n    @media (width < 600px) {\n      inline-size: calc(var(--progress) * 1%);\n    }\n  }\n}\n");
         assert_eq!(codes.len(), 0);
-        let var = |property: &str, name: &str, line: usize| Var {
+        let read = |property: &str, name: &str, line: usize| Read {
             property: property.to_string(),
             name: name.to_string(),
             line,
         };
         assert_eq!(
-            component.vars,
+            component.reads,
             [
-                var("padding", "--space-sm", 5),
-                var("padding", "--space-md", 5),
-                var("inline-size", "--progress", 8),
+                read("padding", "--space-sm", 5),
+                read("padding", "--space-md", 5),
+                read("inline-size", "--progress", 8),
             ]
         );
         assert_eq!(component.registered, ["--progress"]);

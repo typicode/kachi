@@ -1,62 +1,36 @@
-// A var() in a component reads a token of tokens.css, in a property the token is for.
+// A @var is read by the CSS, and is no token.
 
-use crate::component::{Component, Var};
+use crate::component::Component;
 use crate::diag::Diag;
-use crate::suggest::did_you_mean;
 use crate::tokens::Token;
 
 // the errors are added to diags
 pub fn check_vars(component: &Component, tokens: &[Token], diags: &mut Vec<Diag>) {
+    let mut error = |line: usize, code: &'static str, message: String, fix: String| {
+        diags.push(Diag::new(&component.file, line, code, &message, &fix));
+    };
     for var in &component.vars {
-        // a @value's property, or one the component registers itself, is not a token
-        let value = component.values.iter().any(|value| value.property == var.name);
-        let registered = component.registered.contains(&var.name);
-        if value || registered {
+        let name = &var.name;
+        let property = &var.property;
+        // a token of that name would be read in its place
+        if tokens.iter().any(|token| token.name == *property) {
+            error(
+                var.line,
+                "duplicate",
+                format!("@var {name}: {property} is a token of tokens.css"),
+                "rename it: its property and the tokens share their names".to_string(),
+            );
             continue;
         }
-        check_var(&component.file, var, tokens, diags);
-    }
-}
-
-// a var() read in this file: its token exists, and is for the property that reads it
-pub fn check_var(file: &str, var: &Var, tokens: &[Token], diags: &mut Vec<Diag>) {
-    let name = &var.name;
-    let property = &var.property;
-    let Some(token) = tokens.iter().find(|token| token.name == *name) else {
-        let names: Vec<&str> = tokens.iter().map(|token| token.name.as_str()).collect();
-        let fix = match did_you_mean(name, &names) {
-            Some(near) => format!("did you mean {near}? otherwise add {name} to tokens.css"),
-            None => format!("add {name} to tokens.css, or use one of its tokens"),
-        };
-        diags.push(Diag::new(
-            file,
-            var.line,
-            "unknown-token",
-            &format!("var({name}): no such token"),
-            &fix,
-        ));
-        return;
-    };
-    if !token.properties.contains(property) {
-        // the tokens that are for this property
-        let fitting: Vec<&str> = tokens
-            .iter()
-            .filter(|token| token.properties.contains(property))
-            .map(|token| token.name.as_str())
-            .collect();
-        let add = format!("add {property} to the @for above {name} in tokens.css");
-        let fix = if fitting.is_empty() {
-            add
-        } else {
-            format!("use a token for {property}: {}; or {add}", fitting.join(", "))
-        };
-        diags.push(Diag::new(
-            file,
-            var.line,
-            "token-not-for",
-            &format!("{property}: {name} is for {}, not {property}", token.properties.join(", ")),
-            &fix,
-        ));
+        // a var nothing reads changes nothing
+        if !component.reads.iter().any(|read| read.name == *property) {
+            error(
+                var.line,
+                "unstyled",
+                format!("@var {name}: no var({property}) in the rule of {}", component.label),
+                format!("read it in a declaration: calc(var({property}) * 1%), or remove the line"),
+            );
+        }
     }
 }
 
@@ -66,58 +40,32 @@ mod tests {
     use crate::component::parse_component;
     use crate::tokens::parse_tokens;
 
-    // the errors of components/Card.css about its var(), from what its file holds beside the comment
-    fn check(css: &str) -> Vec<Diag> {
+    // the codes of the errors of a ProgressBar with this doc line and this CSS after its rule
+    fn codes(tag: &str, rule: &str, after: &str) -> Vec<&'static str> {
         let mut diags = Vec::new();
-        let tokens = parse_tokens(
-            ":root {\n  /** @for padding, gap */\n  --space-sm: 8px;\n  --space-md: 12px;\n  /** @for color */\n  --color-fg: black;\n}\n",
-            &mut diags,
-        );
-        let component = parse_component("components/Card.css", css, &mut diags);
+        let tokens = parse_tokens(":root {\n  /** @for gap */\n  --space-sm: 8px;\n}\n", &mut diags);
+        let src = format!("/**\n * {tag}\n */\ndiv[data-component=\"ProgressBar\"] {{\n  {rule}\n}}\n{after}\n");
+        let component = parse_component("components/ProgressBar.css", &src, &mut diags);
         assert_eq!(diags.len(), 0);
         check_vars(&component, &tokens, &mut diags);
-        diags
+        diags.iter().map(|diag| diag.code).collect()
     }
 
-    fn rule(declarations: &str) -> String {
-        format!("section[data-component=\"Card\"] {{\n  {declarations}\n}}\n")
+    const READ: &str = "inline-size: calc(var(--progress) * 1%);";
+    const NUMBER: &str = "@property --progress { syntax: \"<number>\"; inherits: true; initial-value: 0; }";
+
+    #[test]
+    fn accepts_a_var_that_is_read() {
+        // with or without a @property: registering the property is the author's choice
+        assert_eq!(codes("@var progress number", READ, "").len(), 0);
+        assert_eq!(codes("@var progress? number", READ, NUMBER).len(), 0);
+        // a @property without a @var is the component's own
+        assert_eq!(codes("@attr data-strong boolean", "&[data-strong] { gap: 0; }", NUMBER).len(), 0);
     }
 
     #[test]
-    fn accepts_a_token_in_a_property_it_is_for() {
-        let css = rule("padding: var(--space-sm) var(--space-md);\n  &:hover { color: var(--color-fg); gap: calc(var(--space-sm) * 2); }");
-        assert_eq!(check(&css).len(), 0);
-    }
-
-    #[test]
-    fn accepts_the_property_of_a_value() {
-        let css = format!("/**\n * @value progress number\n */\n{}", rule("inline-size: calc(var(--progress) * 1%);"));
-        assert_eq!(check(&css).len(), 0);
-    }
-
-    #[test]
-    fn accepts_a_property_registered_in_the_file() {
-        let css = format!("@property --progress {{\n  syntax: \"<number>\";\n}}\n{}", rule("inline-size: calc(var(--progress) * 1%);"));
-        assert_eq!(check(&css).len(), 0);
-    }
-
-    #[test]
-    fn reports_a_var_that_is_no_token() {
-        let diags = check(&rule("padding: var(--space-sn);\n  gap: var(--progress);"));
-        assert_eq!(diags.len(), 2);
-        assert_eq!(diags[0].code, "unknown-token");
-        assert_eq!(diags[0].line, 2);
-        assert!(diags[0].fix.starts_with("did you mean --space-sm?"));
-        assert_eq!(diags[1].code, "unknown-token");
-    }
-
-    #[test]
-    fn reports_a_token_in_a_property_it_is_not_for() {
-        let diags = check(&rule("color: var(--color-fg);\n  padding: var(--color-fg);\n  margin: var(--space-sm);"));
-        assert_eq!(diags.len(), 2);
-        assert_eq!(diags[0].code, "token-not-for");
-        assert_eq!(diags[0].line, 3);
-        assert_eq!(diags[0].fix, "use a token for padding: --space-sm, --space-md; or add padding to the @for above --color-fg in tokens.css");
-        assert_eq!(diags[1].fix, "add margin to the @for above --space-sm in tokens.css");
+    fn refuses_a_var_that_is_not_read_or_named_as_a_token() {
+        assert_eq!(codes("@var progress number", "gap: 0;", NUMBER), ["unstyled"]);
+        assert_eq!(codes("@var space-sm number", "gap: var(--space-sm);", ""), ["duplicate"]);
     }
 }

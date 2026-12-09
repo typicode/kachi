@@ -32,12 +32,11 @@ fn writes_the_example_as_json() {
     let model: serde_json::Value = serde_json::from_str(&stdout).expect("JSON");
     assert_eq!(model["version"], 1);
     assert!(!model["tokens"].as_array().expect("tokens").is_empty());
-    // a component a reader needs whole: its element, its variant and the attribute it is written as
+    // a component a reader needs whole: its element, and its attribute as the HTML writes it
     let components = model["components"].as_array().expect("components");
     let badge = components.iter().find(|component| component["name"] == "Badge").expect("Badge");
     assert_eq!(badge["element"], "span");
-    assert_eq!(badge["variants"][0]["name"], "tone");
-    assert_eq!(badge["variants"][0]["attribute"], "data-tone");
+    assert_eq!(badge["attrs"][0]["name"], "data-tone");
 }
 
 #[test]
@@ -63,7 +62,7 @@ fn reports_the_errors_of_a_design_system_and_writes_nothing() {
         assert_eq!(stdout, "");
         // not a terminal: no colors
         assert!(stderr.contains("tokens.css:2\n  error  --color-fg: no @for, so kachi cannot tell where it goes  [token-without-for]\n"));
-        assert!(stderr.contains("components/Badge.css:3\n  error  @variant tone: no style for danger  [unstyled]\n"));
+        assert!(stderr.contains("components/Badge.css:3\n  error  @attr data-tone: no style for danger  [unstyled]\n"));
         assert!(stderr.ends_with("2 errors\n"));
     }
 }
