@@ -130,6 +130,7 @@ au plus gros.
 - [x] 60. L'élément est nommé comme un attribut du navigateur : `foreignObject` et `clipPath` passent, `DIV` reste refusé.
 - [x] 61. Le nom d'un composant s'écrit comme le HTML : `data-component="date-picker"` dans `components/date-picker.css`. Une seule règle de nom (`is_name`). Le lecteur React écrit `DatePicker` ; les 27 fichiers de l'exemple sont renommés.
 - [x] 62. Review : le `fix` de `wrong-name` ne propose plus un nom invalide ; `handlers` est écrit sans global (un composant `object` cassait `design.ts`) ; le premier exemple du README passe `kachi check` ; le tri des composants a un test.
+- [x] 63. Le `design.ts` généré passe par tsc dans les tests (`npm/kachi/readers/tsc.test.mjs`) : celui de l'exemple avec son application, et celui de `tests/react`, des composants nommés d'après ce que le fichier utilise lui-même. Le workflow installe `example/app` avant les tests.
 
 ## Phase 7 : plus tard
 

@@ -1,0 +1,8 @@
+ul[data-component="keyed"] {
+  /**
+   * @slot multiple
+   * @content text
+   */
+  & > li[data-slot="items"] {
+  }
+}
