@@ -89,6 +89,7 @@ abandonné à P7.
 - [x] 34. Le lecteur React écrit chaque `@attr` avec `satisfies` : tsc refuse un type que React n'accepte pas pour cet attribut de l'élément (`@attr href number`). Rien ne change en Rust.
 - [x] 35. `@fixed type="checkbox"` : les attributs fixes quittent le sélecteur pour le commentaire. La racine est toujours `element[data-component="Nom"]` ; `fixed-attr` devient un `duplicate` (20 codes). Le JSON garde `fixed`, avec la ligne.
 - [x] 35b. `@fixed` est retiré : les attributs fixes reviennent dans le sélecteur (`input[type="checkbox"][data-component="Checkbox"]`), pièces comprises. kachi doit marcher aussi bien en HTML + CSS seuls qu'en JSX, et `@fixed` ne tenait que par un lecteur. `fixed-attr` revient (20 codes) ; le JSON garde `fixed`, sans la ligne.
+- [x] 35c. Un attribut fixe sans valeur : `select[multiple][data-component="MultiSelect"]`. `"value": null` dans le JSON ; le lecteur React écrit `multiple: true satisfies …`, et tsc refuse un attribut qui n'est pas booléen (`img[alt]`) : `Option<String>` dans une `struct`, `match` sur une référence (`&fixed.value`).
 
 ## Phase 6c : les pièces imbriquées
 

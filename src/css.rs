@@ -253,11 +253,11 @@ pub fn read_css(file: &str, src: &str) -> Result<Vec<Item>, Diag> {
 // a selector kachi reads: an element and the attributes it has, span[data-component="Badge"]
 pub struct Selector {
     pub element: String,
-    // (name, value), in the order they are written
-    pub attributes: Vec<(String, String)>,
+    // (name, value), in the order they are written; no value for [multiple]
+    pub attributes: Vec<(String, Option<String>)>,
 }
 
-// None when the text is not written element[name="value"]…, with nothing else
+// None when the text is not written element[name="value"]… or element[name]…, with nothing else
 pub fn read_selector(text: &str) -> Option<Selector> {
     let mut parser = Parser::new(text);
     let Ok(Token::Ident(element)) = parser.next_including_whitespace().cloned() else {
@@ -267,9 +267,7 @@ pub fn read_selector(text: &str) -> Option<Selector> {
     loop {
         match parser.next_including_whitespace().cloned() {
             Ok(Token::SquareBracketBlock) => {
-                // here an attribute has a value: [name="value"]
-                let (name, value) = read_attribute(&mut parser)?;
-                attributes.push((name, value?));
+                attributes.push(read_attribute(&mut parser)?);
             }
             // the end of the text
             Err(_) => break,
@@ -589,13 +587,13 @@ mod tests {
     }
 
     // (element, attributes) of a selector, None when kachi does not read it
-    fn selector(text: &str) -> Option<(String, Vec<(String, String)>)> {
+    fn selector(text: &str) -> Option<(String, Vec<(String, Option<String>)>)> {
         read_selector(text).map(|selector| (selector.element, selector.attributes))
     }
 
     #[test]
     fn reads_an_element_and_its_attributes() {
-        let pair = |name: &str, value: &str| (name.to_string(), value.to_string());
+        let pair = |name: &str, value: &str| (name.to_string(), Some(value.to_string()));
         assert_eq!(
             selector("span[data-component=\"Badge\"]"),
             Some(("span".to_string(), vec![pair("data-component", "Badge")]))
@@ -605,6 +603,11 @@ mod tests {
             Some(("input".to_string(), vec![pair("type", "text"), pair("data-component", "TextField")]))
         );
         assert_eq!(selector("span"), Some(("span".to_string(), Vec::new())));
+        // an attribute with no value
+        assert_eq!(
+            selector("select[multiple][data-component=\"Select\"]"),
+            Some(("select".to_string(), vec![("multiple".to_string(), None), pair("data-component", "Select")]))
+        );
     }
 
     #[test]
@@ -612,7 +615,6 @@ mod tests {
         for text in [
             "[data-component=\"Badge\"]",
             "span[data-component=Badge]",
-            "span[data-component]",
             "span[data-component=\"Badge\" i]",
             "span[data-component^=\"Badge\"]",
             "span [data-component=\"Badge\"]",

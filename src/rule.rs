@@ -44,7 +44,10 @@ fn read_head(file: &str, prelude: &str, line: usize) -> Result<Head, Diag> {
     }
     // the last attribute names the component
     let name = match selector.attributes.pop() {
-        Some((attribute, name)) if attribute == "data-component" => name,
+        Some((attribute, Some(name))) if attribute == "data-component" => name,
+        Some((attribute, None)) if attribute == "data-component" => {
+            return Err(syntax_error("data-component has no name"));
+        }
         _ => return Err(syntax_error("data-component is not the last attribute")),
     };
     // the ones before it are fixed, each written once
@@ -318,10 +321,14 @@ mod tests {
         assert_eq!(
             component.fixed,
             [
-                Fixed { name: "role".to_string(), value: "tab".to_string() },
-                Fixed { name: "aria-live".to_string(), value: "off".to_string() },
+                Fixed { name: "role".to_string(), value: Some("tab".to_string()) },
+                Fixed { name: "aria-live".to_string(), value: Some("off".to_string()) },
             ]
         );
+        // an attribute with no value: it is there on every instance
+        let (component, codes) = parse_file("select[multiple][data-component=\"Card\"] {\n}\n");
+        assert_eq!(codes.len(), 0);
+        assert_eq!(component.fixed, [Fixed { name: "multiple".to_string(), value: None }]);
     }
 
     #[test]
@@ -345,6 +352,7 @@ mod tests {
     #[test]
     fn refuses_a_fixed_style() {
         assert_eq!(parse_file("div[style=\"color: red\"][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
+        assert_eq!(parse_file("div[style][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
     }
 
     #[test]
@@ -354,6 +362,7 @@ mod tests {
         assert_eq!(codes, ["selector-syntax"]);
         assert_eq!(parse_file("section[data-testid=\"card\"][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
         assert_eq!(parse_file("section[data-strong=\"\"][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
+        assert_eq!(parse_file("section[data-strong][data-component=\"Card\"] {\n}\n").1, ["selector-syntax"]);
     }
 
     #[test]
@@ -364,6 +373,9 @@ mod tests {
             "[data-component=\"Card\"]",
             ".card",
             "section[data-component=Card]",
+            "section[data-component]",
+            "section[data-component=\"Card\"][hidden]",
+            "section[hidden][hidden][data-component=\"Card\"]",
             "section[data-component=\"Card\"][role=\"tab\"]",
             "section[role=\"tab\"][role=\"tab\"][data-component=\"Card\"]",
             "section[data-component=\"Card\"]:hover",
@@ -425,7 +437,7 @@ mod tests {
         assert_eq!(part.name, "CardHeader");
         assert_eq!(part.file, "components/Card.css");
         assert_eq!(part.element, "h2");
-        assert_eq!(part.fixed, [Fixed { name: "role".to_string(), value: "heading".to_string() }]);
+        assert_eq!(part.fixed, [Fixed { name: "role".to_string(), value: Some("heading".to_string()) }]);
         assert_eq!(part.description, "A card's title.");
         // its place is the slot's, and no longer the part's
         let place = &component.slots[0].place;

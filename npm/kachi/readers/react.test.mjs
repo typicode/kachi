@@ -48,6 +48,9 @@ test("imports only what the components use", () => {
   // an attribute is checked against React's type for the element
   const attrs = [{ name: "id", optional: false, type: "string", doc: "", line: 3 }];
   assert.match(header({ attrs }), /import type \{ ComponentProps, ReactElement \} from "react";$/);
+  // so is a fixed attribute with no value
+  assert.match(header({ fixed: [{ name: "multiple", value: null }] }), /import type \{ ComponentProps, ReactElement \} from "react";$/);
+  assert.match(header({ fixed: [{ name: "role", value: "group" }] }), /import type \{ ReactElement \} from "react";$/);
 });
 
 test("writes variants, flags and attributes as fields and as attributes", () => {
@@ -196,6 +199,11 @@ test("writes no parameter when nothing is read from the props", () => {
   // not even with a name or a fixed attribute that holds the word
   const out = written(component({ name: "Mapprops", fixed: [{ name: "role", value: "props" }] }));
   assert.match(out, /export function Mapprops\(\): ReactElement \{/);
+});
+
+test("writes a fixed attribute with no value as true, checked against React's type", () => {
+  const out = written(component({ element: "input", fixed: [{ name: "readonly", value: null }] }));
+  assert.match(out, /\{ "data-component": "Card", readOnly: true satisfies ComponentProps<"input">\["readOnly"\] \}/);
 });
 
 test("keeps a doc comment closed", () => {

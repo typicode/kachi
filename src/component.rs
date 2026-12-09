@@ -131,7 +131,8 @@ pub enum Content {
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Fixed {
     pub name: String,
-    pub value: String,
+    // None for select[multiple]: the attribute is there, with no value; null in JSON
+    pub value: Option<String>,
 }
 
 // a custom property read by a declaration: padding: var(--space-sm)
