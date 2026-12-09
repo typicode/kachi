@@ -3,8 +3,8 @@
  *
  * @example
  *   <ol data-component="Timeline">
- *     <li data-component="TimelineItem"><p>Created</p></li>
- *     <li data-component="TimelineItem"><p>Updated</p></li>
+ *     <li data-slot="items"><p>Created</p></li>
+ *     <li data-slot="items"><p>Updated</p></li>
  *   </ol>
  */
 ol[data-component="Timeline"] {
@@ -17,11 +17,11 @@ ol[data-component="Timeline"] {
   /**
    * One event of a timeline.
    *
-   * @slot items*
+   * @slot optional multiple
    *
    * @content
    */
-  & > li[data-component="TimelineItem"] {
+  & > li[data-slot="items"] {
     padding-inline-start: var(--space-md);
     border-inline-start: 2px solid var(--color-border);
     display: grid;

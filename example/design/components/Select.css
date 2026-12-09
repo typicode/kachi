@@ -9,8 +9,8 @@
  *
  * @example
  *   <select data-component="Select" value="normal">
- *     <option data-component="SelectOption" value="low">Low</option>
- *     <option data-component="SelectOption" value="normal">Normal</option>
+ *     <option data-slot="options" value="low">Low</option>
+ *     <option data-slot="options" value="normal">Normal</option>
  *   </select>
  */
 select[data-component="Select"] {
@@ -27,12 +27,12 @@ select[data-component="Select"] {
   /**
    * One option of a Select.
    *
-   * @slot options+
+   * @slot multiple
    *
    * @attr value string
    *
    * @content text
    */
-  & > option[data-component="SelectOption"] {
+  & > option[data-slot="options"] {
   }
 }

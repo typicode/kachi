@@ -3,9 +3,9 @@
  *
  * @example
  *   <fieldset data-component="Fieldset">
- *     <legend data-component="FieldsetLegend">Priority</legend>
- *     <label data-component="FieldsetOption"><input data-component="Radio" type="radio" value="low" name="priority" checked> Low</label>
- *     <label data-component="FieldsetOption"><input data-component="Radio" type="radio" value="high" name="priority"> High</label>
+ *     <legend data-slot="legend">Priority</legend>
+ *     <label data-slot="options"><input data-component="Radio" type="radio" value="low" name="priority" checked> Low</label>
+ *     <label data-slot="options"><input data-component="Radio" type="radio" value="high" name="priority"> High</label>
  *   </fieldset>
  */
 fieldset[data-component="Fieldset"] {
@@ -19,11 +19,9 @@ fieldset[data-component="Fieldset"] {
   /**
    * The name of a group of choices.
    *
-   * @slot legend
-   *
    * @content text
    */
-  & > legend[data-component="FieldsetLegend"] {
+  & > legend[data-slot="legend"] {
     padding: 0 var(--space-xs);
     font-weight: var(--font-weight-strong);
   }
@@ -31,11 +29,11 @@ fieldset[data-component="Fieldset"] {
   /**
    * One choice of a group, with its control inside.
    *
-   * @slot options+
+   * @slot multiple
    *
    * @content
    */
-  & > label[data-component="FieldsetOption"] {
+  & > label[data-slot="options"] {
     display: flex;
     align-items: center;
     gap: var(--space-xs);

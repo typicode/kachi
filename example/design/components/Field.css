@@ -3,8 +3,8 @@
  *
  * @example
  *   <div data-component="Field">
- *     <label data-component="FieldLabel">Message <textarea data-component="TextArea" value="" aria-describedby="message-error" aria-invalid></textarea></label>
- *     <p data-component="FieldError" id="message-error">The message is empty</p>
+ *     <label data-slot="label">Message <textarea data-component="TextArea" value="" aria-describedby="message-error" aria-invalid></textarea></label>
+ *     <p data-slot="error" id="message-error">The message is empty</p>
  *   </div>
  */
 div[data-component="Field"] {
@@ -18,13 +18,11 @@ div[data-component="Field"] {
   /**
    * A field's label, with its control inside: the label names the control, without an id.
    *
-   * @slot label
-   *
    * @flag inline - The control beside the text (a checkbox), not below it.
    *
    * @content
    */
-  & > label[data-component="FieldLabel"] {
+  & > label[data-slot="label"] {
     display: grid;
     gap: var(--space-xs);
     font-weight: var(--font-weight-strong);
@@ -39,13 +37,13 @@ div[data-component="Field"] {
   /**
    * The error message of a field, linked to its control by aria-describedby.
    *
-   * @slot error?
+   * @slot optional
    *
    * @attr id string
    *
    * @content
    */
-  & > p[data-component="FieldError"] {
+  & > p[data-slot="error"] {
     margin: 0;
     color: var(--color-danger);
     font-size: var(--font-size-sm);

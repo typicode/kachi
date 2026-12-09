@@ -3,16 +3,16 @@
  *
  * @example
  *   <table data-component="Table">
- *     <thead data-component="TableHead">
- *       <tr data-component="TableHeadRow">
- *         <th data-component="TableHeaderCell">Name</th>
- *         <th data-component="TableHeaderCell">Status</th>
+ *     <thead data-slot="head">
+ *       <tr data-slot="row">
+ *         <th data-slot="cells">Name</th>
+ *         <th data-slot="cells">Status</th>
  *       </tr>
  *     </thead>
- *     <tbody data-component="TableBody">
- *       <tr data-component="TableRow">
- *         <td data-component="TableCell">Ada Lovelace</td>
- *         <td data-component="TableCell"><span data-component="Badge" data-tone="success">Active</span></td>
+ *     <tbody data-slot="body">
+ *       <tr data-slot="rows">
+ *         <td data-slot="cells">Ada Lovelace</td>
+ *         <td data-slot="cells"><span data-component="Badge" data-tone="success">Active</span></td>
  *       </tr>
  *     </tbody>
  *   </table>
@@ -25,24 +25,20 @@ table[data-component="Table"] {
 
   /**
    * The head of a table: its column names.
-   *
-   * @slot head
    */
-  & > thead[data-component="TableHead"] {
+  & > thead[data-slot="head"] {
     /**
      * The row of column names.
-     *
-     * @slot row
      */
-    & > tr[data-component="TableHeadRow"] {
+    & > tr[data-slot="row"] {
       /**
        * A column name.
        *
-       * @slot cells+
+       * @slot multiple
        *
        * @content text
        */
-      & > th[data-component="TableHeaderCell"] {
+      & > th[data-slot="cells"] {
         padding: var(--space-sm);
         text-align: start;
         font-weight: var(--font-weight-strong);
@@ -53,24 +49,22 @@ table[data-component="Table"] {
 
   /**
    * The body of a table: a row per item.
-   *
-   * @slot body
    */
-  & > tbody[data-component="TableBody"] {
+  & > tbody[data-slot="body"] {
     /**
      * The row of one item.
      *
-     * @slot rows*
+     * @slot optional multiple
      */
-    & > tr[data-component="TableRow"] {
+    & > tr[data-slot="rows"] {
       /**
        * A cell of a row.
        *
-       * @slot cells+
+       * @slot multiple
        *
        * @content
        */
-      & > td[data-component="TableCell"] {
+      & > td[data-slot="cells"] {
         padding: var(--space-sm);
         border-block-end: 1px solid var(--color-border);
       }

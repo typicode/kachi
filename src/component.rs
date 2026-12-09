@@ -91,23 +91,23 @@ pub struct Event {
     pub line: usize,
 }
 
-// what a part's comment says of its place in its host: @slot header?
+// the place of a part in its host: & > h2[data-slot="header"]
 #[derive(Debug, Serialize)]
 pub struct Place {
-    // the name the host gives the place: header
+    // the name the selector gives the place: header
     pub name: String,
-    // @slot header?, @slot items*: the place can be left empty
+    // @slot optional in the part's comment: the place can be left empty
     pub optional: bool,
-    // @slot bodies+, @slot items*: the place takes several of the part
+    // @slot multiple in the part's comment: the place takes several of the part
     pub multiple: bool,
-    pub doc: String,
+    // the line of the part's selector
     pub line: usize,
 }
 
 // a place of a component and the part that fills it
 #[derive(Serialize)]
 pub struct Slot {
-    // in JSON, its fields are the slot's own: name, optional, multiple, doc, line
+    // in JSON, its fields are the slot's own: name, optional, multiple, line
     #[serde(flatten)]
     pub place: Place,
     // the part: a component nested in the rule of its host, with all a component has
@@ -148,8 +148,11 @@ pub struct Var {
 // what kachi understood of a component's file
 #[derive(Serialize)]
 pub struct Component {
-    // Badge
+    // Badge; a part is named after its host and its place: CardHeader for header in Card
     pub name: String,
+    // how the errors call it: Badge, and for a part what the file writes, header of Card; not in the JSON
+    #[serde(skip)]
+    pub label: String,
     // its name in the design system: components/Badge.css
     pub file: String,
     // the HTML element it renders: span
@@ -181,9 +184,14 @@ pub struct Component {
     // @property --progress beside the rule: a custom property of its own, not a token
     #[serde(skip)]
     pub registered: Vec<String>,
-    // @slot header?: the place of a part, from its comment; moved into the slot once the part is read
+    // @slot optional multiple: what a part's comment says of its place, kept until the slot is made
+    // the line of @slot, 0 without one
     #[serde(skip)]
-    pub place: Option<Place>,
+    pub slot_line: usize,
+    #[serde(skip)]
+    pub slot_optional: bool,
+    #[serde(skip)]
+    pub slot_multiple: bool,
     // the names its variants, flags, attributes, values and slots share, with their lines
     #[serde(skip)]
     pub names: Vec<(String, usize)>,
@@ -194,6 +202,7 @@ impl Component {
     pub fn new(name: &str, file: &str) -> Component {
         Component {
             name: name.to_string(),
+            label: name.to_string(),
             file: file.to_string(),
             element: String::new(),
             fixed: Vec::new(),
@@ -210,7 +219,9 @@ impl Component {
             styled: Vec::new(),
             vars: Vec::new(),
             registered: Vec::new(),
-            place: None,
+            slot_line: 0,
+            slot_optional: false,
+            slot_multiple: false,
             names: Vec::new(),
         }
     }
@@ -224,23 +235,18 @@ fn split_optional(name: &str) -> (&str, bool) {
     }
 }
 
-// header? -> ("header", true, false): the sign after the name of a place says how many it takes
-// (name, optional, multiple). No sign: one; ?: one or none; +: one or more; *: any number
-fn split_count(name: &str) -> (&str, bool, bool) {
-    if let Some(name) = name.strip_suffix('?') {
-        (name, true, false)
-    } else if let Some(name) = name.strip_suffix('+') {
-        (name, false, true)
-    } else if let Some(name) = name.strip_suffix('*') {
-        (name, true, true)
-    } else {
-        (name, false, false)
+// Card, header -> CardHeader: the name of a part, for what needs one (a reader's types, the errors)
+pub fn part_name(host: &str, place: &str) -> String {
+    let mut letters = place.chars();
+    match letters.next() {
+        Some(first) => format!("{host}{}{}", first.to_ascii_uppercase(), letters.as_str()),
+        None => host.to_string(),
     }
 }
 
 // tone, ariaLabel; with hyphens allowed, aria-label: what a variant, a flag, an attribute
-// or a slot can be called
-fn is_name(word: &str, hyphens: bool) -> bool {
+// or a place can be called
+pub fn is_name(word: &str, hyphens: bool) -> bool {
     let mut letters = word.chars();
     // an empty word has no first letter: it is not a name
     letters.next().is_some_and(|first| first.is_ascii_lowercase())
@@ -306,12 +312,8 @@ fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
             "not a name and the type number",
             "write @value progress number (@value progress? number: optional); number is the only type for now",
         ),
-        "@event" => ("no name", "write @event click"),
-        // the last tag with a syntax of its own: @slot
-        _ => (
-            "no name",
-            "write @slot header in the comment of a part (@slot header?: can be left empty; @slot bodies+: one or more; @slot items*: any number)",
-        ),
+        // the last tag with a syntax of its own: @event
+        _ => ("no name", "write @event click"),
     };
     doc_error(file, doc, "tag-syntax", problem, fix)
 }
@@ -401,6 +403,21 @@ fn check_name(
     Ok(())
 }
 
+// data-component and data-slot are kachi's own: no variant or flag is written as one of them
+fn check_attribute(file: &str, doc: &DocLine, name: &str) -> Result<(), Diag> {
+    let attribute = attribute_of(name);
+    if attribute == "data-component" || attribute == "data-slot" {
+        return Err(doc_error(
+            file,
+            doc,
+            "invalid-name",
+            &format!("{name} is written {attribute}, which kachi reads itself"),
+            "rename it: data-component names a component, data-slot the slot of a part",
+        ));
+    }
+    Ok(())
+}
+
 // a line of the doc comment that starts with a tag: what it declares is added to the component
 // ? after a call: if it gives an error, read_tag stops and returns that error
 fn read_tag(
@@ -422,6 +439,7 @@ fn read_tag(
                 return Err(doc_error(file, doc, "tag-syntax", &problem, fix));
             }
             let (name, optional) = split_optional(name);
+            check_attribute(file, doc, name)?;
             check_name(file, doc, name, false, taken)?;
             component.variants.push(Variant {
                 name: name.to_string(),
@@ -437,6 +455,7 @@ fn read_tag(
                 return Err(syntax_error(file, doc, "@flag"));
             };
             let text = read_doc(file, doc, words.next(), words)?;
+            check_attribute(file, doc, name)?;
             check_name(file, doc, name, false, taken)?;
             component.flags.push(Flag {
                 name: name.to_string(),
@@ -514,24 +533,28 @@ fn read_tag(
             });
         }
         Some("@slot") => {
-            // @slot header?: the place of a part in its host
-            let Some(name) = words.next() else {
-                return Err(syntax_error(file, doc, "@slot"));
-            };
-            let text = read_doc(file, doc, words.next(), words)?;
-            if let Some(place) = &component.place {
-                return Err(written_twice(file, doc, "@slot", place.line, "keep one @slot line: a part takes one place"));
+            // @slot optional multiple: how many of the part its slot takes; one without the line
+            let fix = "write @slot optional (the slot can be left empty), @slot multiple (it takes several), or both: @slot optional multiple; a slot that takes exactly one has no @slot line";
+            if component.slot_line != 0 {
+                return Err(written_twice(file, doc, "@slot", component.slot_line, "keep one @slot line: @slot optional multiple"));
             }
-            let (name, optional, multiple) = split_count(name);
-            // the name is one of the host's: compared with its other names once the part is read
-            check_name(file, doc, name, false, &mut Vec::new())?;
-            component.place = Some(Place {
-                name: name.to_string(),
-                optional,
-                multiple,
-                doc: text,
-                line: doc.line,
-            });
+            let (mut optional, mut multiple) = (false, false);
+            for word in words {
+                match word {
+                    "optional" if !optional => optional = true,
+                    "multiple" if !multiple => multiple = true,
+                    "optional" | "multiple" => {
+                        return Err(doc_error(file, doc, "tag-syntax", &format!("{word} is written twice"), fix));
+                    }
+                    _ => return Err(doc_error(file, doc, "tag-syntax", &format!("\"{word}\" is not optional or multiple"), fix)),
+                }
+            }
+            if !optional && !multiple {
+                return Err(doc_error(file, doc, "tag-syntax", "neither optional nor multiple", fix));
+            }
+            component.slot_line = doc.line;
+            component.slot_optional = optional;
+            component.slot_multiple = multiple;
         }
         Some("@content") => {
             // @content text: text only; @content: anything
@@ -611,14 +634,14 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
         })
         .unwrap_or_default();
     read_comment(file, lines, &mut component, diags);
-    // a place is in a host, and the component of a file has none
-    if let Some(place) = &component.place {
+    // @slot is about a place in a host, and the component of a file has none
+    if component.slot_line != 0 {
         diags.push(Diag::new(
             file,
-            place.line,
+            component.slot_line,
             "slot-host",
-            &format!("@slot {}: {name} has no host, it is the component of its file", place.name),
-            &format!("remove the line; or make {name} a part, its rule nested in its host's: & > div[data-component=\"{name}\"] {{ … }}"),
+            &format!("@slot: {name} fills no slot, it is the component of its file"),
+            "remove the line; a part is a rule nested in its host's, with @slot in its own comment: & > div[data-slot=\"body\"] { … }",
         ));
     }
     read_rules(file, &items, &mut component, diags);
@@ -733,44 +756,64 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_place_of_a_part() {
-        // (name, optional, multiple)
-        assert_eq!(split_count("header"), ("header", false, false));
-        assert_eq!(split_count("header?"), ("header", true, false));
-        assert_eq!(split_count("bodies+"), ("bodies", false, true));
-        assert_eq!(split_count("items*"), ("items", true, true));
-        // read on any component: only a part can keep it
-        let mut diags = Vec::new();
-        let mut part = Component::new("CardBody", "components/Card.css");
-        let lines = doc_lines("*\n * @slot bodies+ - The paragraphs.\n ", 7).unwrap();
-        read_comment("components/Card.css", lines, &mut part, &mut diags);
-        assert_eq!(diags.len(), 0);
-        let place = part.place.unwrap();
-        assert_eq!((place.name.as_str(), place.optional, place.multiple), ("bodies", false, true));
-        assert_eq!((place.doc.as_str(), place.line), ("The paragraphs.", 8));
+    fn reads_how_many_a_slot_takes() {
+        // what @slot says in the comment of a part: (optional, multiple, line of @slot)
+        let read = |tags: &str| {
+            let mut diags = Vec::new();
+            let mut part = Component::new("CardBodies", "components/Card.css");
+            let lines = doc_lines(&format!("*\n{tags}\n "), 7).unwrap();
+            read_comment("components/Card.css", lines, &mut part, &mut diags);
+            assert_eq!(diags.len(), 0);
+            (part.slot_optional, part.slot_multiple, part.slot_line)
+        };
+        assert_eq!(read(" * @slot optional"), (true, false, 8));
+        assert_eq!(read(" * @slot multiple"), (false, true, 8));
+        // both, in any order
+        assert_eq!(read(" * The paragraphs.\n * @slot optional multiple"), (true, true, 9));
+        assert_eq!(read(" * @slot multiple optional"), (true, true, 8));
+        // no line: exactly one
+        assert_eq!(read(" * The paragraphs."), (false, false, 0));
     }
 
     #[test]
-    fn reports_a_place_kachi_cannot_read() {
+    fn reports_a_slot_line_kachi_cannot_read() {
         let codes = |tags: &str| {
             let mut diags = Vec::new();
-            let mut part = Component::new("CardBody", "components/Card.css");
+            let mut part = Component::new("CardBodies", "components/Card.css");
             let lines = doc_lines(&format!("*\n{tags}\n "), 1).unwrap();
             read_comment("components/Card.css", lines, &mut part, &mut diags);
             diags.iter().map(|diag| diag.code).collect::<Vec<_>>()
         };
-        assert_eq!(codes(" * @slot Header"), ["invalid-name"]);
-        // one sign at most
-        assert_eq!(codes(" * @slot items?+"), ["invalid-name"]);
-        assert_eq!(codes(" * @slot header -"), ["tag-syntax"]);
-        assert_eq!(codes(" * @slot header\n * @slot title"), ["duplicate"]);
+        // the name of the slot is in the selector, not here
+        assert_eq!(codes(" * @slot"), ["tag-syntax"]);
+        assert_eq!(codes(" * @slot header"), ["tag-syntax"]);
+        assert_eq!(codes(" * @slot optional optional"), ["tag-syntax"]);
+        assert_eq!(codes(" * @slot optional - Can be left out."), ["tag-syntax"]);
+        assert_eq!(codes(" * @slot optional\n * @slot multiple"), ["duplicate"]);
     }
 
     #[test]
-    fn refuses_a_place_for_the_component_of_a_file() {
-        let (component, codes) = parse("/**\n * @slot header?\n */\n");
+    fn refuses_a_slot_line_for_the_component_of_a_file() {
+        let (component, codes) = parse("/**\n * @slot optional\n */\n");
         assert_eq!(codes, ["slot-host"]);
         assert_eq!(component.slots.len(), 0);
+    }
+
+    #[test]
+    fn refuses_a_variant_or_a_flag_written_as_an_attribute_of_kachi() {
+        let codes = |tag: &str| parse(&format!("/**\n * {tag}\n */\n")).1;
+        assert_eq!(codes("@variant slot a|b"), ["invalid-name"]);
+        assert_eq!(codes("@flag slot"), ["invalid-name"]);
+        assert_eq!(codes("@flag component"), ["invalid-name"]);
+        // an attribute and a value are not written data-*
+        assert_eq!(codes("@attr slot string"), [] as [&str; 0]);
+    }
+
+    #[test]
+    fn names_a_part_after_its_host_and_its_slot() {
+        assert_eq!(part_name("Card", "header"), "CardHeader");
+        assert_eq!(part_name("CardHead", "row"), "CardHeadRow");
+        assert_eq!(part_name("List", "listItems"), "ListListItems");
     }
 
     #[test]
@@ -814,13 +857,12 @@ mod tests {
 
     #[test]
     fn reports_names_that_are_not_names() {
-        let src = "/**\n * @variant Tone info|danger\n * @flag 2x\n * @attr aria_label string\n * @slot header:\n */\n";
+        let src = "/**\n * @variant Tone info|danger\n * @flag 2x\n * @attr aria_label string\n */\n";
         let (component, codes) = parse(src);
-        assert_eq!(codes, ["invalid-name"; 4]);
+        assert_eq!(codes, ["invalid-name"; 3]);
         assert_eq!(component.variants.len(), 0);
         assert_eq!(component.flags.len(), 0);
         assert_eq!(component.attrs.len(), 0);
-        assert!(component.place.is_none());
     }
 
     #[test]

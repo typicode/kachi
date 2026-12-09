@@ -35,6 +35,8 @@ pub fn check_styles(component: &Component, diags: &mut Vec<Diag>) {
     let mut error = |line: usize, code: &'static str, message: String, fix: String| {
         diags.push(Diag::new(&component.file, line, code, &message, &fix));
     };
+    // a file can hold several components, a host and its parts: the errors name the one they are about
+    let owner = &component.label;
     // what is styled is declared
     for styled in &component.styled {
         // data-* attributes are the component's own; the others (aria-selected, open) are not checked
@@ -89,8 +91,8 @@ pub fn check_styles(component: &Component, diags: &mut Vec<Diag>) {
         } else {
             let name = name_of(short);
             let declare = match &styled.value {
-                Some(value) => format!("declare it in the doc comment: @variant {name} {value}|…"),
-                None => format!("declare it in the doc comment: @flag {name}"),
+                Some(value) => format!("declare it in the doc comment of {owner}: @variant {name} {value}|…"),
+                None => format!("declare it in the doc comment of {owner}: @flag {name}"),
             };
             // the attributes of what is declared, to catch a typo
             let mut declared: Vec<&str> = Vec::new();
@@ -107,7 +109,7 @@ pub fn check_styles(component: &Component, diags: &mut Vec<Diag>) {
             error(
                 styled.line,
                 "undeclared-style",
-                format!("{text}: no variant or flag {name} in the doc comment"),
+                format!("{text}: no variant or flag {name} in the doc comment of {owner}"),
                 fix,
             );
         }
@@ -131,7 +133,7 @@ pub fn check_styles(component: &Component, diags: &mut Vec<Diag>) {
                 variant.line,
                 "unstyled",
                 format!("@variant {}: no style for {}", variant.name, missing.join(", ")),
-                format!("add &[{attribute}=\"{first}\"] {{ … }} in the rule, or remove the value"),
+                format!("add &[{attribute}=\"{first}\"] {{ … }} in the rule of {owner}, or remove the value"),
             );
         }
     }
@@ -142,7 +144,7 @@ pub fn check_styles(component: &Component, diags: &mut Vec<Diag>) {
                 flag.line,
                 "unstyled",
                 format!("@flag {}: no style for it", flag.name),
-                format!("add &[{attribute}] {{ … }} in the rule, or remove the line"),
+                format!("add &[{attribute}] {{ … }} in the rule of {owner}, or remove the line"),
             );
         }
     }

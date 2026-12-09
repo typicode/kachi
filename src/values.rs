@@ -27,7 +27,7 @@ pub fn check_values(component: &Component, tokens: &[Token], diags: &mut Vec<Dia
             error(
                 value.line,
                 "unstyled",
-                format!("@value {name}: no var({property}) in the rule"),
+                format!("@value {name}: no var({property}) in the rule of {}", component.label),
                 format!("read it in a declaration: calc(var({property}) * 1%), or remove the line"),
             );
         }

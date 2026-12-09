@@ -1,5 +1,6 @@
 // Reads the JSON of `kachi json` and writes the design system as React components, in
-// TypeScript: a props type per component, and the function that renders it.
+// TypeScript: a props type per component, and the function that renders it. A part has a
+// props type and no function: its host renders it.
 //
 //   kachi json design | node readers/react.mjs > design.ts
 
@@ -26,14 +27,16 @@ function field(name, optional, type, doc) {
   return `${docComment(doc, "  ")}  ${key(name)}${optional ? "?" : ""}: ${type};\n`;
 }
 
-// A slot takes the props of its part, not an element: the host renders it, so nothing
+// A slot takes the props of its part, not an element: the host writes the element, so nothing
 // else can go there.
 function slotField(slot) {
-  if (!slot.multiple) return field(slot.name, slot.optional, `${slot.component.name}Props`, slot.doc);
+  // what the part's comment says of it is what the slot is for
+  const doc = slot.component.description;
+  if (!slot.multiple) return field(slot.name, slot.optional, `${slot.component.name}Props`, doc);
   // several: an array, each with a key if the view has one; when the slot is required, one at least
   const props = `Keyed<${slot.component.name}Props>`;
   const type = slot.optional ? `readonly ${props}[]` : `readonly [${props}, ...${props}[]]`;
-  return field(slot.name, slot.optional, type, slot.doc);
+  return field(slot.name, slot.optional, type, doc);
 }
 
 // the HTML attributes React spells its own way
@@ -75,20 +78,24 @@ const attribute = (name) => key(reactName(name));
 // React's type for an attribute of the component's element: ComponentProps<"input">["readOnly"]
 const reactType = (component, name) => `ComponentProps<"${component.element}">[${JSON.stringify(reactName(name))}]`;
 
-// a prop as the function reads it: props.tone, props["aria-label"]
-const read = (name) => (key(name) === name ? `props.${name}` : `props[${JSON.stringify(name)}]`);
+// a prop as the function reads it, from where the props are: props.tone, props["aria-label"],
+// and for a part props.header.children, item.children
+const read = (from, name) => (key(name) === name ? `${from}.${name}` : `${from}[${JSON.stringify(name)}]`);
 
-// a slot as a child of its host: the host renders the part, with the props the view gave
-function slotChild(slot) {
-  const prop = read(slot.name);
-  const part = slot.component.name;
+// a slot as a child of its host: the host writes the part itself, with the props the view gave
+// from: where the host's props are; depth: how many arrays of parts are around this one
+function slotChild(slot, from, depth, indent) {
+  const prop = read(from, slot.name);
   if (slot.multiple) {
+    // an array inside an array names its item another way: item, item2
+    const item = depth === 0 ? "item" : `item${depth + 1}`;
+    const index = depth === 0 ? "index" : `index${depth + 1}`;
     // an array of elements needs keys: the one the view gave, or else the place in the slot
-    const items = slot.optional ? `${prop}?` : prop;
-    return `${items}.map((item, index) => createElement(${part}, { ...item, key: item.key ?? index }))`;
+    const part = element(slot.component, item, { slot: slot.name, key: `${item}.key ?? ${index}` }, depth + 1, indent);
+    return `${slot.optional ? `${prop}?` : prop}.map((${item}, ${index}) => ${part})`;
   }
-  const element = `createElement(${part}, ${prop})`;
-  return slot.optional ? `${prop} && ${element}` : element;
+  const part = element(slot.component, prop, { slot: slot.name }, depth, indent);
+  return slot.optional ? `${prop} && ${part}` : part;
 }
 
 // key and ref are React's own: React takes key out of the props, and gives ref to the element as a reference
@@ -121,44 +128,60 @@ function componentType(component) {
   return `${docComment(component.description)}export type ${component.name}Props = {\n${fields}};\n`;
 }
 
-function componentFunction(component) {
-  // what the element carries: its name, what the selector fixes, then what the view chose
-  const attributes = [`"data-component": ${JSON.stringify(component.name)}`];
+// createElement(…) for a component, or for a part of one
+// from: where its props are read: props, props.header, item
+// part: nothing for a component; for a part, its slot, and its key when it is one of several
+// indent: the indentation of the line the call starts on
+function element(component, from, part, depth, indent) {
+  // what the element carries: its name, or its slot for a part; what the selector fixes; then what the view chose
+  const attributes = [part ? `"data-slot": ${JSON.stringify(part.slot)}` : `"data-component": ${JSON.stringify(component.name)}`];
+  if (part?.key) attributes.push(`key: ${part.key}`);
   for (const fixed of component.fixed) {
     // select[multiple]: no value is true for React; satisfies has tsc refuse an attribute that is not boolean, img[alt]
     const value = fixed.value === null ? `true satisfies ${reactType(component, fixed.name)}` : JSON.stringify(fixed.value);
     attributes.push(`${attribute(fixed.name)}: ${value}`);
   }
-  for (const variant of component.variants) attributes.push(`${JSON.stringify(variant.attribute)}: ${read(variant.name)}`);
+  for (const variant of component.variants) attributes.push(`${JSON.stringify(variant.attribute)}: ${read(from, variant.name)}`);
   // a flag is an attribute with no value, or no attribute: React leaves out what is undefined
-  for (const flag of component.flags) attributes.push(`${JSON.stringify(flag.attribute)}: ${read(flag.name)} ? "" : undefined`);
+  for (const flag of component.flags) attributes.push(`${JSON.stringify(flag.attribute)}: ${read(from, flag.name)} ? "" : undefined`);
   // satisfies: tsc refuses a declared type that React's type for this attribute of the element does not take
   for (const attr of component.attrs) {
-    attributes.push(`${attribute(attr.name)}: ${read(attr.name)} satisfies ${reactType(component, attr.name)}`);
+    attributes.push(`${attribute(attr.name)}: ${read(from, attr.name)} satisfies ${reactType(component, attr.name)}`);
   }
-  for (const event of component.events) attributes.push(`${handler(event)}: ${read(handler(event))}`);
+  for (const event of component.events) attributes.push(`${handler(event)}: ${read(from, handler(event))}`);
   // a value is a custom property on the element; React's types do not know custom properties
   if (component.values.length > 0) {
-    const properties = component.values.map((value) => `${JSON.stringify(value.property)}: ${read(value.name)}`);
+    const properties = component.values.map((value) => `${JSON.stringify(value.property)}: ${read(from, value.name)}`);
     attributes.push(`style: { ${properties.join(", ")} } as CSSProperties`);
   }
 
   // what the element holds: its parts in the order they are written, or its content
-  const children = component.slots.map(slotChild);
-  if (component.content !== "none") children.push(read("children"));
+  const children = component.slots.map((slot) => slotChild(slot, from, depth, `${indent}  `));
+  if (component.content !== "none") children.push(read(from, "children"));
 
-  const lines = [JSON.stringify(component.element), `{ ${attributes.join(", ")} }`, ...children];
-  const body = lines.map((line) => `    ${line},\n`).join("");
-  // only the name and the fixed attributes are not read from the props; a parameter nothing
-  // reads is an error under noUnusedParameters
-  const reads = attributes.length > 1 + component.fixed.length || children.length > 0;
-  const params = reads ? `props: ${component.name}Props` : "";
-  // a part is rendered by its host only: its function is not exported
-  const head = component.part ? "function" : `${docComment(component.description)}export function`;
-  return `${head} ${component.name}(${params}): ReactElement {\n  return createElement(\n${body}  );\n}\n`;
+  const args = [JSON.stringify(component.element), `{ ${attributes.join(", ")} }`, ...children];
+  // a part with no part of its own fits on a line
+  if (part && component.slots.length === 0) return `createElement(${args.join(", ")})`;
+  return `createElement(\n${args.map((arg) => `${indent}  ${arg},\n`).join("")}${indent})`;
 }
 
-// a component, then its parts and theirs: a part is written as any component is, after its host
+// is anything read from the props of a component? its own, or those of a part it writes
+function readsProps(component) {
+  const { variants, flags, attrs, events, values, slots } = component;
+  const own = variants.length + flags.length + attrs.length + events.length + values.length > 0 || component.content !== "none";
+  // a slot that can be left empty or takes several is read to know it; one part, when the part reads
+  return own || slots.some((slot) => slot.optional || slot.multiple || readsProps(slot.component));
+}
+
+function componentFunction(component) {
+  // a parameter nothing reads is an error under noUnusedParameters
+  const params = readsProps(component) ? `props: ${component.name}Props` : "";
+  const head = `${docComment(component.description)}export function`;
+  return `${head} ${component.name}(${params}): ReactElement {\n  return ${element(component, "props", undefined, 0, "  ")};\n}\n`;
+}
+
+// a component, then its parts and theirs: the props type of a part is written after its host
+// part: true for a part, which has no function of its own
 function withParts(component, part = false) {
   return [{ ...component, part }, ...component.slots.flatMap((slot) => withParts(slot.component, true))];
 }
@@ -185,7 +208,8 @@ export function react(model) {
   ].filter(Boolean);
   let imports = `import { createElement } from "react";\nimport type { ${types.join(", ")} } from "react";\n`;
   if (keyed) imports += `\n/** An item of a list: give it a key when the list can change, so that React follows each item. */\nexport type Keyed<T> = T & { key?: Key };\n`;
-  const components = all.map((component) => `${componentType(component)}\n${componentFunction(component)}`);
+  // a part is written by its host: it has a props type, which the view writes, and no function
+  const components = all.map((component) => (component.part ? componentType(component) : `${componentType(component)}\n${componentFunction(component)}`));
   return [header + imports, ...components].join("\n");
 }
 

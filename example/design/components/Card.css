@@ -3,9 +3,9 @@
  *
  * @example
  *   <section data-component="Card">
- *     <h2 data-component="CardHeader">Ada Lovelace</h2>
- *     <div data-component="CardBody"><p>ada@example.com</p></div>
- *     <footer data-component="CardFooter"><button data-component="Button" data-kind="ghost">Open</button></footer>
+ *     <h2 data-slot="header">Ada Lovelace</h2>
+ *     <div data-slot="bodies"><p>ada@example.com</p></div>
+ *     <footer data-slot="footer"><button data-component="Button" data-kind="ghost">Open</button></footer>
  *   </section>
  */
 section[data-component="Card"] {
@@ -17,11 +17,11 @@ section[data-component="Card"] {
   /**
    * A card's title.
    *
-   * @slot header?
+   * @slot optional
    *
    * @content text
    */
-  & > h2[data-component="CardHeader"] {
+  & > h2[data-slot="header"] {
     margin: 0;
     font-size: var(--font-size-md);
     padding: var(--space-md);
@@ -31,11 +31,11 @@ section[data-component="Card"] {
   /**
    * A section of a card's content.
    *
-   * @slot bodies+
+   * @slot multiple
    *
    * @content
    */
-  & > div[data-component="CardBody"] {
+  & > div[data-slot="bodies"] {
     padding: var(--space-md);
     display: grid;
     gap: var(--space-sm);
@@ -44,11 +44,11 @@ section[data-component="Card"] {
   /**
    * The bottom of a card: actions or a note.
    *
-   * @slot footer?
+   * @slot optional
    *
    * @content
    */
-  & > footer[data-component="CardFooter"] {
+  & > footer[data-slot="footer"] {
     padding: var(--space-md);
     border-block-start: 1px solid var(--color-border);
   }
