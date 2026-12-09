@@ -4,15 +4,9 @@
  * Written by kachi add layout from the tokens, and the design system's own from then on: change it
  * (its values, its variants, a breakpoint) rather than write another layout component beside it.
  *
- * @variant gap xs|sm|md|lg - The space between the elements.
+ * @attr data-gap xs|sm|md|lg - The space between the elements.
  *
  * @content
- *
- * @example
- *   <div data-component="Grid" data-gap="xs">
- *     <p>First</p>
- *     <p>Second</p>
- *   </div>
  */
 div[data-component="Grid"] {
   display: grid;

@@ -1,9 +1,8 @@
 /**
  * A text field on several lines.
  *
- * @attr value string
  * @attr aria-describedby? string
- * @attr aria-invalid? boolean
+ * @attr aria-invalid? true|false
  */
 textarea[data-component="TextArea"] {
   padding: var(--space-sm);

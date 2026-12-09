@@ -1,10 +1,10 @@
 // base.css: what belongs to no component, the page itself. A short list of forms.
 
-use crate::component::Var;
+use crate::component::Read;
 use crate::css::{Item, read_css, read_vars};
 use crate::diag::Diag;
 use crate::tokens::Token;
-use crate::vars::check_var;
+use crate::reads::check_read;
 
 const FILE: &str = "base.css";
 
@@ -55,8 +55,8 @@ pub fn check_base(src: &str, tokens: &[Token], diags: &mut Vec<Diag>) {
                 Item::Declaration { property, value, line } => match read_vars(&value) {
                     Some(names) => {
                         for name in names {
-                            let var = Var { property: property.clone(), name, line };
-                            check_var(FILE, &var, tokens, diags);
+                            let read = Read { property: property.clone(), name, line };
+                            check_read(FILE, &read, tokens, diags);
                         }
                     }
                     None => diags.push(Diag::new(

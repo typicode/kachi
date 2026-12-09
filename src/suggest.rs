@@ -39,18 +39,18 @@ mod tests {
 
     #[test]
     fn counts_the_letters_to_change() {
-        assert_eq!(distance("flag", "flag"), 0);
-        assert_eq!(distance("flag", "flags"), 1);
-        assert_eq!(distance("varient", "variant"), 1);
+        assert_eq!(distance("attr", "attr"), 0);
+        assert_eq!(distance("attr", "attrs"), 1);
+        assert_eq!(distance("contnet", "content"), 2);
         assert_eq!(distance("kitten", "sitting"), 3);
         assert_eq!(distance("", "abc"), 3);
     }
 
     #[test]
     fn suggests_the_closest_word() {
-        let words = ["@variant", "@flag", "@attr"];
-        assert_eq!(did_you_mean("@varient", &words), Some("@variant"));
-        assert_eq!(did_you_mean("@flags", &words), Some("@flag"));
+        let words = ["@attr", "@var", "@content"];
+        assert_eq!(did_you_mean("@contnet", &words), Some("@content"));
+        assert_eq!(did_you_mean("@attrs", &words), Some("@attr"));
         assert_eq!(did_you_mean("@something", &words), None);
     }
 }

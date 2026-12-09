@@ -30,10 +30,10 @@ mod tests {
 
     #[test]
     fn reads_doc_lines() {
-        let lines = doc_lines("*\n * A short status label.\n *\n * @variant tone info|danger\n ", 1).unwrap();
+        let lines = doc_lines("*\n * A short status label.\n *\n * @attr data-tone info|danger\n ", 1).unwrap();
         assert_eq!(lines.len(), 2);
         assert_eq!((lines[0].text.as_str(), lines[0].line), ("A short status label.", 2));
-        assert_eq!((lines[1].text.as_str(), lines[1].line), ("@variant tone info|danger", 4));
+        assert_eq!((lines[1].text.as_str(), lines[1].line), ("@attr data-tone info|danger", 4));
     }
 
     #[test]

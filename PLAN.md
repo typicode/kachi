@@ -113,21 +113,27 @@ au lieu d'un fichier à lui avec `@host`. Le pourquoi est dans NOTES.
 
 ## Phase 6d : uniformiser le langage
 
-Revue du langage du 2026-12-09 : rien n'est publié, tout peut changer. Six changements, du plus simple
+Revue du langage du 2026-12-09 : rien n'est publié, tout peut changer. Douze changements, du plus simple
 au plus gros.
 
 - [x] 49. `@event` est retiré : kachi n'y vérifiait rien. Plus d'`events` dans le JSON ; le lecteur React donne à chaque composant et à chaque pièce les gestionnaires de son élément (`Handlers<"button">`), et refuse une prop nommée comme un gestionnaire (`onTop`). Rust : seulement du code en moins.
-- [ ] 50. `@value` devient `@var` : `@attr value string` et `@value progress number` se lisent mal côte à côte.
-- [ ] 51. Trois arités : `@slot optional` ou `@slot multiple`, jamais les deux ; `multiple` est une liste qui peut être vide.
-- [ ] 52. Un seul format de nom, celui du HTML : `@flag full-width`, `data-slot="header-row"`, `@var max-width`. Le camelCase est l'affaire du lecteur React.
-- [ ] 53. Tout attribut stylé est déclaré : `&[aria-selected="true"]` demande `@attr aria-selected true|false`. `boolean` veut dire présent ou absent, comme en HTML.
-- [ ] 54. Les `@example` sont lus et vérifiés contre le modèle.
+- [x] 50. `@value` devient `@var` : `@attr value string` et `@value progress number` se lisaient mal côte à côte. Dans le JSON, `vars`. En Rust, deux renommages : ce que le commentaire déclare (`Var`, `vars`, `vars.rs`) et ce qu'une déclaration lit (`Read`, `reads`, `reads.rs`). Pas de notion Rust nouvelle : renommer un type, un champ et un module (`mod`, `use crate::…`).
+- [x] 51. Trois arités : `@slot optional` ou `@slot multiple`, jamais les deux (`tag-syntax`) ; `multiple` est une liste qui peut être vide. Dans le JSON, un seul champ : `"arity": "one" | "optional" | "multiple"` (`enum Arity`, à la place de deux booléens). Le lecteur React n'écrit plus de place multiple facultative. Un `match` sur un tuple de deux `Option`, un motif « ou » dans un `Some`.
+- [x] 52. Un seul format de nom, celui du HTML : `@flag full-width`, `data-slot="header-row"`, `@var max-width` ; un attribut garde en plus ses majuscules (`viewBox`). Plus de conversion dans le langage (`hyphenated`, `name_of` partis). Le camelCase est l'affaire du lecteur React, qui refuse deux props du même nom. Rust : `split` puis `all` sur les morceaux, `starts_with` avec une closure.
+- [x] 53. Tout attribut stylé est déclaré : `&[aria-selected="true"]` demande `@attr aria-selected true|false` (`undeclared-style`, `unknown-value`, `wrong-style`). `boolean` veut dire présent ou absent, comme en HTML, et se style seul (`&[open]`). Un attribut fixe ne se style pas dans la règle. Rust : une fonction qui rend `Option<Diag>`, un `match` sur un tuple avec des gardes, l'emprunt de `diags` par une closure.
+- [x] 54. Un seul tag pour tout attribut : `@attr data-tone info|danger`, `@attr data-strong boolean`, `@attr href? string`. `@variant` et `@flag` sont partis (cinq tags), `variants` et `flags` aussi dans le JSON. Une seule vérification du style ; un `data-*` est un ensemble ou `boolean` et doit être stylé ; un `boolean` ne prend pas de `?` ; un ensemble a au moins deux valeurs. Rust : des méthodes sur une `struct` (`impl Attr`), `strip_prefix`, `as_deref`.
+- [x] 55. `@example` est retiré : kachi ne le lisait pas, et sa vérification est abandonnée. Quatre tags ; `@example` donne `unknown-tag`. Les exemples de `example/design` sont partis avec lui.
+- [x] 56. Les lignes sous un tag sont la suite de son texte : une ligne par valeur sous `@attr data-tone info|danger`, gardées dans `doc` et écrites par le lecteur React dans le commentaire de la prop. Sous `@slot`, une erreur. Rust : une méthode qui rend `Option<&mut String>`, `last_mut()`, `&'static str`.
+- [x] 57. Le lecteur React écrit `boolean` pour un ensemble `true|false` : `aria-invalid={invalid}`, et React écrit `"true"` ou `"false"`. Le CSS et le JSON ne changent pas.
+- [x] 58. Le lecteur React donne `value` et `defaultValue` à tout `select` et `textarea`, sans rien déclarer : ce n'est pas un attribut HTML. `@attr value` y est refusé par le lecteur. Vérifié sur React 19.3.1, react.dev et MDN.
+- [x] 59. Les noms partagés sortent du Rust : kachi ne refuse plus que le même attribut, le même var ou la même place déclarés deux fois. Deux props du même nom (`data-title` et `title`, un attribut et une place) sont refusées par le lecteur React, qui le faisait déjà. `src/` ne sait plus rien d'un lecteur.
+- [x] 60. L'élément est nommé comme un attribut du navigateur : `foreignObject` et `clipPath` passent, `DIV` reste refusé.
 
 ## Phase 7 : plus tard
 
 - Les autres lecteurs du format, en JS : Next.
 - `kachi fmt`, `kachi add layout`.
-- Vérifications avancées : `@property`, rôles ARIA, contrôle des `@example` (HTML), valeurs
+- Vérifications avancées : `@property`, rôles ARIA, valeurs
   littérales, focus. À trier avec la condition 5 de NOTES : la cohérence, pas les bonnes pratiques.
 - ESLint, le runtime JSX.
 - L'import d'un composant depuis son CSS (content mapper de tsc 7.1 et plugin Vite) : essayé, écarté pour sortir kachi au plus simple. Voir NOTES.

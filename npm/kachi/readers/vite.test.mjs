@@ -22,7 +22,7 @@ test("writes the stylesheet and the components of a design system", () => {
 
 test("throws kachi's errors and writes nothing", () => {
   const out = mkdtempSync(join(tmpdir(), "kachi-"));
-  assert.throws(() => generate({ design: "tests/broken", out }), /@variant tone: no style for danger {2}\[unstyled\]/);
+  assert.throws(() => generate({ design: "tests/broken", out }), /@attr data-tone: no style for danger {2}\[unstyled\]/);
   assert.throws(() => readFileSync(join(out, "design.css")), /ENOENT/);
 });
 

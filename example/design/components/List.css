@@ -1,11 +1,5 @@
 /**
  * A list of items, one below the other.
- *
- * @example
- *   <ul data-component="List">
- *     <li data-slot="items">billing</li>
- *     <li data-slot="items">refund</li>
- *   </ul>
  */
 ul[data-component="List"] {
   margin: 0;
@@ -16,7 +10,7 @@ ul[data-component="List"] {
   /**
    * One item of a list.
    *
-   * @slot optional multiple
+   * @slot multiple
    *
    * @content
    */

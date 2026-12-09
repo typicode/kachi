@@ -1,11 +1,5 @@
 /**
  * A form field: its label, around the control, and its error.
- *
- * @example
- *   <div data-component="Field">
- *     <label data-slot="label">Message <textarea data-component="TextArea" value="" aria-describedby="message-error" aria-invalid></textarea></label>
- *     <p data-slot="error" id="message-error">The message is empty</p>
- *   </div>
  */
 div[data-component="Field"] {
   display: grid;
@@ -18,7 +12,7 @@ div[data-component="Field"] {
   /**
    * A field's label, with its control inside: the label names the control, without an id.
    *
-   * @flag inline - The control beside the text (a checkbox), not below it.
+   * @attr data-inline boolean - The control beside the text (a checkbox), not below it.
    *
    * @content
    */

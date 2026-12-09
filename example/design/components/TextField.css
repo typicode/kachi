@@ -5,9 +5,7 @@
  * @attr placeholder? string
  * @attr aria-label? string
  * @attr aria-describedby? string
- * @attr aria-invalid? boolean
- *
- * @example <input data-component="TextField" type="text" value="" placeholder="Search" aria-label="Search">
+ * @attr aria-invalid? true|false
  */
 input[type="text"][data-component="TextField"] {
   padding: var(--space-sm);

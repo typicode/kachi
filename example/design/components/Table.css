@@ -1,21 +1,5 @@
 /**
  * A table: a head row, then a row per item.
- *
- * @example
- *   <table data-component="Table">
- *     <thead data-slot="head">
- *       <tr data-slot="row">
- *         <th data-slot="cells">Name</th>
- *         <th data-slot="cells">Status</th>
- *       </tr>
- *     </thead>
- *     <tbody data-slot="body">
- *       <tr data-slot="rows">
- *         <td data-slot="cells">Ada Lovelace</td>
- *         <td data-slot="cells"><span data-component="Badge" data-tone="success">Active</span></td>
- *       </tr>
- *     </tbody>
- *   </table>
  */
 table[data-component="Table"] {
   box-sizing: border-box;
@@ -54,7 +38,7 @@ table[data-component="Table"] {
     /**
      * The row of one item.
      *
-     * @slot optional multiple
+     * @slot multiple
      */
     & > tr[data-slot="rows"] {
       /**

@@ -12,7 +12,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 4. Aucune forme existante ne le dit déjà : une seule façon d'écrire chaque chose.
 
 5. Elle fait partie de ce que kachi promet : ses formes, et la cohérence entre ce qui est déclaré, stylé et les tokens. kachi ne juge pas la qualité du CSS écrit dans ces formes : on fait confiance à ceux (personnes ou agents) qui l'écrivent, et d'autres outils le font (stylelint, axe). Sinon il faudrait y mettre mille bonnes pratiques. « kachi dit ok à quelque chose qui ne marche pas » ne suffit pas à faire entrer une vérification : il faut qu'elle porte sur ses propres formes.
-   - Non : l'`initial-value` d'un `@property` contre son `syntax`. Le navigateur l'ignore en silence et le `@value` ne fait plus rien, mais c'est du CSS bien ou mal écrit : confiance à qui l'écrit (décidé le 2026-12-05).
+   - Non : l'`initial-value` d'un `@property` contre son `syntax`. Le navigateur l'ignore en silence et le `@var` ne fait plus rien, mais c'est du CSS bien ou mal écrit : confiance à qui l'écrit (décidé le 2026-12-05).
    - Non, même si kachi dit « ok » à tort : ce qui dépend d'une norme ou d'une bibliothèque qui évolue. `@event close` sur un `div` était vérifié (`wrong-event`), puis retiré : la règle venait des types de React, kachi aurait dû suivre leur rythme. C'est tsc qui le signale, dans `design.ts`, avec la version de React du projet.
    - Non : « un composant qui fixe une taille déclare `box-sizing` », un contraste, un `:focus-visible`.
    - Borner une forme (pas de sélecteur descendant, pas de `:is()`) n'est pas une bonne pratique : c'est ce qui rend la vérification possible.
@@ -20,7 +20,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Règle de Vincent (2026-12-09) : kachi doit fonctionner aussi bien en HTML + CSS seuls qu'en JSX. Lu par Claude comme : ce qu'une forme garantit ne doit pas dépendre d'un lecteur. `@fixed` est sorti pour ça (voir « Attributs fixes »).
 - Un « non » ne bloque personne : le CSS de l'application, hors des couches, gagne sur tout. La promesse est « ce qui est dans le design system est vérifié », pas « on ne peut rien faire d'autre ». Chaque erreur dit donc comment l'écrire autrement.
 - Ce que la règle ne décide pas : un cas réel dont la vérification coûterait cher ; à partir de combien de « non » on abandonne l'outil. Là, c'est un jugement.
-- Exemples : `:is(…)` non (4) ; `var(--x, 8px)` non (3) ; `@value size length` pas encore (1).
+- Exemples : `:is(…)` non (4) ; `var(--x, 8px)` non (3) ; `@var size length` pas encore (1).
 - Chaque décision est notée ici avec sa raison, pour qu'un « non » soit facile à revoir.
 
 ## Commande
@@ -41,10 +41,10 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - 20 codes (33 avant le 2026-12-08). Un code nomme la famille ; le message et le fix disent le cas. Personne ne désactive une règle par son code, donc pas besoin d'un code par cas.
 - `file-syntax` : un fichier qui tient autre chose que sa forme. `tokens.css` : autre chose que `:root { … }` avec des tokens et `color-scheme`. `base.css` : un autre sélecteur que `html`, `body`, une propriété personnalisée, une règle imbriquée. Un composant : pas de règle, ou à côté de sa règle une deuxième règle, une déclaration, ou un `@…` autre que `@keyframes`, `@property`, `@font-face`. Une pièce déclarée dans une règle imbriquée (`&:hover { … }`, `@media`) au lieu de la règle de son hôte.
 - `selector-syntax` : un sélecteur que kachi ne lit pas. Celui de la règle n'est pas `element[attr="valeur"]…[data-component="Nom"]` (ou `[attr]` sans valeur) : valeur sans guillemets, `data-component` pas en dernier, attribut écrit deux fois, élément en majuscules, `[style="…"]` ou `data-*` fixe, tout le reste (`:hover`, `.classe`, espace, virgule). Un sélecteur imbriqué : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut. Une pièce dans un état de son hôte (`&[data-tone="danger"] > h2[…]`) que l'hôte n'a pas déclarée au-dessus.
-- `undeclared-style` : un `data-*` stylé sans `@variant` ni `@flag` (did you mean).
-- `unknown-value` : `[data-tone="dangr"]`, valeur que le variant n'a pas (did you mean).
-- `wrong-style` : le style ne va pas avec ce qui est déclaré : variant sans valeur (`&[data-tone]`), `&:not([data-tone])` sur un variant obligatoire, flag avec une valeur.
-- `unstyled` : une valeur de `@variant` ou un `@flag` sans style.
+- `undeclared-style` : un attribut stylé sans `@attr` (did you mean). Le `fix` écrit la ligne : `@attr data-tone info|…`, `@attr data-strong boolean`, et pour `&[href]` les deux possibles (`boolean` ou `href? string`).
+- `unknown-value` : `[data-tone="dangr"]`, `[aria-selected="yes"]` : valeur que l'ensemble de l'`@attr` n'a pas (did you mean).
+- `wrong-style` : le style ne va pas avec le type déclaré : ensemble sans valeur (`&[data-tone]`), `&:not([data-tone])` sur un attribut obligatoire, `boolean` avec une valeur, `string` ou `number` avec une valeur, attribut fixe stylé dans la règle.
+- `unstyled` : une valeur d'un `@attr data-*` sans style, ou un `data-*` `boolean` sans style ; un `@var` que rien ne lit.
 - `unknown-token` : `var(--x)` qui n'est ni un token ni un `@property` du fichier (did you mean).
 - `token-not-for` : un token dans une propriété que son `@for` ne liste pas ; le fix cite les tokens faits pour cette propriété.
 - `var-syntax` : un `var()` qui n'est pas `var(--nom)` : valeur de repli (`var(--x, 8px)`), vide, pas un nom.
@@ -52,10 +52,10 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - `wrong-name` : le nom dans le sélecteur n'est pas celui du fichier.
 - `fixed-attr` : un `@attr` déjà fixé dans le sélecteur.
 - `token-without-for` : token sans `@for` au-dessus de lui.
-- `unknown-tag` : tag inconnu dans un commentaire de doc (`@varient`) ; propose le plus proche à 2 lettres près.
-- `tag-syntax` : une ligne de tag que kachi ne sait pas lire. Incomplète (`@variant tone`, `@flag`, `@slot` sans nom) ; une valeur vide ou écrite deux fois (`info||danger`) ; un type d'`@attr` inconnu, `@value` avec un autre type que `number`, `@attr style` ; du texte après la déclaration sans ` - ` (`@variant tone info | danger`, `@flag strong Draws the eye.`), ou un ` - ` sans texte.
-- `invalid-name` : nom mal formé (aussi pour le nom dans le sélecteur). Variant, flag, slot : minuscule puis lettres et chiffres. Attribut : tirets permis (`aria-label`). Composant : majuscule puis lettres et chiffres. Un `@variant slot` ou un `@flag component` : ils s'écriraient `data-slot`, `data-component`, que kachi lit lui-même.
-- `duplicate` : déclaré deux fois. Un nom dans le composant (variants, flags, attributs et slots partagent leurs noms), un nom de composant dans le design system, `@content` ou `@slot`, un token, un `@value` qui porte le nom d'un token. Pas de noms réservés : React n'est pas la seule cible.
+- `unknown-tag` : tag inconnu dans un commentaire de doc (`@atr`) ; propose le plus proche à 2 lettres près.
+- `tag-syntax` : une ligne de tag que kachi ne sait pas lire. Incomplète (`@attr data-tone`, `@attr`, `@slot`) ; une valeur vide ou écrite deux fois (`info||danger`) ; un type d'`@attr` inconnu ou un ensemble d'une seule valeur ; `boolean` avec un `?` ; un `data-*` de type `string` ou `number` ; `@var` avec un autre type que `number` ; `@attr style` ; du texte après la déclaration sans ` - ` (`@attr data-tone info | danger`) ; `@slot` avec autre chose que `optional` ou `multiple`, les deux ensemble, ou du texte.
+- `invalid-name` : nom mal formé (aussi pour le nom dans le sélecteur). Attribut, var, slot : comme le HTML l'écrit, des minuscules et des chiffres, en mots joints par des tirets (`data-tone`, `aria-label`, `max-width`, `header-row`) ; un attribut du navigateur garde en plus ses majuscules (`viewBox`), pas un `data-*` (`data-fullWidth`). `@attr data-slot`, `@attr data-component` : lus par kachi. Voir « Fait (52) ».
+- `duplicate` : déclaré deux fois. Le même attribut, le même var, la même place dans un composant ; un nom de composant dans le design system ; `@content` ou `@slot` ; un token ; un `@var` qui porte le nom d'un token. Les noms ne sont plus partagés entre attributs, vars et slots (pas 59) : c'est l'affaire des lecteurs.
 - `slots-and-content` : `@content` sur un composant qui a des pièces.
 - `slot-host` : un `@slot` sur le composant d'un fichier, qui ne remplit aucune place. (Une pièce sans `@slot` n'est plus une erreur : sa place en prend exactement une.)
 - Revu le 2026-12-08 et gardé : `&:not([data-tone])` sur un variant obligatoire (le commentaire et le CSS se contredisent : le miroir de `unstyled`) ; l'élément en minuscules (le lecteur React écrit `ComponentProps<"div">`). (`@host`, gardé ce jour-là, a disparu le même jour avec les pièces imbriquées.)
@@ -80,15 +80,17 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 
 - Commentaire de doc = le premier `/** … */` du fichier, hors des règles (un `/**` dans une chaîne ou dans une règle ne compte pas).
 - Lu en lignes : texte sans le `*` du début, numéro de ligne ; lignes vides ignorées.
-- `@variant tone info|danger` : nom, valeurs séparées par `|`. `@variant size? sm|lg` : optionnel.
-- `@flag strong` : nom.
-- Le texte d'un tag va après un tiret : `@variant tone info|danger - The severity.` Gardé dans `doc`. Sans tiret : erreur. Le texte avant le premier tag : `description` du composant, lignes jointes par un espace.
+- `@attr data-tone info|danger`, `@attr data-strong boolean`, `@attr href? string` : un seul tag pour tout attribut, nommé comme le HTML l'écrit (voir « Un seul tag »). Nom, `?` ou non, type tel qu'écrit : `string`, `number`, `boolean` ou un ensemble d'au moins deux valeurs.
+- `boolean` : présent ou absent, jamais de `?` ; dans le JSON, `optional` est toujours vrai. Un `data-*` est un ensemble ou `boolean`.
+- Le texte d'un tag va après un tiret : `@attr data-tone info|danger - The severity.` Gardé dans `doc`. Sans tiret : erreur. Le texte avant le premier tag : `description` du composant, lignes jointes par un espace.
 - Ligne incomplète ou tag inconnu : une erreur (voir Erreurs), la ligne n'est pas gardée.
-- `@attr value string`, `@attr placeholder? string`, `@attr loading? lazy|eager` : nom, optionnel ou non, type tel qu'écrit.
+- `@slot optional` ou `@slot multiple` ne prend pas de texte : ce que dit une place, c'est la description de sa pièce.
 - `@content` : tout contenu. `@content text` : texte seul. Les deux peuvent avoir ` - texte` (`contentDoc` dans le JSON). Sans ligne `@content` : rien.
 - `@slot optional`, `@slot multiple` ou les deux, dans le commentaire d'une pièce : combien sa place en prend. Le nom de la place est dans le sélecteur (`data-slot`). Voir « Pièces imbriquées ».
 - Pièces ou contenu libre, pas les deux. Contenu libre au milieu de pièces = une pièce qui prend `@content`.
-- `@example` et son HTML : pas lus.
+- `@example` n'est plus un tag (retiré le 2026-12-09, décidé avec Vincent : « on abandonne example », puis « Oui, retire-le »). Il n'était pas lu, et sa vérification, prévue au pas 55, est abandonnée ; Vincent n'a pas donné de raison. Quatre tags : `@attr`, `@var`, `@slot`, `@content`. `@example` donne `unknown-tag`. Les 21 `@example` de `example/design` (19 fichiers) sont partis ; ils restent dans l'historique git (commit 92e7edd).
+- Les lignes sous un tag sont la suite de son texte (pas 56, décidé avec Vincent le 2026-12-09) : `Badge` et `Button` écrivent sous leur `@attr` une ligne par valeur (`- info: a neutral fact`), que kachi perdait en silence. Dans `doc`, une ligne du commentaire = une ligne, séparées par `\n` ; chaque ligne sans son retrait (`doc_lines` le retire). Sous `@attr`, `@var`, `@content`. Sous `@slot` : `tag-syntax`, une fois (une place n'a pas de texte, c'est la description de sa pièce). Sous une ligne que kachi n'a pas su lire : laissées, sans deuxième erreur. Le lecteur React écrit un commentaire de plusieurs lignes. La description, elle, reste jointe par des espaces.
+  - Rust : une méthode qui rend `Option<&mut String>` (`text_of`), `last_mut()`, `&'static str` pour garder le tag d'une ligne à l'autre.
 - `check` lit chaque composant : le commentaire et la règle racine. Les styles dans la règle : pas encore.
 - Règle racine : `span[data-component="Badge"]`. Les attributs avant `data-component` sont fixes (`type`, `role`, `aria-…`) : sur chaque instance, jamais une prop.
 - Guillemets simples ou doubles acceptés (même sens en CSS) ; sans guillemets : refusé.
@@ -97,15 +99,15 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Regrouper des valeurs : `&[data-tone="a"], &[data-tone="b"]` (pas `:is([…], […])` comme jig : une seule façon).
 - Les attributs stylés sont gardés (`styled` : attribut, valeur, `not`, ligne) mais pas dans le JSON : aucun lecteur n'en a besoin pour l'instant.
 - Vérification croisée (`src/style.rs`), seulement si le fichier n'a aucune autre erreur (pas de cascade).
-- Nom → attribut : `tone` → `data-tone`, `fullWidth` → `data-full-width`.
-- Seuls les `data-*` sont comparés ; `&[aria-selected="true"]` et autres : pas vérifiés (à décider).
-- Toute valeur d'un variant doit avoir un style, même le look « de base » (comme jig). Un `:not([data-tone="info"])` ne compte pas comme style de `info` ; un `:not([data-strong])` compte comme style du flag.
-- `var()` (`src/vars.rs`) : relevés dans toutes les déclarations du fichier, à toute profondeur (`calc(var(--a) * 2)`, `@media`, `@keyframes`). Pas dans une chaîne ni dans `url()`.
+- Plus de conversion de nom : le commentaire écrit l'attribut (`data-full-width`). Seul le nom partagé retire `data-` (`data-tone` est donné comme `tone`).
+- Tout attribut stylé est comparé aux `@attr` (voir « Attributs stylés » et « Un seul tag »). Dans l'autre sens, seul un `data-*` doit être stylé : il n'existe que pour le style.
+- Toute valeur d'un `data-*` doit avoir un style, même le look « de base » (comme jig). Un `:not([data-tone="info"])` ne compte pas comme style de `info` ; un `:not([data-strong])` compte comme style du booléen.
+- `var()` (`src/reads.rs`) : relevés dans toutes les déclarations du fichier, à toute profondeur (`calc(var(--a) * 2)`, `@media`, `@keyframes`). Pas dans une chaîne ni dans `url()`.
 - Pas de valeur de repli : un token a toujours une valeur.
 - Propriétés locales refusées pour l'instant : elles permettraient de contourner le `@for` (`--pad: var(--color-fg); padding: var(--pad)`). À décider : les lire et suivre l'indirection, ou rester sans.
 - `@property --progress` à côté de la règle : utilisable en `var()` dans ce fichier seulement, sans contrôle de propriété. (jig : global à la page.)
 - Pas fait : `var()` dans les valeurs de `tokens.css` (un token qui en cite un autre) ; valeur littérale là où des tokens existent (`padding: 13px`).
-- Valeurs d'un variant ou d'un ensemble d'`@attr` : chacune écrite une fois, aucune vide. Un `data-*` fixé dans le sélecteur : refusé, c'est l'espace des variants et des flags (voir « Attributs fixes »).
+- Valeurs d'un ensemble : chacune écrite une fois, aucune vide, au moins deux. Un `data-*` fixé dans le sélecteur : refusé, c'est la vue qui le choisit (voir « Attributs fixes »).
 
 ## Pièces imbriquées (décidé le 2026-12-08 ; `data-slot` depuis le 2026-12-09, voir « Fait (43) » : les exemples d'avant écrivent encore `data-component="CardHeader"` et `@slot header?`)
 
@@ -160,7 +162,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Fait (44) : le lecteur React écrit `"data-slot": "header"` sur une pièce (`withParts` lui passe le nom de sa place) et `data-component` sur les autres ; le texte d'un slot est la description de sa pièce. Les noms de types suivent le JSON : `CardBodiesProps`, `ListItemsProps`, `TableBodyRowsCellsProps`.
   - Vérifié : `example/app` se construit (`vite build`, `tsc --noEmit`) ; dans la page, 10 places différentes portent `data-slot`, aucune pièce ne porte plus `data-component`, et les styles sont ceux d'avant (`header` : padding 12px, graisse 600 ; `th` : bordure 2px ; `td` : padding 8px ; `label` : grille). Aucune erreur dans la console.
 - Fait (45) : `label` sur `Component` (hors du JSON) : comment les erreurs l'appellent. Le nom pour le composant d'un fichier ; pour une pièce, `header of Card`, et plus bas `cells of row of head of Table` (la place, puis le `label` de l'hôte). Le nom dérivé (`CardHeader`) n'est écrit nulle part dans le fichier : il reste dans le JSON et pour les lecteurs.
-  - Messages touchés : `undeclared-style`, `unstyled` (style et `@value`), `slots-and-content`, `duplicate` d'une place, `file-syntax` d'une pièce déclarée dans une règle imbriquée, `selector-syntax` d'une pièce absente.
+  - Messages touchés : `undeclared-style`, `unstyled` (style et `@var`), `slots-and-content`, `duplicate` d'une place, `file-syntax` d'une pièce déclarée dans une règle imbriquée, `selector-syntax` d'une pièce absente.
   - `check_names` dit d'où vient un nom dérivé déjà pris : « CardHeader: already the name of header of Card, in components/Card.css », « headerRow of Card is named CardHeaderRow: already the name of row of header of Card ».
 - Fait (46) : dans le lecteur React, une pièce n'est plus une fonction (décidé avec Vincent le 2026-12-09). Elle l'était parce qu'au pas 39 le plus simple était d'aplatir l'arbre et d'écrire chaque pièce comme un composant ; mais elle n'a ni état ni hook, seul son hôte l'appelait, et les outils React montraient des noms dérivés (`CardBodies`).
   - `element(component, from, part, depth, indent)` écrit le `createElement(…)` d'un composant ou d'une pièce : `from` dit où lire les props (`props`, `props.header`, `item`), `part` porte la place et la clé d'une pièce. Une pièce sans pièces tient sur une ligne ; sinon l'arbre s'écrit comme le HTML.
@@ -177,6 +179,24 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Fait (48) : le lecteur React écrit `readonly Keyed<T>[]` pour une place multiple, obligatoire ou non (décidé avec Vincent le 2026-12-09). `[T, ...T[]]` refusait un `.map` (qui rend `T[]`) : une liste venue de données obligeait à écrire `@slot optional multiple` dans le CSS, à cause de TypeScript et non du design. Perdu : tsc ne refuse plus `bodies={[]}`.
   - Les quatre arités restent dans le CSS et le JSON (`optional`, `multiple`) : trois se transposent partout (`T`, `T?`, liste) ; « une ou plusieurs » n'a de type qu'en TypeScript, un lecteur en fait une liste.
   - Vérifié (47 et 48) : `design.ts` de l'exemple passe de 550 lignes à 484, 27 types et 27 fonctions ; `example/app` se construit (`vite build`, `tsc --noEmit`) sans toucher à `App.tsx` ; même HTML et mêmes styles dans la page, console sans erreur.
+- Fait (51) : trois arités au lieu de quatre (revue du langage, décidé avec Vincent le 2026-12-09). Pas de ligne : exactement une ; `@slot optional` : zéro ou une ; `@slot multiple` : une liste, qui peut être vide. `@slot optional multiple`, dans un ordre ou l'autre, est un `tag-syntax` dont le `fix` dit d'écrire `@slot multiple`.
+  - Pourquoi : « au moins une » n'était tenu par personne depuis le pas 48 (le lecteur React écrivait déjà un tableau simple), et ne se transpose qu'en TypeScript. Les trois qui restent se transposent partout : `T`, `T?`, liste.
+  - JSON : un seul champ, `"arity": "one" | "optional" | "multiple"`, à la place des booléens `optional` et `multiple` (demandé par Vincent le 2026-12-09 : « je préfère un champ plutôt que 2 »). Deux booléens laissaient un état impossible (les deux vrais).
+    - Le nom : d'abord `takes` (le verbe du README, « the slot takes exactly one »), renommé `arity` le même jour avec l'accord de Vincent. `takes` était le seul verbe parmi les clés du JSON, faisait un mauvais nom de type en Rust (`enum Takes`), et « takes optional » n'est pas une phrase. `arity` est le mot exact, celui de ces notes. Écartés : `cardinality` (exact aussi, mais long), `count` (« count: optional »), `slot` (`slot.slot` dans un lecteur).
+  - Les mots `optional` et `multiple` restent (question de Vincent le même jour). `optional` est le mot de tout le langage (le `?`). `multiple` est celui de HTML, et il a maintenant son sens exact : un `<select multiple>` peut n'avoir rien de choisi ; avant, `@slot multiple` voulait dire « au moins une ». Écartés : `list` (dit « peut être vide » tout seul, mais c'est un nom à côté d'un adjectif et pas un mot de HTML), `repeated` (le mot de protobuf, dont le trio `required`/`optional`/`repeated` est le même), `many` (déjà écarté au pas 43).
+  - Rust : `enum Arity { One, Optional, Multiple }` dans `Place`, écrit en JSON par `#[serde(rename_all = "camelCase")]` comme `Content` ; `#[derive(Clone, Copy)]` pour le copier de la pièce vers sa place. Sur `Component`, `slot_arity` remplace `slot_optional` et `slot_multiple`.
+  - Rust : `match` sur un tuple de deux `Option` (`(words.next(), words.next())`), avec un motif « ou » à l'intérieur d'un `Some` (`Some("optional" | "multiple")`).
+  - Lecteur React : une place multiple est toujours une prop à donner (`rows: readonly Keyed<…>[]`), plus de `rows?:` ni de `props.rows?.map`.
+  - `example/design` : `rows` de `Table`, `items` de `List` et de `Timeline` passent de `@slot optional multiple` à `@slot multiple`. `App.tsx` n'a pas bougé.
+- Fait (52) : un seul format de nom, celui du HTML (revue du langage, décidé avec Vincent le 2026-12-09). Avant, deux règles et une conversion : `@flag fullWidth` s'écrivait `data-full-width` dans le HTML, mais la place `headerRow` s'écrivait `data-slot="headerRow"`, et `@attr aria-label` avait déjà ses tirets.
+  - La règle : une minuscule, puis des minuscules et des chiffres, en mots joints par des tirets ; pas de mot vide (`-tone`, `tone-`, `full--width`). Elle vaut pour un variant, un flag, un `@var`, une place et un attribut. Un `data-*` n'a de toute façon pas de majuscule en HTML.
+  - Une exception, pour l'attribut seul : il garde les majuscules que le navigateur lui donne (`viewBox`, en SVG). Sans cela, une icône ne pourrait pas déclarer `@attr viewBox string`. Choix de Claude, à confirmer.
+  - Le commentaire écrit donc le nom que le HTML et le CSS écrivent, au préfixe près : `@flag full-width` → `data-full-width`, `@var max-width` → `--max-width`, la place `header-row` → `data-slot="header-row"`. Plus aucune conversion dans le langage : `hyphenated` (dans `component.rs`) et `name_of` (dans `style.rs`, le sens inverse, pour les messages) sont partis.
+  - `is_name(word, capitals)` : `word.split('-').all(…)` sur chaque mot, et `starts_with` avec une closure pour la première lettre. Le second paramètre a changé de sens (avant : « tirets permis »).
+  - Pas de code de transition : `@flag fullWidth` est un `invalid-name`, dont le `fix` donne la règle et un exemple (`full-width`), sans calculer le nom converti.
+  - Le camelCase est l'affaire du lecteur React : `camel` écrit `fullWidth`, `maxWidth`, `headerRow` pour les props ; un attribut garde son nom (`"aria-label"`). Les noms uniques de kachi peuvent alors se rejoindre (`size-2` et `size2`, `view-box` et l'attribut `viewBox`, une prop `children` à côté du contenu) : `checkProps` refuse deux props du même nom, à la génération.
+  - `example/design` n'avait aucun nom en camelCase : rien n'y change, `design.ts` est identique.
+- Le nom d'une place multiple reste au pluriel dans l'exemple, et chaque élément répété le porte : `<li data-slot="items">` (décidé par Vincent le 2026-12-09 : « si les web components ont fait ce choix je m'aligne »). `data-slot` dit où va l'élément, pas ce qu'il est : c'est le sens de l'attribut `slot` des Web Components, où chaque enfant d'une même place porte son nom (`<li slot="items">`). kachi n'impose ni pluriel ni singulier : le nom est libre. Écarté : le singulier (`data-slot="item"`), qui donnerait `item={[…]}` en React.
 - L'arité est dans le commentaire, pas dans le sélecteur (décidé avec Vincent le 2026-12-09). CSS sait dire « le seul » sur la pièce (`:nth-child(1 of …):nth-last-child(1 of …)`) mais « présent » seulement sur l'hôte (`:has(> …)`) : l'arité serait à deux endroits, le cas courant (exactement un) serait le plus long à écrire, un contrat non tenu retirerait le style sans message, et kachi devrait imposer une forme de sélecteur.
   - Conséquence : en HTML seul, sans lecteur, rien ne vérifie l'arité (en JSX, c'est le type des props). Piste si cela gêne, pas faite : une feuille de débogage dérivée des signes, qui entoure ce qui ne tient pas le contrat (`:not(:has(> …))`, `:nth-child(n + 2 of …)`).
 - Plus rien à décider sur le nom des pièces : il est dérivé, et la place est locale à l'hôte (pas 43).
@@ -185,12 +205,12 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 
 - `{ "version": 1, "tokens": […], "components": […] }`.
 - Token : `name`, `value`, `properties`, `line`.
-- Composant : `name` (`Badge`), `file`, `element` (`span`), `fixed` (`[{ name, value }]`, `value` à `null` sans valeur), `description`, `variants`, `flags`, `attrs`, `slots`, `content`.
-- Attribut : `name`, `optional`, `type`, `line`.
+- Composant : `name` (`Badge`), `file`, `element` (`span`), `fixed` (`[{ name, value }]`, `value` à `null` sans valeur), `description`, `attrs`, `vars`, `slots`, `content`. Plus de `variants` ni de `flags` (pas 54).
+- Attribut : `name` (tel que le HTML l'écrit : `data-tone`, `href`), `optional`, `type` (tel qu'écrit : `info|danger`, `boolean`), `doc`, `line`.
 - `content` : `"none"`, `"any"` ou `"text"`.
-- Slot : `name`, `optional`, `multiple`, `line` (celle du sélecteur), `component` (la pièce entière, un composant comme les autres, sans `name`). Plus de `doc` : c'est la description de la pièce.
-- `doc` aussi sur variant, flag, attribut (vide s'il n'y a pas de texte).
-- Un variant et un flag portent leur attribut (`"attribute": "data-tone"`) : un lecteur ne refait pas la conversion `fullWidth` → `data-full-width`.
+- Slot : `name`, `arity` (`one`, `optional` ou `multiple`), `line` (celle du sélecteur), `component` (la pièce entière, un composant comme les autres, sans `name`). Plus de `doc` : c'est la description de la pièce.
+- `doc` : vide s'il n'y a pas de texte.
+- Un lecteur reconnaît un attribut du composant à son préfixe `data-`, et le nomme sans lui (`data-full-width` → `fullWidth` en React).
 - Les numéros de ligne sont dans le JSON (utile pour pointer vers la source).
 - Les styles ne sont pas dans le JSON (décision à revoir si un lecteur en a besoin).
 - Le format découle des `struct` (`derive(Serialize)`) : changer une `struct` change le format.
@@ -199,11 +219,11 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 
 - JS sans dépendance, Node via mise (`mise.toml` du projet). Lit le JSON sur l'entrée standard, écrit un seul `design.ts` : types et fonctions ensemble, ils ne peuvent pas diverger.
 - Par composant d'un fichier : `export type CardProps = { … }` et sa fonction. Une pièce n'a ni type ni fonction : ses props sont écrites dans le type de son hôte, son élément dans la fonction de son hôte.
-- Variant → union de chaînes ; flag → `boolean` toujours optionnel ; attr → `string`/`number`/`boolean` ou union (`lazy|eager`) ; nom avec tiret entre guillemets.
-- Slot → les props du composant du slot (pas un élément React : tsc ne sait pas vérifier le type d'un élément JSX). Plusieurs : tableau ; obligatoire et plusieurs : au moins un (`readonly [T, ...T[]]`).
+- Attribut → `string`/`number`/`boolean` ou union de chaînes (`lazy|eager`), dans l'ordre du commentaire ; `boolean` toujours optionnel (c'est kachi qui l'écrit `optional`). Un `data-*` est une prop sans `data-`, en camelCase ; un autre garde son nom HTML, entre guillemets s'il a un tiret.
+- Slot → les props du composant du slot (pas un élément React : tsc ne sait pas vérifier le type d'un élément JSX). Plusieurs : un tableau, qui peut être vide (`readonly Keyed<T>[]`).
 - `@content` → `children: ReactNode` ; `@content text` → `children: string`. Obligatoire dans les deux cas.
-- La fonction : `createElement(element, { data-component, fixes, variants, flags, attrs }, slots dans l'ordre | children)`. Pas de JSX : le fichier reste un `.ts`, sans dépendre du réglage `jsx`.
-- Variant : `"data-tone": props.tone` (l'attribut vient du JSON : `attribute`). Flag : `props.strong ? "" : undefined` (React n'écrit pas un attribut `undefined`).
+- La fonction : `createElement(element, { data-component, fixes, attrs }, slots dans l'ordre | children)`. Pas de JSX : le fichier reste un `.ts`, sans dépendre du réglage `jsx`.
+- `data-*` : `"data-tone": props.tone` ; `boolean` : `props.strong ? "" : undefined` (React n'écrit pas un attribut `undefined`). Les autres : avec `satisfies` (plus bas).
 - Attribut HTML → nom React par une table (`for` → `htmlFor`) ; la prop garde le nom HTML.
 - Slot multiple : un tableau simple de `Keyed<Props>`, même obligatoire (voir « Fait (48) ») (`Props & { key?: Key }`), rendu avec `key: item.key ?? index`. La clé est facultative : la vue la donne quand la liste bouge (tri, suppression), une liste fixe n'écrit rien. Rien n'oblige à la donner, comme en React. jig l'exigeait (`Keyed` avec `key` obligatoire).
 - Le code généré passe les réglages sévères : seuls les imports utilisés. Chaque fonction lit ses props (au moins pour les gestionnaires) : `readsProps` est parti.
@@ -222,28 +242,30 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Sélecteurs : `html`, `body`, seuls ou en liste à virgules. Rien d'autre : pas de classe, pas d'attribut, pas de `[data-component]`, pas d'élément ordinaire (`a`, `h1` : c'est un composant).
 - Pas de `*` : il atteindrait l'intérieur de tous les composants (`* { border: … }` touche ceux qui ne déclarent pas `border`), donc un contournement (condition 3). Pas de reset global : un composant qui fixe une taille déclare `box-sizing: border-box` lui-même (`Table`, `Page`, `Avatar` dans l'exemple). Son aspect ne dépend que de son fichier et des tokens.
 - Contenu : des déclarations. Pas de règle imbriquée, pas d'at-rule, pas de propriété personnalisée.
-- Les `var()` sont vérifiés comme dans un composant (`check_var`, sorti de `check_vars`) : le token existe, son `@for` couvre la propriété.
+- Les `var()` sont vérifiés comme dans un composant (`check_read`, sorti de `check_reads`) : le token existe, son `@for` couvre la propriété.
 - Dans `kachi css` : une couche `kachi.base` entre les tokens et les composants. La couche est toujours annoncée, son bloc n'est écrit que si le fichier existe.
 - Pas dans le JSON : aucun lecteur n'en a besoin.
 - Vérifié dans le navigateur : `example/app` n'a plus aucun CSS à elle.
 - À élargir selon les cinq conditions : `::selection`, `@font-face` (ne peuvent vivre nulle part ailleurs) le jour où une page en a besoin.
 - Dans l'exemple : pas de marge autour de la page ; `--space-lg` n'est pas `@for padding-block`, et je ne l'ai pas ajouté.
 
-## Valeurs libres (`@value`)
+## Valeurs libres (`@var`, appelé `@value` jusqu'au 2026-12-09)
 
-- `@value progress number` : une prop `progress`, posée sur l'élément comme `--progress` (`style`), lue dans le CSS par `var(--progress)`.
-- Le nom de la propriété se déduit du nom : `maxWidth` → `--max-width` (`hyphenated`, la même fonction que pour `data-full-width`). Dans le JSON : `property`.
-- Le `@value` suffit : il dit que `--progress` est une valeur du composant, pas un token. Le `@property` à côté de la règle est facultatif, c'est un choix de l'auteur (valeur par défaut, animation, `inherits`).
+- `@var progress number` : une prop `progress`, posée sur l'élément comme `--progress` (`style`), lue dans le CSS par `var(--progress)`.
+- Renommé le 2026-12-09 (revue du langage, pas 50) : `@attr value string` et `@value progress number` se lisaient mal côte à côte, et c'est un `var(--progress)` qui le lit. Dans le JSON : `vars`. Aucun code de transition : `@value` est un tag inconnu.
+  - En Rust, « var » voulait déjà dire un `var(--x)` écrit dans une déclaration. Les deux sont renommés : `Var`, `vars`, `vars.rs`, `check_vars` sont ce que le commentaire déclare (avant : `Value`, `values`, `values.rs`, `check_values`) ; `Read`, `reads`, `reads.rs`, `check_reads`, `check_read` sont ce qu'une déclaration lit (avant : `Var`, `vars`, `vars.rs`, `check_vars`, `check_var`). `read_vars` (dans `css.rs`) garde son nom : elle lit les `var()` d'une valeur.
+- Le nom de la propriété est le nom, après `--` : `max-width` → `--max-width`. Dans le JSON : `property`.
+- Le `@var` suffit : il dit que `--progress` est une valeur du composant, pas un token. Le `@property` à côté de la règle est facultatif, c'est un choix de l'auteur (valeur par défaut, animation, `inherits`).
   - Au début il était obligatoire, avec deux vérifications (`unregistered-value`, `wrong-syntax`). Retirées : le CSS n'en a pas besoin, et c'était une exigence de kachi sur la façon d'écrire le CSS (condition 5).
-  - Dans jig, le `@property` était la déclaration elle-même : son nom faisait la prop, son `syntax` le type (`<number>`, `<length>`, `<color>`…), son `initial-value` la rendait optionnelle, le commentaire au-dessus était sa doc. Ici le tag `@value` porte le nom, le type, le `?` et la doc.
+  - Dans jig, le `@property` était la déclaration elle-même : son nom faisait la prop, son `syntax` le type (`<number>`, `<length>`, `<color>`…), son `initial-value` la rendait optionnelle, le commentaire au-dessus était sa doc. Ici le tag `@var` porte le nom, le type, le `?` et la doc.
   - Sans `@property`, une valeur optionnelle non donnée laisse `var(--progress)` sans valeur : la déclaration qui le lit est ignorée par le navigateur. À l'auteur d'y penser.
-- Vérifications (module `values`) : un `var(--x)` le lit (`unstyled`) ; son nom n'est pas celui d'un token (`duplicate` : le token ne serait plus lu sous cet élément).
+- Vérifications (module `vars`) : un `var(--x)` le lit (`unstyled`) ; son nom n'est pas celui d'un token (`duplicate` : le token ne serait plus lu sous cet élément).
 - Retiré : « un `@property` n'est enregistré que par un composant ». Son nom est global à la page (le dernier lu gagne), mais c'est le cas aussi de `@keyframes` et `@font-face`, que kachi ne vérifie pas, et c'est du CSS que kachi ne lit plus (condition 5). Deux composants peuvent donc se marcher dessus : à l'auteur d'y veiller.
-- Une propriété personnalisée s'hérite : la valeur d'un composant descend dans ce qu'il contient. Une valeur optionnelle non donnée prendrait celle d'un ancêtre qui a un `@value` du même nom. Pas vérifié.
+- Une propriété personnalisée s'hérite : la valeur d'un composant descend dans ce qu'il contient. Une valeur optionnelle non donnée prendrait celle d'un ancêtre qui a un `@var` du même nom. Pas vérifié.
 - Un seul type : `number`, et c'est voulu. Une longueur, un pourcentage, un angle ou une durée se font dans le CSS à partir d'un nombre (`calc(var(--x) * 1px)`, `* 1%`) : l'unité est le choix du composant, pas de la vue. Une couleur libre irait contre les tokens. jig avait des types pour tout ça ; pas de cas réel ici (condition 1).
 - Piste pour plus tard : `attr(data-progress type(<number>))` lit un attribut HTML depuis le CSS. La valeur deviendrait un `data-*` comme un variant : plus de `style`, plus de propriété personnalisée, donc plus de collision avec un token ni d'héritage. Pas encore dans tous les navigateurs en décembre 2026 (Chrome oui, Firefox récent, Safari pas clair) : à revoir quand ce sera partout.
 - Pas vérifié, et voulu (condition 5) : l'`initial-value` contre le `syntax` ; la valeur donnée par la vue (0 à 100). `aria-valuenow` répète `progress` dans l'exemple.
-- `style` est réservé aux valeurs : ni `@attr style`, ni `[style="…"]` fixe (`tag-syntax`, `selector-syntax`), avec ou sans `@value`. Une `@attr style` laissait la vue écrire n'importe quel CSS, et React refuse une chaîne pour `style` (types et exécution). Les besoins réels passent par `@variant`, `@flag` ou `@value`. jig refusait aussi `style` et `class` fixes.
+- `style` est réservé aux valeurs : ni `@attr style`, ni `[style="…"]` fixe (`tag-syntax`, `selector-syntax`), avec ou sans `@var`. Une `@attr style` laissait la vue écrire n'importe quel CSS, et React refuse une chaîne pour `style` (types et exécution). Les besoins réels passent par `@variant`, `@flag` ou `@var`. jig refusait aussi `style` et `class` fixes.
 - React : `style: { "--progress": props.progress } as CSSProperties` (les types de React ne connaissent pas les propriétés personnalisées).
 
 ## Ce que l'application a montré (`example/app`)
@@ -251,7 +273,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Vite 8 + React 19 + tsc 7, réglages stricts. Le plugin Vite écrit `src/design.css` et `src/design.ts` ; `build` est `vite build && tsc --noEmit` (Vite d'abord : c'est lui qui écrit les types). Les deux fichiers générés ne sont pas commités.
 - Ce qui marche sans rien ajouter : les types (aucune erreur du premier coup), les événements (saisie, case à cocher, select, envoi du formulaire), le thème (`color-scheme` sur la racine), les slots (tableau, carte). Aucun avertissement de React.
 - Ce qui manque, par ordre d'importance :
-  1. (Réglé par `@value`.) `ProgressBar` restait vide : son remplissage est `--progress`, un `@property` posé par `style="--progress: 40"` dans son `@example`. Aucune prop ne peut le poser. jig avait des props typées d'après `syntax` (`<number>`, `<length>`). C'est le seul composant de l'exemple qui ne marche pas.
+  1. (Réglé par `@var`.) `ProgressBar` restait vide : son remplissage est `--progress`, un `@property` posé par `style="--progress: 40"` dans son `@example`. Aucune prop ne peut le poser. jig avait des props typées d'après `syntax` (`<number>`, `<length>`). C'est le seul composant de l'exemple qui ne marche pas.
   2. (Réglé par `base.css`.) Le reset et le `body` : `src/page.css` a dû écrire `box-sizing`, la marge, la police, le fond et la couleur (12 lignes), avec des `var(--color-bg)` que kachi ne vérifie pas. L'aspect des composants dépend donc d'un fichier hors du design system : la question de `global.css` est réelle.
   3. (Réglé par le plugin Vite.) Modifier un CSS demande de relancer `npm run design` : pas de rechargement à chaud. C'est le rôle d'un plugin Vite.
   4. `event.currentTarget.value as Priority` dans le `onChange` du select : le `onValueChange` typé de jig évitait ce `as`.
@@ -340,7 +362,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Lecteur React (c'est l'option A, celle de jig) : chaque composant et chaque pièce prend les gestionnaires de son élément.
   - Type : `Handlers<"button"> & { … }`, où `Handlers<E>` prend dans `ComponentProps<E>` les clés qui commencent par `on`. Le type est donc celui de React pour l'élément (`onChange` d'un `select` reçoit un `ChangeEvent<HTMLSelectElement>`), sans table : `REACT_EVENTS` (37 noms) est parti. Un composant sans rien à lui : `Handlers<"div">`.
   - Fonction : `{ ...handlers(props), "data-component": "Button", … }`. `handlers` (écrite une fois dans `design.ts`) garde des props celles nommées `on` + majuscule. Pour une pièce : `handlers(props.header)`, `handlers(item)`.
-  - Une prop du design system nommée ainsi (`@flag onTop`) est refusée par le lecteur, comme `key` et `ref` : la fonction la donnerait à l'élément. `online` passe.
+  - Une prop du design system nommée ainsi (`@flag on-top`, écrite `onTop`) est refusée par le lecteur, comme `key` et `ref` : la fonction la donnerait à l'élément. `online` passe.
   - Vérifié : tsc accepte `onClick` sur `Card`, sur sa pièce `header` et sur un item de `bodies`, et refuse un gestionnaire qui n'est pas une fonction (composant et pièce) et une prop `onFoo`. Dans la page de `example/app` : clic, saisie, case, select et envoi du formulaire marchent, aucun attribut `on…` n'est écrit dans le HTML, console sans erreur.
 - Questions restées ouvertes, maintenant propres au lecteur React :
   - `change` en React (`onChange`) part à chaque frappe ; dans le DOM, à la validation.
@@ -391,7 +413,8 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - `src/css.rs` : le seul module qui parle à `cssparser`. Deux passes : `check` (bien formé ?), puis `read_items` (regrouper). `read_css` rend `Result<Vec<Item>, Diag>` (`Item` : `Comment`, `Declaration`, `Block`) ; `read_selector` lit `element[attr="valeur"]…`, `read_vars` les `var(--x)` d'une valeur, `read_styled` un sélecteur imbriqué (`&[…]:hover`) et rend les attributs stylés (`Styled`).
 - `src/doc.rs` : `doc_lines`, les lignes d'un `/** … */`.
 - `src/style.rs` : `check_styles`, le commentaire comparé au CSS.
-- `src/vars.rs` : `check_vars`, les `var()` comparés à `tokens.css`.
+- `src/reads.rs` : `check_reads`, les `var()` comparés à `tokens.css` (`Read` : ce qu'une déclaration lit).
+- `src/vars.rs` : `check_vars`, un `@var` est lu par le CSS et n'est pas un token.
 - `src/diag.rs` : `Diag`, une erreur ; `Diag::new` pour en créer une, `render` pour l'afficher (avec ou sans couleurs), `summary` pour la dernière ligne.
 - `src/suggest.rs` : `distance` entre deux mots, `did_you_mean`.
 
@@ -424,7 +447,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Un attribut écrit avant `data-component` est fixe : `input[type="checkbox"][data-component="Checkbox"]`. Chaque instance le porte, avec cette valeur ; la vue ne le choisit pas, ce n'est pas une prop. Pareil pour une pièce : `& > h2[role="heading"][data-component="CardHeader"]`.
 - Vérifications : écrit une fois, `data-component` en dernier, ni `style` ni `data-*` (`selector-syntax`) ; pas aussi une `@attr` (`fixed-attr`).
   - `data-*` (décidé le 2026-12-08) : `[data-tone="info"]` avec `@variant tone` se contredisaient (toujours cette valeur / au choix de la vue). `data-testid` est refusé aussi : `data-component` identifie déjà le composant. C'était la règle de jig.
-  - La raison, plutôt qu'une liste de noms : un attribut fixe est libre, sauf s'il appartient à une forme de kachi. `style` appartient à `@value`, `data-*` aux variants, aux flags et à `data-component`. Une liste de noms permis (`type`, `role`, `aria-*`) suivrait HTML ; une liste d'interdits grandirait.
+  - La raison, plutôt qu'une liste de noms : un attribut fixe est libre, sauf s'il appartient à une forme de kachi. `style` appartient à `@var`, `data-*` aux variants, aux flags et à `data-component`. Une liste de noms permis (`type`, `role`, `aria-*`) suivrait HTML ; une liste d'interdits grandirait.
 - `@fixed type="checkbox"`, une ligne du commentaire à la place du sélecteur : écrit le 2026-12-08, retiré le 2026-12-09 par Vincent.
   - Pourquoi il avait été écrit : `[…]` veut dire « toujours » à la racine et « quand » en imbriqué (Vincent a lu `input[disabled][data-component]` comme « le style d'un champ désactivé ») ; la racine n'avait plus qu'une forme.
   - Pourquoi il est retiré : il ne tenait que par un lecteur. Le lecteur React écrivait l'attribut sur chaque instance ; en HTML + CSS seuls, plus rien ne le faisait respecter (`<input type="text" data-component="Checkbox">` recevait le style). Dans le sélecteur, c'est le CSS écrit qui le fait, sans outil.
@@ -432,7 +455,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
   - Évoqué par Vincent, pas tranché : garder `@fixed` et laisser `kachi css` écrire le sélecteur complet dans la feuille générée. Avis de Claude : non. La feuille générée ne serait plus le CSS écrit (aujourd'hui `kachi css` ne fait que ranger les fichiers en couches), et un fichier de composant chargé tel quel perdrait le filtre : la garantie dépendrait encore d'un outil.
   - Écarté aussi ces jours-là : la même chose en imbriqué sans tag (`input[data-component="X"] { &[type="checkbox"] { … } }`, kachi ne distinguerait pas « toujours » de « quand ») ; `@attr type="checkbox"` (un tag, deux sens).
 - Le filtre a un raté connu : `<input data-component="TextField">` sans `type` est un champ texte valide, et n'a aucun style.
-- Pas vérifié : un `&[type="text"]` imbriqué alors que le sélecteur fixe `type="checkbox"` (un style qui ne s'applique jamais). kachi connaît la valeur et pourrait le refuser sans table HTML ; proposé à Vincent, pas demandé.
+- Un attribut fixe stylé dans la règle (`&[type="text"]` ou `&[type="checkbox"]` sous `input[type="checkbox"]`) : `wrong-style` depuis le pas 53. La règle s'applique toujours, ou jamais.
 - `id`, `class`, `on…` fixes : acceptés (jig les refusait). Penchant de Claude : les laisser, c'est de la bonne pratique HTML et pas une incohérence (condition 5) ; un lecteur refuse ce qu'il ne sait pas écrire. Pas tranché par Vincent.
 - Attribut sans valeur (`select[multiple]`, `video[controls]`, `input[readonly]`) : accepté (décidé par Vincent le 2026-12-09 : des cas valides à supporter dès maintenant, sans attendre un composant de l'exemple). Il est sur chaque instance. JSON : `"value": null`. Lecteur React : `multiple: true satisfies ComponentProps<"select">["multiple"]`.
   - `[multiple=""]` ne le remplaçait pas : React lit une chaîne vide comme « faux » pour un attribut booléen. Une valeur vide reste une valeur (`img[alt=""]` → `alt: ""`).
@@ -440,6 +463,76 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
   - Mêmes refus qu'avec une valeur : `[style]`, `[data-strong]`, écrit deux fois, après `data-component` (`selector-syntax`) ; aussi une `@attr` (`fixed-attr`). `section[data-component]` sans nom : `selector-syntax`.
   - Ce que ça rouvre : `input[disabled][data-component="Field"]`, écrit en pensant « le style d'un champ désactivé », passe maintenant sans erreur, et le champ est désactivé partout. Ce style s'écrit `&:disabled { … }`.
 - Dans l'exemple : huit composants (`type`, `role`, `aria-valuemin`, `aria-valuemax`).
+
+## Attributs stylés (pas 53, décidé avec Vincent le 2026-12-09)
+
+- Avant : seuls les `data-*` stylés étaient comparés au commentaire. `Tab` stylait `&[aria-selected="true"]` sans rien déclarer : `kachi check` disait ok, et le `Tab` de `design.ts` n'avait aucune prop pour poser l'attribut. Le style était inatteignable.
+- Maintenant : un attribut stylé qui n'est pas un `data-*` est un `@attr` (`check_styled` dans `style.rs` depuis le pas 54, une erreur au plus par attribut stylé).
+  - Pas déclaré : `undeclared-style`, avec un `fix` qui écrit la ligne (`@attr aria-selected true|…`, ou `@attr open boolean` sans valeur) et un « did you mean » parmi les `@attr`.
+  - Ensemble (`true|false`) : la valeur stylée en fait partie (`unknown-value`) ; sans valeur (`&[loading]`), `wrong-style`, comme un variant.
+  - `boolean` : stylé seul (`&[open]`, `&:not([open])`). Avec une valeur : `wrong-style`, dont le `fix` propose `true|false`.
+  - `string`, `number` : pas de valeur à styler (`wrong-style`) ; `&[title]` et `&:not([title])` passent.
+  - `&:not([x])` sur un attribut obligatoire : `wrong-style`, comme un variant. Pas pour `boolean` : absent est un de ses deux états.
+  - Fixe dans le sélecteur : `wrong-style` (toujours ou jamais).
+- Pourquoi : sans cela, l'auteur est poussé à doubler l'état (`data-selected` et `aria-selected`), que la vue doit garder d'accord et que kachi ne peut pas comparer. Aucune table HTML : kachi compare ses propres formes.
+- Un seul sens : un attribut du navigateur n'a pas à être stylé (`href`). Les `data-*`, eux, n'existent que pour le style.
+- `boolean` veut dire présent ou absent, comme en HTML (`checked`, `open`, `multiple`). Un attribut que HTML écrit `true` ou `false` est un ensemble : `@attr aria-selected true|false`. Avant, `boolean` couvrait les deux, que seul React confond (il écrit `aria-invalid="true"` pour `true`).
+  - kachi ne sait pas quels attributs sont booléens (pas de table) : il ne le fait respecter que là où le CSS style une valeur. Ailleurs, c'est à l'auteur (condition 5).
+  - Dans l'exemple : `aria-selected true|false` déclaré sur `Tab` ; `aria-invalid? boolean` devient `aria-invalid? true|false` sur `TextField`, `Select`, `TextArea`, et l'`@example` de `Field` écrit `aria-invalid="true"` (avant : `aria-invalid` seul, qui ne veut pas dire « invalide »).
+  - Coût en React : la prop est `"aria-invalid"?: "true" | "false"`, plus un booléen. La vue écrit `aria-invalid={invalid ? "true" : undefined}`. Piste, pas faite : le lecteur React pourrait écrire `boolean` pour un ensemble `true|false` (React écrit lui-même `"true"`).
+  - Réglé au pas 54 : un `boolean` ne prend pas de `?` et n'est jamais obligatoire.
+- Rust : une fonction qui rend `Option<Diag>` ; un `match` sur un tuple `(kind, &styled.value)` avec des gardes (`if styled.not && !attr.optional`) ; les deux boucles de `check_styles` (les attributs d'abord, avant la closure `error`, parce qu'elle emprunte `diags` tant qu'elle sert).
+
+## Un seul tag : `@attr` (pas 54, décidé avec Vincent le 2026-12-09)
+
+- Avant : `@variant tone info|danger`, `@flag strong`, `@attr href string`. Maintenant : `@attr data-tone info|danger`, `@attr data-strong boolean`, `@attr href string`. Cinq tags au lieu de sept.
+- Les sections d'avant écrivent encore `@variant tone` et `@flag strong` : lire `@attr data-tone` et `@attr data-strong boolean`.
+- Pourquoi : les pas 52 (les noms comme le HTML les écrit) et 53 (tout attribut stylé est déclaré) avaient rapproché les trois tags au point que la différence ne tenait plus qu'au préfixe `data-`. `style.rs` écrivait la même vérification deux fois.
+- Ce que la fusion règle, trouvé à la review du 2026-12-09 :
+  - `@attr data-foo boolean` passait, puis `&[data-foo]` disait « no variant or flag foo » : le commentaire déclarait, l'erreur niait.
+  - `@flag data-strong` passait et s'écrivait `data-data-strong`.
+  - Un `@flag` était toujours facultatif, un `@attr checked boolean` obligatoire en React : les deux sont « présent ou absent ». Maintenant un `boolean` ne prend jamais de `?`, et `optional` vaut vrai dans le JSON. Dans `design.ts` de l'exemple, c'est la seule différence : `checked?: boolean` sur `Checkbox` et `Radio`.
+- Ce qui reste de la différence, porté par le nom :
+  - Un `data-*` est le propre du composant, là pour le style : un ensemble ou `boolean` (`string`, `number` : `tag-syntax`, le `fix` renvoie à `@var`), et il doit être stylé (`unstyled`). Un attribut du navigateur (`href`) n'a pas à l'être.
+  - Un `data-*` ne garde pas de majuscules (`data-fullWidth` : `invalid-name`) ; `viewBox` oui.
+- Un ensemble a au moins deux valeurs : `@attr data-kind primary` est refusé (`primary is not a type`). Avant, `@variant tone danger` passait. Une seule valeur facultative, c'est un `boolean` ; une seule valeur obligatoire, c'est un attribut fixe.
+- Noms partagés : sortis du Rust au pas 59 (voir « kachi ne connaît pas sa cible »).
+- Coût accepté : plus long à écrire, et le mot « variant » sort du langage.
+- Ouvert : un `data-*` sans style (`data-testid`, un crochet pour du JS) n'a pas de forme. À voir si le besoin se présente.
+- Aussi dans ce pas : `&[href]` non déclaré propose `boolean` ou `href? string` (kachi ne sait pas lequel) ; `@slot multiple - The rows.` dit où va le texte.
+- Rust : des méthodes sur une `struct` (`impl Attr { fn is_data(&self), fn values(&self) }`) ; `strip_prefix(…).unwrap_or(name)` ; `as_deref()` pour comparer un `Option<String>` à un `Option<&str>`. La closure `error` de `check_styles` est partie : trois `diags.push(Diag::new(…))`.
+
+## React et HTML ne s'écrivent pas pareil : deux endroits (pas 57 et 58, décidé avec Vincent le 2026-12-09)
+
+- Les deux réglés dans le lecteur React seul : le CSS et le JSON restent ceux du HTML.
+- Pas 57, `true|false` : un ensemble qui vaut exactement `true|false` (dans un ordre ou l'autre) est une prop `boolean`. `@attr aria-invalid? true|false` → `"aria-invalid"?: boolean`, la vue écrit `aria-invalid={invalid}`. Avant : `"true" | "false"`, et `aria-invalid={invalid ? "true" : undefined}`.
+  - Vaut aussi pour un `data-*` : `"data-open": props.open`, donné tel quel (pas le `? "" : undefined` d'un `boolean`).
+  - `true|false|page` reste une union de chaînes.
+  - `satisfies` reste : tsc refuse `design.ts` si React ne prend pas de booléen pour cet attribut.
+- Pas 58, `value` d'un `select` et d'un `textarea` : le lecteur le donne sans rien déclarer, comme les gestionnaires. `Value<"select">` = `Pick<ComponentProps<"select">, "value" | "defaultValue">`, écrit une fois, seulement si un composant ou une pièce est un `select` ou un `textarea`.
+  - Pourquoi : `@attr value string` sur un `select` n'est pas un attribut HTML. En HTML, la valeur s'écrit dans l'élément (`selected` sur une option, le texte d'un `textarea`). React, lui, veut `value` sur l'élément et refuse l'écriture HTML. Le CSS déclarait donc une prop de React sous le nom d'« attribut ».
+  - `@attr value` (ou `defaultValue`, ou un `data-value`) sur l'un des deux : refusé par le lecteur, là où il est déclaré. kachi lui-même ne le refuse pas : pas de table HTML.
+  - `defaultValue` vient avec `value` : ce sont les deux façons que React a de donner la valeur (contrôlée ou non). Le type est celui de React (une chaîne, un nombre, un tableau pour `multiple`), plus `string` seulement. `value` devient facultatif.
+  - `input` n'est pas concerné : `value` et `checked` y sont de vrais attributs HTML, qui restent déclarés.
+  - Dans l'exemple : `@attr value string` retiré de `Select` et de `TextArea`. Celui de l'option de `Select` reste (vrai attribut).
+  - Limite qui reste : en HTML seul, rien dans le CSS ne dit comment choisir l'option (`selected` n'est pas déclaré sur la pièce, et React l'y refuserait).
+- Vérifié le 2026-12-09, à la demande de Vincent :
+  - À l'exécution, React 19.3.1 (`react-dom/server`) : `aria-invalid={true}` → `aria-invalid="true"`, `{false}` → `"false"`, `{undefined}` → rien ; `data-open={true}` → `data-open="true"` ; `<select value="b">` → `<option value="b" selected="">` ; `<textarea value="hello">` → `<textarea>hello</textarea>`. React écrit donc la forme HTML à partir de la prop. `selected` sur une option et du texte dans un `textarea` donnent un avertissement.
+  - react.dev (`select`, `textarea`) : `value` et `defaultValue` ; `selected` sur `<option>` n'est pas pris en charge ; `<textarea>` n'accepte pas d'enfants ; un `value` contrôlé demande `onChange`. La page des props communes ne dit rien du booléen donné à `aria-*` ou `data-*` : c'est l'exécution qui le montre.
+  - MDN : `select` a `autocomplete`, `autofocus`, `disabled`, `form`, `multiple`, `name`, `required`, `size` ; `textarea` n'a pas `value` non plus, sa valeur est entre ses balises. Le select personnalisable et `<selectedcontent>`, récents, n'ajoutent pas d'attribut `value`.
+  - MDN, `aria-invalid` : `true`, `false` (par défaut), `grammar`, `spelling` ; absent ou vide, c'est `false`. C'est bien un ensemble, pas un attribut présent ou absent (pas 53).
+
+## kachi ne connaît pas sa cible (pas 59, décidé avec Vincent le 2026-12-09)
+
+- Question de Vincent : kachi est-il indépendant de sa cible, ou porte-t-il des particularités de React ?
+- Vérifié : aucune mention de React, de JSX, de props ou de TypeScript dans `src/`. Tout ce qui est propre à React est dans `react.mjs` : `key`, `ref`, les noms en `onXxx`, la table `for` → `htmlFor`, le camelCase, `satisfies`, les gestionnaires, `value` d'un `select`, `boolean` pour `true|false`.
+- Une règle venait des lecteurs : attributs, vars et slots partageaient leurs noms, et `data-tone` comptait comme `tone`. En HTML, l'attribut `title`, la place `title` et la propriété `--title` sont trois choses. La règle n'existait que parce qu'un lecteur en fait des props.
+- Maintenant : le Rust ne refuse que la même chose déclarée deux fois (le même attribut, le même var, la même place). `Component.names` et le paramètre `taken` sont partis ; `check_name` reçoit la ligne de la première déclaration (`Option<usize>`).
+- Le lecteur React refusait déjà deux props du même nom (`checkProps`) : rien à y ajouter, sauf des tests. Message : `components/Card.css:3: title is the name of two props; rename one`.
+- Ce que ça coûte : l'erreur vient du lecteur, donc de `kachi json | react.mjs` ou du plugin Vite, plus de `kachi check`. Un design system peut passer `check` et être refusé par un lecteur.
+- Reste mineur, laissé : les champs du JSON en camelCase (`contentDoc`).
+- L'élément (pas 60) : il devait être tout en minuscules, raison notée à l'époque : le lecteur React. La règle bloquait `foreignObject`, `clipPath`, les vrais noms du SVG, qui est sensible à la casse. Maintenant la règle d'un attribut du navigateur (`is_name(…, true)`) : une minuscule, puis lettres, chiffres, tirets, majuscules permises. `DIV` reste refusé. Rien à changer dans le lecteur React.
+- Limite : il n'y a qu'un lecteur. L'indépendance ne sera prouvée qu'avec un deuxième.
 
 ## Le mapper tsc : écrit, puis écarté (2026-12-07)
 

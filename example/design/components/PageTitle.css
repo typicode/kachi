@@ -2,8 +2,6 @@
  * The title of a page, once per page.
  *
  * @content text
- *
- * @example <h1 data-component="PageTitle">Printer on fire</h1>
  */
 h1[data-component="PageTitle"] {
   margin: 0;

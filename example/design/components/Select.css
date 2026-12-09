@@ -1,15 +1,8 @@
 /**
  * A choice among options.
  *
- * @attr value string
  * @attr aria-describedby? string
- * @attr aria-invalid? boolean
- *
- * @example
- *   <select data-component="Select" value="normal">
- *     <option data-slot="options" value="low">Low</option>
- *     <option data-slot="options" value="normal">Normal</option>
- *   </select>
+ * @attr aria-invalid? true|false
  */
 select[data-component="Select"] {
   padding: var(--space-sm);

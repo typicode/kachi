@@ -4,11 +4,6 @@
  * (its values, its variants, a breakpoint) rather than write another layout component beside it.
  *
  * @content
- *
- * @example
- *   <main data-component="Page">
- *     <p>The content</p>
- *   </main>
  */
 main[data-component="Page"] {
   box-sizing: border-box;
