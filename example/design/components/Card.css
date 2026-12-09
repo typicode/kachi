@@ -1,10 +1,6 @@
 /**
  * A box that groups a header, one or more bodies and a footer.
  *
- * @slot header? CardHeader
- * @slot bodies CardBody+
- * @slot footer? CardFooter
- *
  * @example
  *   <section data-component="Card">
  *     <h2 data-component="CardHeader">Ada Lovelace</h2>
@@ -17,4 +13,43 @@ section[data-component="Card"] {
   background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+
+  /**
+   * A card's title.
+   *
+   * @slot header?
+   *
+   * @content text
+   */
+  & > h2[data-component="CardHeader"] {
+    margin: 0;
+    font-size: var(--font-size-md);
+    padding: var(--space-md);
+    font-weight: var(--font-weight-strong);
+  }
+
+  /**
+   * A section of a card's content.
+   *
+   * @slot bodies+
+   *
+   * @content
+   */
+  & > div[data-component="CardBody"] {
+    padding: var(--space-md);
+    display: grid;
+    gap: var(--space-sm);
+  }
+
+  /**
+   * The bottom of a card: actions or a note.
+   *
+   * @slot footer?
+   *
+   * @content
+   */
+  & > footer[data-component="CardFooter"] {
+    padding: var(--space-md);
+    border-block-start: 1px solid var(--color-border);
+  }
 }

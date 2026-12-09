@@ -7,8 +7,8 @@ use crate::rule::read_rules;
 use crate::suggest::did_you_mean;
 
 // the tags a doc comment can use
-const TAGS: [&str; 10] = [
-    "@variant", "@flag", "@attr", "@fixed", "@value", "@event", "@slot", "@content", "@host", "@example",
+const TAGS: [&str; 8] = [
+    "@variant", "@flag", "@attr", "@value", "@event", "@slot", "@content", "@example",
 ];
 
 // a name as CSS and HTML write it, after a prefix: fullWidth -> data-full-width
@@ -91,19 +91,27 @@ pub struct Event {
     pub line: usize,
 }
 
-// a named place for another component: @slot header? CardHeader
+// what a part's comment says of its place in its host: @slot header?
 #[derive(Debug, Serialize)]
-pub struct Slot {
-    // the name the component gives the place: header
+pub struct Place {
+    // the name the host gives the place: header
     pub name: String,
-    // @slot header? CardHeader: the slot can be left empty
+    // @slot header?, @slot items*: the place can be left empty
     pub optional: bool,
-    // the component that fills it: CardHeader
-    pub component: String,
-    // @slot bodies CardBody+: the slot takes several of them
+    // @slot bodies+, @slot items*: the place takes several of the part
     pub multiple: bool,
     pub doc: String,
     pub line: usize,
+}
+
+// a place of a component and the part that fills it
+#[derive(Serialize)]
+pub struct Slot {
+    // in JSON, its fields are the slot's own: name, optional, multiple, doc, line
+    #[serde(flatten)]
+    pub place: Place,
+    // the part: a component nested in the rule of its host, with all a component has
+    pub component: Component,
 }
 
 // the free content a component takes between its tags
@@ -119,13 +127,11 @@ pub enum Content {
     Text,
 }
 
-// an attribute every instance has, with that value: @fixed type="checkbox"
-// the view does not choose it: it is no property of the component
+// an attribute written in the component's selector: every instance has it, with that value
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Fixed {
     pub name: String,
     pub value: String,
-    pub line: usize,
 }
 
 // a custom property read by a declaration: padding: var(--space-sm)
@@ -147,7 +153,7 @@ pub struct Component {
     pub file: String,
     // the HTML element it renders: span
     pub element: String,
-    // @fixed type="checkbox": what every instance has
+    // input[type="checkbox"][data-component="Checkbox"]: type is fixed
     pub fixed: Vec<Fixed>,
     // the text before the first tag
     pub description: String,
@@ -156,17 +162,12 @@ pub struct Component {
     pub attrs: Vec<Attr>,
     pub values: Vec<Value>,
     pub events: Vec<Event>,
-    // in the order they are rendered: the order of the @slot lines
+    // its parts, in the order they are written in its rule: the order they are rendered
     pub slots: Vec<Slot>,
     pub content: Content,
     // the text after the hyphen: @content text - The label.
     #[serde(rename = "contentDoc")]
     pub content_doc: String,
-    // @host Card: the only components that render this one; empty for a component of its own
-    pub hosts: Vec<String>,
-    // the line of @host, for the errors about it: not in the JSON
-    #[serde(skip)]
-    pub host_line: usize,
     // the line of @content, for the errors about it: not in the JSON
     #[serde(skip)]
     pub content_line: usize,
@@ -179,6 +180,39 @@ pub struct Component {
     // @property --progress beside the rule: a custom property of its own, not a token
     #[serde(skip)]
     pub registered: Vec<String>,
+    // @slot header?: the place of a part, from its comment; moved into the slot once the part is read
+    #[serde(skip)]
+    pub place: Option<Place>,
+    // the names its variants, flags, attributes, values and slots share, with their lines
+    #[serde(skip)]
+    pub names: Vec<(String, usize)>,
+}
+
+impl Component {
+    // a component with a name and nothing else: its comment and its rule add to it
+    pub fn new(name: &str, file: &str) -> Component {
+        Component {
+            name: name.to_string(),
+            file: file.to_string(),
+            element: String::new(),
+            fixed: Vec::new(),
+            description: String::new(),
+            variants: Vec::new(),
+            flags: Vec::new(),
+            attrs: Vec::new(),
+            values: Vec::new(),
+            events: Vec::new(),
+            slots: Vec::new(),
+            content: Content::None,
+            content_doc: String::new(),
+            content_line: 0,
+            styled: Vec::new(),
+            vars: Vec::new(),
+            registered: Vec::new(),
+            place: None,
+            names: Vec::new(),
+        }
+    }
 }
 
 // size? -> ("size", true): a ? after a name makes it optional
@@ -186,6 +220,20 @@ fn split_optional(name: &str) -> (&str, bool) {
     match name.strip_suffix('?') {
         Some(name) => (name, true),
         None => (name, false),
+    }
+}
+
+// header? -> ("header", true, false): the sign after the name of a place says how many it takes
+// (name, optional, multiple). No sign: one; ?: one or none; +: one or more; *: any number
+fn split_count(name: &str) -> (&str, bool, bool) {
+    if let Some(name) = name.strip_suffix('?') {
+        (name, true, false)
+    } else if let Some(name) = name.strip_suffix('+') {
+        (name, false, true)
+    } else if let Some(name) = name.strip_suffix('*') {
+        (name, true, true)
+    } else {
+        (name, false, false)
     }
 }
 
@@ -253,23 +301,15 @@ fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
             "not a name and its type",
             "write @attr value string (@attr placeholder? string: optional)",
         ),
-        "@fixed" => (
-            "not an attribute and its value, and nothing else",
-            "write @fixed type=\"checkbox\": the attribute, =, then its value in double quotes",
-        ),
         "@value" => (
             "not a name and the type number",
             "write @value progress number (@value progress? number: optional); number is the only type for now",
         ),
         "@event" => ("no name", "write @event click"),
-        "@slot" => (
-            "not a name and its component",
-            "write @slot header CardHeader (@slot header? CardHeader: can be left empty; @slot bodies CardBody+: takes several)",
-        ),
-        // the last tag with a syntax of its own: @host
+        // the last tag with a syntax of its own: @slot
         _ => (
-            "not a component, or several separated by |, and nothing else",
-            "write @host Card, or @host Card|Dialog",
+            "no name",
+            "write @slot header in the comment of a part (@slot header?: can be left empty; @slot bodies+: one or more; @slot items*: any number)",
         ),
     };
     doc_error(file, doc, "tag-syntax", problem, fix)
@@ -291,8 +331,8 @@ fn values_problem(list: &str) -> Option<String> {
 }
 
 // style holds the @value lines, and nothing else: a view styles through variants, flags and values
-const STYLE_KEPT: &str = "style is kept for the @value lines";
-const STYLE_FIX: &str = "use a @variant, a @flag or a @value: @value progress number is written style=\"--progress: 40\"";
+pub const STYLE_KEPT: &str = "style is kept for the @value lines";
+pub const STYLE_FIX: &str = "use a @variant, a @flag or a @value: @value progress number is written style=\"--progress: 40\"";
 
 // the types an @attr can have, besides a set of values
 const ATTR_TYPES: [&str; 3] = ["string", "number", "boolean"];
@@ -318,42 +358,9 @@ fn check_attr_type(file: &str, doc: &DocLine, kind: &str) -> Result<(), Diag> {
     Ok(())
 }
 
-// type="checkbox" -> ("type", "checkbox"): an attribute, =, then its value in double quotes
-fn read_fixed(text: &str) -> Option<(&str, &str)> {
-    let (name, quoted) = text.split_once('=')?;
-    let value = quoted.strip_prefix('"')?.strip_suffix('"')?;
-    // a quote inside the value would end it in HTML
-    if value.contains('"') {
-        return None;
-    }
-    Some((name, value))
-}
-
 // a tag a component has once at most, already read on an earlier line
 fn written_twice(file: &str, doc: &DocLine, tag: &str, first: usize, fix: &str) -> Diag {
     doc_error(file, doc, "duplicate", &format!("{tag} is already written line {first}"), fix)
-}
-
-// a component with both @slot and @content: where would the free content go?
-fn slots_and_content(file: &str, doc: &DocLine) -> Diag {
-    doc_error(
-        file,
-        doc,
-        "slots-and-content",
-        "a component takes slots or free content, not both",
-        "keep the @slot lines or @content; free content among slots is a slot of its own: @slot body CardBody, where CardBody takes @content",
-    )
-}
-
-// a component named in @slot or @host that is not written as one
-fn component_name_error(file: &str, doc: &DocLine, name: &str) -> Diag {
-    doc_error(
-        file,
-        doc,
-        "invalid-name",
-        &format!("\"{name}\" is not a component's name"),
-        "a component's name starts with a capital letter, then letters and digits: CardHeader",
-    )
 }
 
 // a variant, a flag, an attribute and a slot all become properties of the component:
@@ -457,50 +464,6 @@ fn read_tag(
                 line: doc.line,
             });
         }
-        Some("@fixed") => {
-            // the line is not cut into words here: a value can hold spaces
-            let rest = doc.text["@fixed".len()..].trim();
-            let Some((name, value)) = read_fixed(rest) else {
-                return Err(syntax_error(file, doc, "@fixed"));
-            };
-            if name == "style" {
-                return Err(doc_error(file, doc, "tag-syntax", STYLE_KEPT, STYLE_FIX));
-            }
-            // data-* is where variants and flags go: the view chooses them
-            if name.starts_with("data-") {
-                return Err(doc_error(
-                    file,
-                    doc,
-                    "tag-syntax",
-                    &format!("{name} is fixed, and a data-* attribute is a variant or a flag"),
-                    "remove the line: what every instance has is styled in the rule itself, what the view chooses is a @variant or a @flag",
-                ));
-            }
-            if !is_name(name, true) {
-                return Err(doc_error(
-                    file,
-                    doc,
-                    "invalid-name",
-                    &format!("\"{name}\" is not an attribute's name"),
-                    "an attribute is named as HTML names it, in lowercase: type, aria-live",
-                ));
-            }
-            // a fixed attribute is no property: its name is not one of taken
-            if let Some(fixed) = component.fixed.iter().find(|fixed| fixed.name == name) {
-                return Err(doc_error(
-                    file,
-                    doc,
-                    "duplicate",
-                    &format!("{name} is already fixed line {}", fixed.line),
-                    "remove one of the two lines",
-                ));
-            }
-            component.fixed.push(Fixed {
-                name: name.to_string(),
-                value: value.to_string(),
-                line: doc.line,
-            });
-        }
         Some("@value") => {
             // number is the only type kachi reads for now
             let (Some(name), Some("number")) = (words.next(), words.next()) else {
@@ -550,27 +513,20 @@ fn read_tag(
             });
         }
         Some("@slot") => {
-            let (Some(name), Some(target)) = (words.next(), words.next()) else {
+            // @slot header?: the place of a part in its host
+            let Some(name) = words.next() else {
                 return Err(syntax_error(file, doc, "@slot"));
             };
-            if component.content != Content::None {
-                return Err(slots_and_content(file, doc));
-            }
             let text = read_doc(file, doc, words.next(), words)?;
-            let (name, optional) = split_optional(name);
-            // a + after the component: the slot takes several of them
-            let (target, multiple) = match target.strip_suffix('+') {
-                Some(target) => (target, true),
-                None => (target, false),
-            };
-            if !is_component_name(target) {
-                return Err(component_name_error(file, doc, target));
+            if let Some(place) = &component.place {
+                return Err(written_twice(file, doc, "@slot", place.line, "keep one @slot line: a part takes one place"));
             }
-            check_name(file, doc, name, false, taken)?;
-            component.slots.push(Slot {
+            let (name, optional, multiple) = split_count(name);
+            // the name is one of the host's: compared with its other names once the part is read
+            check_name(file, doc, name, false, &mut Vec::new())?;
+            component.place = Some(Place {
                 name: name.to_string(),
                 optional,
-                component: target.to_string(),
                 multiple,
                 doc: text,
                 line: doc.line,
@@ -588,27 +544,9 @@ fn read_tag(
             if component.content_line != 0 {
                 return Err(written_twice(file, doc, "@content", component.content_line, "keep one @content line"));
             }
-            if !component.slots.is_empty() {
-                return Err(slots_and_content(file, doc));
-            }
             component.content = kind;
             component.content_doc = text;
             component.content_line = doc.line;
-        }
-        Some("@host") => {
-            // the hosts and nothing after them: @host has no text
-            let (Some(names), None) = (words.next(), words.next()) else {
-                return Err(syntax_error(file, doc, "@host"));
-            };
-            if component.host_line != 0 {
-                return Err(written_twice(file, doc, "@host", component.host_line, "write one line, the hosts separated by |: @host Card|Dialog"));
-            }
-            // one wrong name spoils the line: none of its hosts is kept
-            if let Some(wrong) = names.split('|').find(|name| !is_component_name(name)) {
-                return Err(component_name_error(file, doc, wrong));
-            }
-            component.hosts = names.split('|').map(|name| name.to_string()).collect();
-            component.host_line = doc.line;
         }
         // the HTML of an example is not read
         Some("@example") => {}
@@ -627,36 +565,34 @@ fn read_tag(
     Ok(())
 }
 
+// the doc comment of a component, line by line: its description, then its tags
 // the errors found on the way are added to diags
-pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Component {
-    // components/Badge.css -> Badge
-    let name = file.trim_start_matches("components/").trim_end_matches(".css");
-    // starts empty: each line of the doc comment adds to it
-    let mut component = Component {
-        name: name.to_string(),
-        file: file.to_string(),
-        element: String::new(),
-        fixed: Vec::new(),
-        description: String::new(),
-        variants: Vec::new(),
-        flags: Vec::new(),
-        attrs: Vec::new(),
-        values: Vec::new(),
-        events: Vec::new(),
-        slots: Vec::new(),
-        content: Content::None,
-        content_doc: String::new(),
-        hosts: Vec::new(),
-        host_line: 0,
-        content_line: 0,
-        styled: Vec::new(),
-        vars: Vec::new(),
-        registered: Vec::new(),
-    };
+pub fn read_comment(file: &str, lines: Vec<DocLine>, component: &mut Component, diags: &mut Vec<Diag>) {
     let mut description: Vec<String> = Vec::new();
     // the description stops at the first tag
     let mut in_description = true;
     let mut taken = Vec::new();
+    for doc in lines {
+        if doc.text.starts_with('@') {
+            in_description = false;
+            // one error at most per line: the line is then left out
+            if let Err(diag) = read_tag(file, &doc, component, &mut taken) {
+                diags.push(diag);
+            }
+        } else if in_description {
+            // text after the first tag is the HTML under @example: not read
+            description.push(doc.text);
+        }
+    }
+    component.description = description.join(" ");
+    component.names = taken;
+}
+
+// the errors found on the way are added to diags
+pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Component {
+    // components/Badge.css -> Badge
+    let name = file.trim_start_matches("components/").trim_end_matches(".css");
+    let mut component = Component::new(name, file);
     // a file whose CSS is not well formed gives that error and nothing else
     let items = match read_css(file, src) {
         Ok(items) => items,
@@ -673,30 +609,16 @@ pub fn parse_component(file: &str, src: &str, diags: &mut Vec<Diag>) -> Componen
             _ => None,
         })
         .unwrap_or_default();
-    for doc in lines {
-        if doc.text.starts_with('@') {
-            in_description = false;
-            // one error at most per line: the line is then left out
-            if let Err(diag) = read_tag(file, &doc, &mut component, &mut taken) {
-                diags.push(diag);
-            }
-        } else if in_description {
-            // text after the first tag is the HTML under @example: not read
-            description.push(doc.text);
-        }
-    }
-    component.description = description.join(" ");
-    // once every line is read: @attr can be written before @fixed, or after
-    for attr in &component.attrs {
-        if let Some(fixed) = component.fixed.iter().find(|fixed| fixed.name == attr.name) {
-            diags.push(Diag::new(
-                file,
-                attr.line,
-                "duplicate",
-                &format!("@attr {}: also fixed line {}, @fixed {}=\"{}\"", attr.name, fixed.line, fixed.name, fixed.value),
-                "remove one of the two lines: an attribute every instance has is not given by the view; another value is another component",
-            ));
-        }
+    read_comment(file, lines, &mut component, diags);
+    // a place is in a host, and the component of a file has none
+    if let Some(place) = &component.place {
+        diags.push(Diag::new(
+            file,
+            place.line,
+            "slot-host",
+            &format!("@slot {}: {name} has no host, it is the component of its file", place.name),
+            &format!("remove the line; or make {name} a part, its rule nested in its host's: & > div[data-component=\"{name}\"] {{ … }}"),
+        ));
     }
     read_rules(file, &items, &mut component, diags);
     component
@@ -782,74 +704,6 @@ mod tests {
     }
 
     #[test]
-    fn reads_fixed_attributes() {
-        // a value can hold spaces, or nothing
-        let (component, codes) = parse("/**\n * @fixed role=\"tab\"\n * @fixed aria-label=\"Close the dialog\"\n * @fixed alt=\"\"\n */\n");
-        assert_eq!(codes.len(), 0);
-        let fixed = |name: &str, value: &str, line: usize| Fixed { name: name.to_string(), value: value.to_string(), line };
-        assert_eq!(
-            component.fixed,
-            [fixed("role", "tab", 2), fixed("aria-label", "Close the dialog", 3), fixed("alt", "", 4)]
-        );
-    }
-
-    #[test]
-    fn reports_a_fixed_line_kachi_cannot_read() {
-        let line = |text: &str| parse(&format!("/**\n * {text}\n */\n")).1;
-        // no value, no quotes, the wrong quotes, a quote in the value, text after it
-        for text in [
-            "@fixed",
-            "@fixed multiple",
-            "@fixed type=checkbox",
-            "@fixed type='checkbox'",
-            "@fixed title=\"a \"b\" c\"",
-            "@fixed type=\"checkbox\" - A checkbox.",
-        ] {
-            assert_eq!(line(text), ["tag-syntax"], "{text}");
-        }
-        // style is kept for the values, data-* for the variants and the flags
-        assert_eq!(line("@fixed style=\"color: red\""), ["tag-syntax"]);
-        assert_eq!(line("@fixed data-tone=\"info\""), ["tag-syntax"]);
-        assert_eq!(line("@fixed Type=\"checkbox\""), ["invalid-name"]);
-    }
-
-    #[test]
-    fn reports_an_attribute_fixed_twice_or_also_given() {
-        let (component, codes) = parse("/**\n * @fixed type=\"text\"\n * @fixed type=\"email\"\n */\n");
-        assert_eq!(codes, ["duplicate"]);
-        // the first one is kept
-        assert_eq!(component.fixed[0].value, "text");
-        // @attr before @fixed or after: the error is on the @attr line
-        let src = "/**\n * @attr type string\n * @fixed type=\"text\"\n * @fixed role=\"tab\"\n * @attr role string\n */\nsection[data-component=\"Card\"] {\n}\n";
-        let mut diags = Vec::new();
-        parse_component("components/Card.css", src, &mut diags);
-        let found: Vec<(&str, usize)> = diags.iter().map(|diag| (diag.code, diag.line)).collect();
-        assert_eq!(found, [("duplicate", 2), ("duplicate", 5)]);
-        assert_eq!(diags[0].message, "@attr type: also fixed line 3, @fixed type=\"text\"");
-        // a fixed attribute is no property: a variant can have its name
-        let src = "/**\n * @fixed type=\"button\"\n * @variant type primary|plain\n */\nsection[data-component=\"Card\"] {\n  &[data-type=\"primary\"], &[data-type=\"plain\"] { gap: 0; }\n}\n";
-        assert_eq!(parse_file(src).1.len(), 0);
-    }
-
-    #[test]
-    fn reads_slots_in_order() {
-        let src = "/**\n * @slot header? CardHeader - The title.\n * @slot bodies CardBody+\n * @slot items? ListItem+\n * @slot legend Legend\n */\n";
-        let (component, codes) = parse(src);
-        assert_eq!(codes.len(), 0);
-        let slots = &component.slots;
-        assert_eq!(slots.len(), 4);
-        assert_eq!(slots[0].name, "header");
-        assert_eq!(slots[0].component, "CardHeader");
-        // optional or not, one or several: the four cases
-        assert_eq!((slots[0].optional, slots[0].multiple), (true, false));
-        assert_eq!((slots[1].optional, slots[1].multiple), (false, true));
-        assert_eq!((slots[2].optional, slots[2].multiple), (true, true));
-        assert_eq!((slots[3].optional, slots[3].multiple), (false, false));
-        assert_eq!(slots[2].component, "ListItem");
-        assert_eq!(slots[3].line, 5);
-    }
-
-    #[test]
     fn reads_the_kind_of_content() {
         assert_eq!(parse("/**\n * A picture.\n */\n").0.content, Content::None);
         assert_eq!(parse("/**\n * @content\n */\n").0.content, Content::Any);
@@ -857,47 +711,76 @@ mod tests {
     }
 
     #[test]
-    fn reads_hosts() {
-        let (component, codes) = parse("/**\n * A body.\n * @host Card|Dialog\n */\n");
-        assert_eq!(codes.len(), 0);
-        assert_eq!(component.hosts, ["Card", "Dialog"]);
-        assert_eq!(component.host_line, 3);
-    }
-
-    #[test]
     fn keeps_the_description_and_the_text_after_a_tag() {
-        let src = "/**\n * A card: a framed block.\n *\n * For one subject.\n * @variant tone info|danger - The   severity.\n * @flag strong - Draws the eye.\n * @attr id? string - Its anchor.\n * @slot header? CardHeader - The title.\n * @example\n *   <section data-component=\"Card\"></section>\n */\n";
+        let src = "/**\n * A card: a framed block.\n *\n * For one subject.\n * @variant tone info|danger - The   severity.\n * @flag strong - Draws the eye.\n * @attr id? string - Its anchor.\n * @example\n *   <section data-component=\"Card\"></section>\n */\n";
         let (component, codes) = parse(src);
         assert_eq!(codes.len(), 0);
         assert_eq!(component.description, "A card: a framed block. For one subject.");
         assert_eq!(component.variants[0].doc, "The severity.");
         assert_eq!(component.flags[0].doc, "Draws the eye.");
         assert_eq!(component.attrs[0].doc, "Its anchor.");
-        assert_eq!(component.slots[0].doc, "The title.");
         assert_eq!(parse("/**\n * @flag strong\n */\n").0.flags[0].doc, "");
     }
 
     #[test]
     fn reports_lines_kachi_cannot_read() {
-        let src = "/**\n * @variant tone\n * @flag\n * @attr value\n * @slot header\n * @host\n * @host Card Dialog\n */\n";
+        let src = "/**\n * @variant tone\n * @flag\n * @attr value\n * @slot\n */\n";
         let (component, codes) = parse(src);
-        assert_eq!(codes, ["tag-syntax"; 6]);
-        assert_eq!(component.slots.len(), 0);
+        assert_eq!(codes, ["tag-syntax"; 4]);
+        assert_eq!(component.variants.len(), 0);
         assert_eq!(component.content, Content::None);
-        assert_eq!(component.hosts.len(), 0);
     }
 
     #[test]
-    fn reports_host_and_content_written_twice() {
+    fn reads_the_place_of_a_part() {
+        // (name, optional, multiple)
+        assert_eq!(split_count("header"), ("header", false, false));
+        assert_eq!(split_count("header?"), ("header", true, false));
+        assert_eq!(split_count("bodies+"), ("bodies", false, true));
+        assert_eq!(split_count("items*"), ("items", true, true));
+        // read on any component: only a part can keep it
         let mut diags = Vec::new();
-        let src = "/**\n * @host Card\n * @content\n * @host Dialog\n * @content text\n */\nh2[data-component=\"CardHeader\"] {\n}\n";
+        let mut part = Component::new("CardBody", "components/Card.css");
+        let lines = doc_lines("*\n * @slot bodies+ - The paragraphs.\n ", 7).unwrap();
+        read_comment("components/Card.css", lines, &mut part, &mut diags);
+        assert_eq!(diags.len(), 0);
+        let place = part.place.unwrap();
+        assert_eq!((place.name.as_str(), place.optional, place.multiple), ("bodies", false, true));
+        assert_eq!((place.doc.as_str(), place.line), ("The paragraphs.", 8));
+    }
+
+    #[test]
+    fn reports_a_place_kachi_cannot_read() {
+        let codes = |tags: &str| {
+            let mut diags = Vec::new();
+            let mut part = Component::new("CardBody", "components/Card.css");
+            let lines = doc_lines(&format!("*\n{tags}\n "), 1).unwrap();
+            read_comment("components/Card.css", lines, &mut part, &mut diags);
+            diags.iter().map(|diag| diag.code).collect::<Vec<_>>()
+        };
+        assert_eq!(codes(" * @slot Header"), ["invalid-name"]);
+        // one sign at most
+        assert_eq!(codes(" * @slot items?+"), ["invalid-name"]);
+        assert_eq!(codes(" * @slot header -"), ["tag-syntax"]);
+        assert_eq!(codes(" * @slot header\n * @slot title"), ["duplicate"]);
+    }
+
+    #[test]
+    fn refuses_a_place_for_the_component_of_a_file() {
+        let (component, codes) = parse("/**\n * @slot header?\n */\n");
+        assert_eq!(codes, ["slot-host"]);
+        assert_eq!(component.slots.len(), 0);
+    }
+
+    #[test]
+    fn reports_content_written_twice() {
+        let mut diags = Vec::new();
+        let src = "/**\n * @content\n * @content text\n */\nh2[data-component=\"CardHeader\"] {\n}\n";
         let component = parse_component("components/CardHeader.css", src, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
-        assert_eq!(codes, ["duplicate"; 2]);
-        assert_eq!(diags[0].message, "@host Dialog: @host is already written line 2");
-        assert_eq!(diags[1].line, 5);
-        // the first lines are the ones kept
-        assert_eq!(component.hosts, ["Card"]);
+        assert_eq!(codes, ["duplicate"]);
+        assert_eq!(diags[0].message, "@content text: @content is already written line 2");
+        // the first line is the one kept
         assert_eq!(component.content, Content::Any);
     }
 
@@ -914,7 +797,7 @@ mod tests {
 
     #[test]
     fn reports_text_without_a_hyphen() {
-        let src = "/**\n * @variant tone info | danger\n * @flag strong Draws the eye.\n * @attr value string number\n * @slot header CardHeader CardBody\n * @content The content.\n * @flag wide -\n */\nsection[data-component=\"Card\"] {\n}\n";
+        let src = "/**\n * @variant tone info | danger\n * @flag strong Draws the eye.\n * @attr value string number\n * @slot header The title.\n * @content The content.\n * @flag wide -\n */\nsection[data-component=\"Card\"] {\n}\n";
         let mut diags = Vec::new();
         let component = parse_component("components/Card.css", src, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
@@ -930,22 +813,21 @@ mod tests {
 
     #[test]
     fn reports_names_that_are_not_names() {
-        let src = "/**\n * @variant Tone info|danger\n * @flag 2x\n * @attr aria_label string\n * @slot header: CardHeader\n * @slot footer cardFooter\n * @slot items ListItem*\n * @host Card|dialog\n */\n";
+        let src = "/**\n * @variant Tone info|danger\n * @flag 2x\n * @attr aria_label string\n * @slot header:\n */\n";
         let (component, codes) = parse(src);
-        assert_eq!(codes, ["invalid-name"; 7]);
+        assert_eq!(codes, ["invalid-name"; 4]);
         assert_eq!(component.variants.len(), 0);
         assert_eq!(component.flags.len(), 0);
         assert_eq!(component.attrs.len(), 0);
-        assert_eq!(component.slots.len(), 0);
-        assert_eq!(component.hosts.len(), 0);
+        assert!(component.place.is_none());
     }
 
     #[test]
     fn reports_a_name_declared_twice() {
-        let src = "/**\n * @variant size sm|lg\n * @attr size number\n * @slot size CardHeader\n * @flag size\n * @flag strong\n */\nsection[data-component=\"Card\"] {\n}\n";
+        let src = "/**\n * @variant size sm|lg\n * @attr size number\n * @flag size\n * @flag strong\n */\nsection[data-component=\"Card\"] {\n}\n";
         let mut diags = Vec::new();
         let component = parse_component("components/Card.css", src, &mut diags);
-        assert_eq!(diags.len(), 3);
+        assert_eq!(diags.len(), 2);
         assert_eq!(diags[0].code, "duplicate");
         assert_eq!(diags[0].line, 3);
         assert_eq!(diags[0].message, "@attr size number: size is already declared line 2");
@@ -953,16 +835,6 @@ mod tests {
         assert_eq!(component.variants.len(), 1);
         assert_eq!(component.attrs.len(), 0);
         assert_eq!(component.flags.len(), 1);
-    }
-
-    #[test]
-    fn reports_slots_with_content() {
-        let (component, codes) = parse("/**\n * @slot header CardHeader\n * @content\n */\n");
-        assert_eq!(codes, ["slots-and-content"]);
-        assert_eq!(component.slots.len(), 1);
-        let (component, codes) = parse("/**\n * @content\n * @slot header CardHeader\n */\n");
-        assert_eq!(codes, ["slots-and-content"]);
-        assert_eq!(component.content, Content::Any);
     }
 
     #[test]

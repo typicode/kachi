@@ -1,9 +1,8 @@
 /**
  * The content of the selected tab.
  *
- * @fixed role="tabpanel"
  * @content
  */
-div[data-component="TabPanel"] {
+div[role="tabpanel"][data-component="TabPanel"] {
   padding: var(--space-md) 0;
 }

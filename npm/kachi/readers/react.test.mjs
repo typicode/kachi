@@ -18,8 +18,17 @@ const component = (fields) => ({
   slots: [],
   content: "none",
   contentDoc: "",
-  hosts: [],
   ...fields,
+});
+
+// a slot of a component, filled by a part: a component nested in it
+const slot = (name, optional, multiple, part = {}) => ({
+  name,
+  optional,
+  multiple,
+  doc: "",
+  line: 1,
+  component: component({ name: "CardBody", element: "div", ...part }),
 });
 
 // what is written for these components, without the header of the file
@@ -109,9 +118,16 @@ test("writes a value as a custom property in the style", () => {
 });
 
 test("imports Key only when a slot takes several", () => {
-  const slot = (multiple) => ({ name: "body", optional: false, component: "CardBody", multiple, doc: "", line: 1 });
-  assert.match(react({ version: 1, tokens: [], components: [component({ slots: [slot(true)] })] }), /import type \{ Key, ReactElement \} from "react";/);
-  assert.doesNotMatch(react({ version: 1, tokens: [], components: [component({ slots: [slot(false)] })] }), /Key/);
+  const header = (multiple) => react({ version: 1, tokens: [], components: [component({ slots: [slot("body", false, multiple)] })] });
+  assert.match(header(true), /import type \{ Key, ReactElement \} from "react";/);
+  assert.doesNotMatch(header(false), /Key/);
+});
+
+test("imports what the parts use, however deep", () => {
+  const cell = slot("cells", false, true, { name: "TableCell", element: "td", content: "any" });
+  const row = slot("row", false, false, { name: "TableRow", element: "tr", slots: [cell] });
+  const out = react({ version: 1, tokens: [], components: [component({ slots: [row] })] });
+  assert.match(out, /import type \{ Key, ReactElement, ReactNode \} from "react";/);
 });
 
 test("refuses an event it does not know", () => {
@@ -126,11 +142,11 @@ test("refuses a prop React keeps for itself, where it is declared", () => {
   assert.throws(() => written(component({ flags: [flag] })), /components\/Card\.css:3: ref is a prop React keeps/);
 });
 
-test("writes a slot as the props of its component, rendered by the host", () => {
-  const slot = (name, optional, multiple) => ({ name, optional, component: "CardBody", multiple, doc: "", line: 1 });
+test("writes a slot as the props of its part, rendered by the host", () => {
+  // one part per slot in a design system: the same one four times here, to compare the four signs
   const out = written(component({ slots: [slot("one", false, false), slot("maybe", true, false), slot("some", false, true), slot("any", true, true)] }));
   assert.equal(
-    out,
+    out.slice(0, out.indexOf("export type CardBodyProps")),
     `/** An item of a list: give it a key when the list can change, so that React follows each item. */
 export type Keyed<T> = T & { key?: Key };
 
@@ -151,8 +167,20 @@ export function Card(props: CardProps): ReactElement {
     props.any?.map((item, index) => createElement(CardBody, { ...item, key: item.key ?? index })),
   );
 }
+
 `,
   );
+});
+
+test("writes a part after its host, and does not export its function", () => {
+  const cell = slot("cells", false, true, { name: "TableCell", element: "td", content: "any", description: "A cell." });
+  const row = slot("row", false, false, { name: "TableRow", element: "tr", slots: [cell] });
+  const out = written(component({ name: "Table", element: "table", slots: [row] }), component({ name: "Badge", element: "span" }));
+  // each host, then its parts, before the next component of the design system
+  assert.deepEqual(out.match(/^(export )?function \w+/gm), ["export function Table", "function TableRow", "function TableCell", "export function Badge"]);
+  // the props of a part are a type the view writes: exported
+  assert.match(out, /\n\/\*\* A cell\. \*\/\nexport type TableCellProps = \{\n  children: ReactNode;\n\};\n\nfunction TableCell\(props: TableCellProps\): ReactElement \{/);
+  assert.match(out, /\n    createElement\(TableRow, props\.row\),\n/);
 });
 
 test("writes the content as children", () => {
@@ -161,12 +189,6 @@ test("writes the content as children", () => {
   assert.match(any, /    \{ "data-component": "Card" \},\n    props\.children,\n/);
   assert.match(written(component({ content: "text" })), /  children: string;\n/);
   assert.doesNotMatch(written(component({})), /children/);
-});
-
-test("does not export the function of a component with hosts", () => {
-  const out = written(component({ name: "CardBody", element: "div", hosts: ["Card"], content: "any" }));
-  assert.match(out, /^export type CardBodyProps = \{/);
-  assert.match(out, /\n\nfunction CardBody\(props: CardBodyProps\): ReactElement \{/);
 });
 
 test("writes no parameter when nothing is read from the props", () => {

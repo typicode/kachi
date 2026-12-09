@@ -1,13 +1,12 @@
 /**
  * A radio button; the radios of one choice share a name.
  *
- * @fixed type="radio"
  * @attr value string
  * @attr name string
  * @attr checked boolean
  * @event change
  */
-input[data-component="Radio"] {
+input[type="radio"][data-component="Radio"] {
   /* eslint-disable-next-line css/use-baseline -- not in Chrome Android yet; elsewhere the browser's accent */
   accent-color: var(--color-accent);
 

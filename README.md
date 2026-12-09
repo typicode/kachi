@@ -18,22 +18,24 @@ span[data-component="Badge"] {
 }
 ```
 
-A slot is a named place for another component, which names its hosts in return:
+A part is a component nested in the rule of its host. Its comment names the place it fills:
 
 ```css
-/**
- * @slot header? CardHeader
- * @slot bodies CardBody+
- */
-section[data-component="Card"] { … }
-```
+section[data-component="Card"] {
+  border: 1px solid var(--color-border);
 
-```css
-/**
- * @host Card
- * @content
- */
-div[data-component="CardBody"] { … }
+  /**
+   * @slot header?
+   * @content text
+   */
+  & > h2[data-component="CardHeader"] { … }
+
+  /**
+   * @slot bodies+
+   * @content
+   */
+  & > div[data-component="CardBody"] { … }
+}
 ```
 
 Tokens are custom properties, each group saying which properties it is for:
@@ -82,32 +84,32 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - `@flag strong`: present or absent.
 - `@attr value string`, `@attr placeholder? string`, `@attr loading? lazy|eager`: the type is
   `string`, `number`, `boolean` or a set of values.
-- `@fixed type="checkbox"`: an attribute every instance has, written as in HTML; a view does not
-  choose it. No text after it.
 - `@value progress number`: a free value given to each instance, written on the element as the
   custom property `--progress`. `number` is the only type for now.
 - `@event click`: an event of its element a view can listen to, by its name in the DOM; any
   other is refused.
-- `@slot header CardHeader`, `@slot header? CardHeader` (can be left empty), `@slot bodies CardBody+`
-  (takes several). Rendered in the order of the lines.
-- `@content` (any content) or `@content text`. Not with `@slot`.
-- `@host Card`, `@host Card|Dialog`: only rendered by these components.
+- `@slot header`, in the comment of a part: the place it fills in its host. `@slot header?` (can be
+  left empty), `@slot bodies+` (one or more), `@slot items*` (any number). Rendered in the order of the parts.
+- `@content` (any content) or `@content text`. Not for a component with parts.
 
 ## Checks
 
 - The CSS is well formed: nothing left open, nothing that is neither a declaration nor a rule. One such error per file;
   when `tokens.css` cannot be read, it is the only error: nothing can be checked without the tokens.
 - A component's CSS is one rule, written `element[data-component="Name"]`, with the name of its
-  file. Only `@keyframes`, `@property` and `@font-face` go beside the rule.
+  file. An attribute before `data-component` is fixed: `input[type="checkbox"][data-component="Checkbox"]`.
+  Only `@keyframes`, `@property` and `@font-face` go beside the rule.
 - A rule nested in it is about the same element: `&[data-tone="info"]`, `&[data-strong]`,
-  `&:not([data-tone])`, `&:hover`, `&::before`, several separated by commas. No descendant, no class.
+  `&:not([data-tone])`, `&:hover`, `&::before`, several separated by commas. No class.
+- Or it is a part, written `& > element[data-component="Name"]`: a component like the others, checked as
+  one, with its doc comment right above it and parts of its own. Nothing else reaches another element.
 - The comment and the CSS agree: every value of a `@variant` and every `@flag` has a style
   (`@variant tone` is `data-tone`, `@flag fullWidth` is `data-full-width`), and every `data-*`
   styled is declared, with a value that exists. `&:not([data-tone])` needs `tone` to be optional.
-- A `@fixed` attribute is written once, is not also an `@attr`, and is no `data-*`: those are the
-  variants and the flags.
+- An attribute fixed in the selector is written once, is not also an `@attr`, and is no `data-*`:
+  those are the variants and the flags.
 - A `@value progress` is read by a `var(--progress)`, and its name is not a token's. `style` is kept
-  for the values: it is no `@attr`, and no `@fixed`.
+  for the values: it is no `@attr`, and no fixed attribute.
 - `tokens.css` holds `:root` with the tokens and `color-scheme`. Nothing else.
 - Every token has a `@for` comment above it, and is declared once.
 - `base.css` holds rules for `html` and `body`, with declarations only: the page. Anything else
@@ -119,10 +121,9 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - Every tag is known and complete, with nothing after it but ` - ` and its text; a typo gets a
   "did you mean".
 - A name is well formed (`tone`, `aria-label` for an attribute, `CardHeader` for a component) and
-  declared once per component.
-- A component takes slots or free content, not both, and writes `@host` and `@content` once at most.
-- A slot and a `@host` agree: the component in a slot names that host, and a host has a slot
-  for each component that names it.
+  declared once per component. A component's name is its own in the whole design system, a part's too.
+- A component takes parts or free content, not both, and writes `@content` once at most.
+- A part has a `@slot`, and only a part: the component of a file fills no place.
 
 ## JSON
 
@@ -138,13 +139,14 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
     "attrs": [{ "name": "id", "optional": true, "type": "string", "doc": "", "line": 5 }],
     "values": [{ "name": "progress", "property": "--progress", "optional": false, "type": "number", "doc": "", "line": 6 }],
     "events": [{ "name": "click", "doc": "", "line": 7 }],
-    "slots": [{ "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "doc": "", "line": 8 }],
-    "content": "none", "contentDoc": "", "hosts": []
+    "slots": [{ "name": "header", "optional": true, "multiple": false, "doc": "", "line": 12, "component": { "name": "CardHeader", "element": "h2", … } }],
+    "content": "none", "contentDoc": ""
   }]
 }
 ```
 
-`content` is `none`, `any` or `text`. `fixed` holds the `@fixed` lines, as `{ "name": "type", "value": "checkbox", "line": 4 }`.
+`content` is `none`, `any` or `text`. A slot holds its part in `component`, with the fields of any
+component and slots of its own. `fixed` holds the attributes written in the selector, as `{ "name": "type", "value": "checkbox" }`.
 
 ## CSS
 
@@ -206,8 +208,8 @@ export function Card(props: CardProps): ReactElement {
 }
 ```
 
-A slot takes the props of its component: the host renders it, and the function of a component
-with `@host` is not exported. A view imports the others and cannot write a component another way than the design system allows:
+A slot takes the props of its part: the host renders it, and the function of a part is not
+exported. A view imports the others and cannot write a component another way than the design system allows:
 
 ```tsx
 import { Card } from "./design";

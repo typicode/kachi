@@ -3,7 +3,6 @@ use serde::Serialize;
 use crate::base::check_base;
 use crate::component::{Component, parse_component};
 use crate::diag::Diag;
-use crate::slots::check_slots;
 use crate::sources::Sources;
 use crate::style::check_styles;
 use crate::tokens::{Token, check_tokens, parse_tokens};
@@ -18,6 +17,45 @@ pub struct Model {
     pub tokens: Vec<Token>,
     // sorted by file name
     pub components: Vec<Component>,
+}
+
+// the comment, the CSS and the tokens of a component are compared, then those of its parts
+fn check_component(component: &Component, tokens: &[Token], diags: &mut Vec<Diag>) {
+    check_styles(component, diags);
+    check_vars(component, tokens, diags);
+    check_values(component, tokens, diags);
+    for slot in &component.slots {
+        check_component(&slot.component, tokens, diags);
+    }
+}
+
+// a component and its parts, however deep, each with the line that names it
+fn list_components<'a>(component: &'a Component, line: usize, list: &mut Vec<(&'a Component, usize)>) {
+    list.push((component, line));
+    for slot in &component.slots {
+        list_components(&slot.component, slot.place.line, list);
+    }
+}
+
+// a name is one component's in the whole design system, a part's too
+fn check_names(components: &[Component], diags: &mut Vec<Diag>) {
+    let mut list = Vec::new();
+    for component in components {
+        // the component of a file is named by the file itself
+        list_components(component, 1, &mut list);
+    }
+    for (index, (component, line)) in list.iter().enumerate() {
+        // the same name earlier in the list
+        if let Some((first, _)) = list[..index].iter().find(|(other, _)| other.name == component.name) {
+            diags.push(Diag::new(
+                &component.file,
+                *line,
+                "duplicate",
+                &format!("{}: already the name of a component, in {}", component.name, first.file),
+                "rename one of them: a name is one component's in the whole design system, a part's too",
+            ));
+        }
+    }
 }
 
 // the errors found on the way are added to diags
@@ -41,16 +79,14 @@ pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
     for file in &sources.components {
         let before = diags.len();
         let component = parse_component(&file.file, &file.source, diags);
-        // the comment, the CSS and the tokens are compared when the file is read without error
+        // checked when the file is read without error
         if diags.len() == before {
-            check_styles(&component, diags);
-            check_vars(&component, &tokens, diags);
-            check_values(&component, &tokens, diags);
+            check_component(&component, &tokens, diags);
         }
         components.push(component);
     }
     // what links several components is checked once they are all read
-    check_slots(&components, diags);
+    check_names(&components, diags);
     Model {
         version: 1,
         tokens,
@@ -84,9 +120,8 @@ mod tests {
         let sources = sources(&[
             (
                 "components/Card.css",
-                "/**\n * A card.\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n * @slot header? CardHeader\n */\nsection[data-component=\"Card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"], &[data-strong] { gap: 0; }\n}\n",
+                "/**\n * A card.\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n */\nsection[data-component=\"Card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"], &[data-strong] { gap: 0; }\n\n  /**\n   * @slot header? - The title.\n   * @content text\n   */\n  & > h2[data-component=\"CardHeader\"] {\n  }\n}\n",
             ),
-            ("components/CardHeader.css", "/**\n * @host Card\n * @content text\n */\nh2[data-component=\"CardHeader\"] {\n}\n"),
         ]);
         let mut diags = Vec::new();
         let model = build_model(&sources, &mut diags);
@@ -113,27 +148,32 @@ mod tests {
                         "values": [],
                         "events": [],
                         "slots": [
-                            { "name": "header", "optional": true, "component": "CardHeader", "multiple": false, "doc": "", "line": 6 }
+                            {
+                                "name": "header",
+                                "optional": true,
+                                "multiple": false,
+                                "doc": "The title.",
+                                "line": 11,
+                                // the part, as any component: in the file of its host
+                                "component": {
+                                    "name": "CardHeader",
+                                    "file": "components/Card.css",
+                                    "element": "h2",
+                                    "fixed": [],
+                                    "description": "",
+                                    "variants": [],
+                                    "flags": [],
+                                    "attrs": [],
+                                    "values": [],
+                                    "events": [],
+                                    "slots": [],
+                                    "content": "text",
+                                    "contentDoc": ""
+                                }
+                            }
                         ],
                         "content": "none",
-                        "contentDoc": "",
-                        "hosts": []
-                    },
-                    {
-                        "name": "CardHeader",
-                        "file": "components/CardHeader.css",
-                        "element": "h2",
-                        "fixed": [],
-                        "description": "",
-                        "variants": [],
-                        "flags": [],
-                        "attrs": [],
-                        "values": [],
-                        "events": [],
-                        "slots": [],
-                        "content": "text",
-                        "contentDoc": "",
-                        "hosts": ["Card"]
+                        "contentDoc": ""
                     }
                 ]
             })
@@ -144,13 +184,38 @@ mod tests {
     fn collects_the_errors_of_tokens_and_components() {
         let mut sources = sources(&[
             ("components/Badge.css", "/**\n * @flag\n */\nspan[data-component=\"Badge\"] {\n}\n"),
-            ("components/Card.css", "/**\n * @slot header CardHeader\n */\nsection[data-component=\"Card\"] {\n}\n"),
+            // a part with the name of another component
+            ("components/Card.css", "section[data-component=\"Card\"] {\n  /** @slot badge */\n  & > span[data-component=\"Badge\"] {\n  }\n}\n"),
         ]);
         sources.tokens = ":root {\n  --space-sm: 8px;\n}\n".to_string();
         let mut diags = Vec::new();
         build_model(&sources, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
-        assert_eq!(codes, ["token-without-for", "tag-syntax", "unknown-component"]);
+        assert_eq!(codes, ["token-without-for", "tag-syntax", "duplicate"]);
+        assert_eq!((diags[2].file.as_str(), diags[2].line), ("components/Card.css", 2));
+        assert_eq!(diags[2].message, "Badge: already the name of a component, in components/Badge.css");
+    }
+
+    #[test]
+    fn checks_the_parts_of_a_component() {
+        let codes = |part: &str| {
+            let source = format!("section[data-component=\"Card\"] {{\n{part}\n}}\n");
+            let mut diags = Vec::new();
+            build_model(&sources(&[("components/Card.css", &source)]), &mut diags);
+            diags.iter().map(|diag| (diag.code, diag.line)).collect::<Vec<_>>()
+        };
+        // a part, with its place and the given tags above it
+        let part = |tags: &str, body: &str| {
+            codes(&format!("  /**\n   * @slot header\n{tags}   */\n  & > h2[data-component=\"CardHeader\"] {{\n{body}  }}"))
+        };
+        assert_eq!(part("   * @flag strong\n", "    &[data-strong] { gap: var(--space-sm); }\n"), []);
+        // a flag without a style, a token that does not exist, a token in a property it is not for
+        assert_eq!(part("   * @flag strong\n", ""), [("unstyled", 4)]);
+        assert_eq!(part("", "    gap: var(--space-md);\n"), [("unknown-token", 6)]);
+        assert_eq!(part("", "    color: var(--space-sm);\n"), [("token-not-for", 6)]);
+        // however deep
+        let title = "    /** @slot title */\n    & > span[data-component=\"CardTitle\"] {\n      &[data-strong] { gap: 0; }\n    }\n";
+        assert_eq!(part("", title), [("undeclared-style", 8)]);
     }
 
     #[test]

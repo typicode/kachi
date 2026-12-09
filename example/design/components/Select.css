@@ -7,8 +7,6 @@
  *
  * @event change
  *
- * @slot options SelectOption+
- *
  * @example
  *   <select data-component="Select" value="normal">
  *     <option data-component="SelectOption" value="low">Low</option>
@@ -24,5 +22,17 @@ select[data-component="Select"] {
 
   &:focus-visible {
     outline: 2px solid var(--color-focus);
+  }
+
+  /**
+   * One option of a Select.
+   *
+   * @slot options+
+   *
+   * @attr value string
+   *
+   * @content text
+   */
+  & > option[data-component="SelectOption"] {
   }
 }

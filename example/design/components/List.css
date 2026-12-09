@@ -1,8 +1,6 @@
 /**
  * A list of items, one below the other.
  *
- * @slot items? ListItem+
- *
  * @example
  *   <ul data-component="List">
  *     <li data-component="ListItem">billing</li>
@@ -14,4 +12,14 @@ ul[data-component="List"] {
   padding-inline-start: var(--space-lg);
   display: grid;
   gap: var(--space-xs);
+
+  /**
+   * One item of a list.
+   *
+   * @slot items*
+   *
+   * @content
+   */
+  & > li[data-component="ListItem"] {
+  }
 }

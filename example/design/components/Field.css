@@ -1,9 +1,6 @@
 /**
  * A form field: its label, around the control, and its error.
  *
- * @slot label FieldLabel
- * @slot error? FieldError
- *
  * @example
  *   <div data-component="Field">
  *     <label data-component="FieldLabel">Message <textarea data-component="TextArea" value="" aria-describedby="message-error" aria-invalid></textarea></label>
@@ -16,5 +13,41 @@ div[data-component="Field"] {
 
   &:has(:user-invalid) {
     color: var(--color-danger);
+  }
+
+  /**
+   * A field's label, with its control inside: the label names the control, without an id.
+   *
+   * @slot label
+   *
+   * @flag inline - The control beside the text (a checkbox), not below it.
+   *
+   * @content
+   */
+  & > label[data-component="FieldLabel"] {
+    display: grid;
+    gap: var(--space-xs);
+    font-weight: var(--font-weight-strong);
+
+    &[data-inline] {
+      display: flex;
+      align-items: center;
+      font-weight: normal;
+    }
+  }
+
+  /**
+   * The error message of a field, linked to its control by aria-describedby.
+   *
+   * @slot error?
+   *
+   * @attr id string
+   *
+   * @content
+   */
+  & > p[data-component="FieldError"] {
+    margin: 0;
+    color: var(--color-danger);
+    font-size: var(--font-size-sm);
   }
 }
