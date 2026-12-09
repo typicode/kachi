@@ -149,10 +149,15 @@ pub fn check_styles(component: &Component, diags: &mut Vec<Diag>) {
     // an attribute fixed in the selector is on every instance: it cannot also be given
     for attr in &component.attrs {
         if let Some(fixed) = component.fixed.iter().find(|fixed| fixed.name == attr.name) {
+            // as the selector writes it: [type="checkbox"], or [multiple]
+            let written = match &fixed.value {
+                Some(value) => format!("[{}=\"{value}\"]", fixed.name),
+                None => format!("[{}]", fixed.name),
+            };
             error(
                 attr.line,
                 "fixed-attr",
-                format!("@attr {}: fixed in the selector, [{}=\"{}\"]", attr.name, fixed.name, fixed.value),
+                format!("@attr {}: fixed in the selector, {written}", attr.name),
                 "remove the line, or take the attribute out of the selector; another value is another component".to_string(),
             );
         }
@@ -229,5 +234,7 @@ mod tests {
         let selector = "input[type=\"checkbox\"][data-component=\"Card\"]";
         assert_eq!(check_rule(selector, " * @attr type string", ""), ["fixed-attr"]);
         assert_eq!(check_rule(selector, " * @attr name string", "").len(), 0);
+        // fixed with no value
+        assert_eq!(check_rule("select[multiple][data-component=\"Card\"]", " * @attr multiple boolean", ""), ["fixed-attr"]);
     }
 }

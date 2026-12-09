@@ -72,6 +72,9 @@ const reactName = (name) => REACT_NAMES[name] ?? name;
 // an HTML attribute as a key of the object given to React: for -> htmlFor, aria-label -> "aria-label"
 const attribute = (name) => key(reactName(name));
 
+// React's type for an attribute of the component's element: ComponentProps<"input">["readOnly"]
+const reactType = (component, name) => `ComponentProps<"${component.element}">[${JSON.stringify(reactName(name))}]`;
+
 // a prop as the function reads it: props.tone, props["aria-label"]
 const read = (name) => (key(name) === name ? `props.${name}` : `props[${JSON.stringify(name)}]`);
 
@@ -121,14 +124,17 @@ function componentType(component) {
 function componentFunction(component) {
   // what the element carries: its name, what the selector fixes, then what the view chose
   const attributes = [`"data-component": ${JSON.stringify(component.name)}`];
-  for (const fixed of component.fixed) attributes.push(`${attribute(fixed.name)}: ${JSON.stringify(fixed.value)}`);
+  for (const fixed of component.fixed) {
+    // select[multiple]: no value is true for React; satisfies has tsc refuse an attribute that is not boolean, img[alt]
+    const value = fixed.value === null ? `true satisfies ${reactType(component, fixed.name)}` : JSON.stringify(fixed.value);
+    attributes.push(`${attribute(fixed.name)}: ${value}`);
+  }
   for (const variant of component.variants) attributes.push(`${JSON.stringify(variant.attribute)}: ${read(variant.name)}`);
   // a flag is an attribute with no value, or no attribute: React leaves out what is undefined
   for (const flag of component.flags) attributes.push(`${JSON.stringify(flag.attribute)}: ${read(flag.name)} ? "" : undefined`);
   // satisfies: tsc refuses a declared type that React's type for this attribute of the element does not take
   for (const attr of component.attrs) {
-    const expected = `ComponentProps<"${component.element}">[${JSON.stringify(reactName(attr.name))}]`;
-    attributes.push(`${attribute(attr.name)}: ${read(attr.name)} satisfies ${expected}`);
+    attributes.push(`${attribute(attr.name)}: ${read(attr.name)} satisfies ${reactType(component, attr.name)}`);
   }
   for (const event of component.events) attributes.push(`${handler(event)}: ${read(handler(event))}`);
   // a value is a custom property on the element; React's types do not know custom properties
@@ -170,7 +176,8 @@ export function react(model) {
   // a slot that takes several is the only place a key is given
   const keyed = some((component) => component.slots.some((slot) => slot.multiple));
   const types = [
-    some((component) => component.events.length > 0 || component.attrs.length > 0) && "ComponentProps",
+    some((component) => component.events.length > 0 || component.attrs.length > 0 || component.fixed.some((fixed) => fixed.value === null)) &&
+      "ComponentProps",
     some((component) => component.values.length > 0) && "CSSProperties",
     keyed && "Key",
     "ReactElement",

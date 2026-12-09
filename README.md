@@ -97,7 +97,8 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - The CSS is well formed: nothing left open, nothing that is neither a declaration nor a rule. One such error per file;
   when `tokens.css` cannot be read, it is the only error: nothing can be checked without the tokens.
 - A component's CSS is one rule, written `element[data-component="Name"]`, with the name of its
-  file. An attribute before `data-component` is fixed: `input[type="checkbox"][data-component="Checkbox"]`.
+  file. An attribute before `data-component` is fixed: `input[type="checkbox"][data-component="Checkbox"]`,
+  or with no value, `select[multiple][data-component="MultiSelect"]`.
   Only `@keyframes`, `@property` and `@font-face` go beside the rule.
 - A rule nested in it is about the same element: `&[data-tone="info"]`, `&[data-strong]`,
   `&:not([data-tone])`, `&:hover`, `&::before`, several separated by commas. No class.
@@ -146,7 +147,7 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 ```
 
 `content` is `none`, `any` or `text`. A slot holds its part in `component`, with the fields of any
-component and slots of its own. `fixed` holds the attributes written in the selector, as `{ "name": "type", "value": "checkbox" }`.
+component and slots of its own. `fixed` holds the attributes written in the selector, as `{ "name": "type", "value": "checkbox" }`; `value` is `null` for an attribute with no value.
 
 ## CSS
 
@@ -232,6 +233,7 @@ the common events, and refuses one it has no name for. A
 `@value progress number` is a `progress` prop, written as `style={{ "--progress": 40 }}`.
 An `@attr` is written with `satisfies`: tsc refuses `design.ts` when React does not take its type for
 this attribute of the element (`@attr href number`, or `@attr href string` on a `div`).
+A fixed attribute with no value is written `multiple: true`, with `satisfies` too: tsc refuses one that is not boolean (`img[alt]`).
 A prop named `key` or `ref` is refused: React keeps them for itself.
 
 ## Vite
