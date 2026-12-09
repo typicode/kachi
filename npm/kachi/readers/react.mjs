@@ -1,6 +1,6 @@
 // Reads the JSON of `kachi json` and writes the design system as React components, in
-// TypeScript: a props type per component, and the function that renders it. A part has a
-// props type and no function: its host renders it.
+// TypeScript: a props type per component, and the function that renders it. A part has
+// neither: its props are written in the type of its host, and its host renders it.
 //
 //   kachi json design | node readers/react.mjs > design.ts
 
@@ -23,20 +23,19 @@ const attrType = (type) => (["string", "number", "boolean"].includes(type) ? typ
 const docComment = (doc, indent = "") => (doc === "" ? "" : `${indent}/** ${doc.replaceAll("*/", "*\\/")} */\n`);
 
 // a field of a props type, with its text as a doc comment above it
-function field(name, optional, type, doc) {
-  return `${docComment(doc, "  ")}  ${key(name)}${optional ? "?" : ""}: ${type};\n`;
+function field(name, optional, type, doc, indent) {
+  return `${docComment(doc, indent)}${indent}${key(name)}${optional ? "?" : ""}: ${type};\n`;
 }
 
 // A slot takes the props of its part, not an element: the host writes the element, so nothing
-// else can go there.
-function slotField(slot) {
+// else can go there. The part has no name: its props are written here, in the type of its host.
+function slotField(slot, indent) {
+  const props = propsType(slot.component, indent, true);
+  // several: an array, each with a key if the view has one; a .map of the view's data fills it, so it
+  // can be empty even when the design system asks for one at least
+  const type = slot.multiple ? `readonly Keyed<${props}>[]` : props;
   // what the part's comment says of it is what the slot is for
-  const doc = slot.component.description;
-  if (!slot.multiple) return field(slot.name, slot.optional, `${slot.component.name}Props`, doc);
-  // several: an array, each with a key if the view has one; when the slot is required, one at least
-  const props = `Keyed<${slot.component.name}Props>`;
-  const type = slot.optional ? `readonly ${props}[]` : `readonly [${props}, ...${props}[]]`;
-  return field(slot.name, slot.optional, type, doc);
+  return field(slot.name, slot.optional, type, slot.component.description, indent);
 }
 
 // the HTML attributes React spells its own way
@@ -51,23 +50,6 @@ const REACT_NAMES = {
   popovertargetaction: "popoverTargetAction", readonly: "readOnly", referrerpolicy: "referrerPolicy", rowspan: "rowSpan",
   spellcheck: "spellCheck", srclang: "srcLang", srcset: "srcSet", tabindex: "tabIndex", usemap: "useMap",
 };
-
-// the events this reader can write, as React names their handlers: kachi itself keeps no list
-const REACT_EVENTS = {
-  click: "onClick", dblclick: "onDoubleClick", contextmenu: "onContextMenu", mousedown: "onMouseDown", mouseup: "onMouseUp", mouseenter: "onMouseEnter", mouseleave: "onMouseLeave", mousemove: "onMouseMove",
-  pointerdown: "onPointerDown", pointerup: "onPointerUp", pointermove: "onPointerMove", pointerenter: "onPointerEnter", pointerleave: "onPointerLeave", pointercancel: "onPointerCancel",
-  keydown: "onKeyDown", keyup: "onKeyUp", focus: "onFocus", blur: "onBlur",
-  change: "onChange", input: "onInput", beforeinput: "onBeforeInput", submit: "onSubmit", reset: "onReset", invalid: "onInvalid", select: "onSelect",
-  copy: "onCopy", cut: "onCut", paste: "onPaste", scroll: "onScroll", wheel: "onWheel", load: "onLoad", error: "onError",
-  toggle: "onToggle", close: "onClose", cancel: "onCancel", animationend: "onAnimationEnd", transitionend: "onTransitionEnd",
-};
-
-// the handler of an event: click -> onClick
-function handler(event) {
-  const name = REACT_EVENTS[event.name];
-  if (name === undefined) throw new Error(`this reader does not know the event ${event.name}`);
-  return name;
-}
 
 // an HTML attribute as React names it: for -> htmlFor
 const reactName = (name) => REACT_NAMES[name] ?? name;
@@ -98,6 +80,19 @@ function slotChild(slot, from, depth, indent) {
   return slot.optional ? `${prop} && ${part}` : part;
 }
 
+// What every component takes without declaring it: the handlers of its element. The type picks them
+// from React's props for the element; the function picks them from the props a view gave.
+const HANDLERS = [
+  "/** What an element can listen to, as React names it: onClick, onChange. Every component takes the handlers of its element. */",
+  "export type Handlers<E extends keyof JSX.IntrinsicElements> = Pick<ComponentProps<E>, Extract<keyof ComponentProps<E>, `on${string}`>>;",
+  "",
+  "// the handlers among the props a view gave: on and a capital, a name no prop of the design system has",
+  "function handlers(props: object): object {",
+  "  return Object.fromEntries(Object.entries(props).filter(([name]) => /^on[A-Z]/.test(name)));",
+  "}",
+  "",
+].join("\n");
+
 // key and ref are React's own: React takes key out of the props, and gives ref to the element as a reference
 const REACT_PROPS = ["key", "ref"];
 
@@ -106,26 +101,43 @@ function checkProp(component, prop) {
   if (REACT_PROPS.includes(prop.name)) {
     throw new Error(`${component.file}:${prop.line}: ${prop.name} is a prop React keeps for itself; rename it`);
   }
+  // onClick, onTop: the function would give it to the element as a handler
+  if (/^on[A-Z]/.test(prop.name)) {
+    throw new Error(`${component.file}:${prop.line}: ${prop.name} is named as React names a handler (on and a capital); rename it`);
+  }
+}
+
+// Handlers<"h2"> & { … }: the props of a component, or of a part: the handlers of its element, then its own
+// indent: the indentation of the line the type starts on; short: a part with one prop fits on a line
+function propsType(component, indent, short) {
+  const { variants, flags, attrs, values, slots } = component;
+  for (const prop of [...variants, ...flags, ...attrs, ...values, ...slots]) checkProp(component, prop);
+  const inner = `${indent}  `;
+  // [name, optional, type, doc]
+  const props = [];
+  for (const variant of variants) props.push([variant.name, variant.optional, union(variant.values), variant.doc]);
+  // a flag is there or not: never required
+  for (const flag of flags) props.push([flag.name, true, "boolean", flag.doc]);
+  for (const attr of attrs) props.push([attr.name, attr.optional, attrType(attr.type), attr.doc]);
+  for (const value of values) props.push([value.name, value.optional, value.type, value.doc]);
+  if (component.content === "any") props.push(["children", false, "ReactNode", component.contentDoc]);
+  if (component.content === "text") props.push(["children", false, "string", component.contentDoc]);
+  const handlers = `Handlers<${JSON.stringify(component.element)}>`;
+  // nothing of its own: only what its element can listen to
+  if (props.length === 0 && slots.length === 0) return handlers;
+  if (short && slots.length === 0) {
+    const [name, optional, type, doc] = props[0];
+    // Handlers<"h2"> & { children: string }
+    if (props.length === 1 && doc === "") return `${handlers} & { ${key(name)}${optional ? "?" : ""}: ${type} }`;
+  }
+  let fields = props.map((prop) => field(...prop, inner)).join("");
+  // a slot is written after the props, with the props of its part
+  for (const slot of slots) fields += slotField(slot, inner);
+  return `${handlers} & {\n${fields}${indent}}`;
 }
 
 function componentType(component) {
-  const { variants, flags, attrs, values, slots } = component;
-  for (const prop of [...variants, ...flags, ...attrs, ...values, ...slots]) checkProp(component, prop);
-  let fields = "";
-  for (const variant of component.variants) fields += field(variant.name, variant.optional, union(variant.values), variant.doc);
-  // a flag is there or not: never required
-  for (const flag of component.flags) fields += field(flag.name, true, "boolean", flag.doc);
-  for (const attr of component.attrs) fields += field(attr.name, attr.optional, attrType(attr.type), attr.doc);
-  for (const value of component.values) fields += field(value.name, value.optional, value.type, value.doc);
-  // a handler is typed as React types it for the element: the event of a button's click
-  for (const event of component.events) {
-    const name = handler(event);
-    fields += field(name, true, `ComponentProps<"${component.element}">["${name}"]`, event.doc);
-  }
-  for (const slot of component.slots) fields += slotField(slot);
-  if (component.content === "any") fields += field("children", false, "ReactNode", component.contentDoc);
-  if (component.content === "text") fields += field("children", false, "string", component.contentDoc);
-  return `${docComment(component.description)}export type ${component.name}Props = {\n${fields}};\n`;
+  return `${docComment(component.description)}export type ${component.name}Props = ${propsType(component, "", false)};\n`;
 }
 
 // createElement(…) for a component, or for a part of one
@@ -133,8 +145,8 @@ function componentType(component) {
 // part: nothing for a component; for a part, its slot, and its key when it is one of several
 // indent: the indentation of the line the call starts on
 function element(component, from, part, depth, indent) {
-  // what the element carries: its name, or its slot for a part; what the selector fixes; then what the view chose
-  const attributes = [part ? `"data-slot": ${JSON.stringify(part.slot)}` : `"data-component": ${JSON.stringify(component.name)}`];
+  // what the element carries: the handlers the view gave; its name, or its slot for a part; what the selector fixes; then what the view chose
+  const attributes = [`...handlers(${from})`, part ? `"data-slot": ${JSON.stringify(part.slot)}` : `"data-component": ${JSON.stringify(component.name)}`];
   if (part?.key) attributes.push(`key: ${part.key}`);
   for (const fixed of component.fixed) {
     // select[multiple]: no value is true for React; satisfies has tsc refuse an attribute that is not boolean, img[alt]
@@ -148,7 +160,6 @@ function element(component, from, part, depth, indent) {
   for (const attr of component.attrs) {
     attributes.push(`${attribute(attr.name)}: ${read(from, attr.name)} satisfies ${reactType(component, attr.name)}`);
   }
-  for (const event of component.events) attributes.push(`${handler(event)}: ${read(from, handler(event))}`);
   // a value is a custom property on the element; React's types do not know custom properties
   if (component.values.length > 0) {
     const properties = component.values.map((value) => `${JSON.stringify(value.property)}: ${read(from, value.name)}`);
@@ -165,25 +176,14 @@ function element(component, from, part, depth, indent) {
   return `createElement(\n${args.map((arg) => `${indent}  ${arg},\n`).join("")}${indent})`;
 }
 
-// is anything read from the props of a component? its own, or those of a part it writes
-function readsProps(component) {
-  const { variants, flags, attrs, events, values, slots } = component;
-  const own = variants.length + flags.length + attrs.length + events.length + values.length > 0 || component.content !== "none";
-  // a slot that can be left empty or takes several is read to know it; one part, when the part reads
-  return own || slots.some((slot) => slot.optional || slot.multiple || readsProps(slot.component));
-}
-
 function componentFunction(component) {
-  // a parameter nothing reads is an error under noUnusedParameters
-  const params = readsProps(component) ? `props: ${component.name}Props` : "";
   const head = `${docComment(component.description)}export function`;
-  return `${head} ${component.name}(${params}): ReactElement {\n  return ${element(component, "props", undefined, 0, "  ")};\n}\n`;
+  return `${head} ${component.name}(props: ${component.name}Props): ReactElement {\n  return ${element(component, "props", undefined, 0, "  ")};\n}\n`;
 }
 
-// a component, then its parts and theirs: the props type of a part is written after its host
-// part: true for a part, which has no function of its own
-function withParts(component, part = false) {
-  return [{ ...component, part }, ...component.slots.flatMap((slot) => withParts(slot.component, true))];
+// a component, then its parts and theirs: what the file imports depends on all of them
+function withParts(component) {
+  return [component, ...component.slots.flatMap((slot) => withParts(slot.component))];
 }
 
 // the whole design.ts, from the model kachi wrote
@@ -199,17 +199,18 @@ export function react(model) {
   // a slot that takes several is the only place a key is given
   const keyed = some((component) => component.slots.some((slot) => slot.multiple));
   const types = [
-    some((component) => component.events.length > 0 || component.attrs.length > 0 || component.fixed.some((fixed) => fixed.value === null)) &&
-      "ComponentProps",
+    "ComponentProps",
     some((component) => component.values.length > 0) && "CSSProperties",
+    "JSX",
     keyed && "Key",
     "ReactElement",
     some((component) => component.content === "any") && "ReactNode",
   ].filter(Boolean);
   let imports = `import { createElement } from "react";\nimport type { ${types.join(", ")} } from "react";\n`;
+  imports += `\n${HANDLERS}`;
   if (keyed) imports += `\n/** An item of a list: give it a key when the list can change, so that React follows each item. */\nexport type Keyed<T> = T & { key?: Key };\n`;
-  // a part is written by its host: it has a props type, which the view writes, and no function
-  const components = all.map((component) => (component.part ? componentType(component) : `${componentType(component)}\n${componentFunction(component)}`));
+  // a part is written in its host: in its props type, and in its function
+  const components = model.components.map((component) => `${componentType(component)}\n${componentFunction(component)}`);
   return [header + imports, ...components].join("\n");
 }
 

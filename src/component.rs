@@ -7,8 +7,8 @@ use crate::rule::read_rules;
 use crate::suggest::did_you_mean;
 
 // the tags a doc comment can use
-const TAGS: [&str; 8] = [
-    "@variant", "@flag", "@attr", "@value", "@event", "@slot", "@content", "@example",
+const TAGS: [&str; 7] = [
+    "@variant", "@flag", "@attr", "@value", "@slot", "@content", "@example",
 ];
 
 // a name as CSS and HTML write it, after a prefix: fullWidth -> data-full-width
@@ -82,15 +82,6 @@ pub struct Value {
     pub line: usize,
 }
 
-// an event of its element that a view can listen to: @event click
-#[derive(Debug, Serialize)]
-pub struct Event {
-    // its name in the DOM: click, keydown
-    pub name: String,
-    pub doc: String,
-    pub line: usize,
-}
-
 // the place of a part in its host: & > h2[data-slot="header"]
 #[derive(Debug, Serialize)]
 pub struct Place {
@@ -148,7 +139,8 @@ pub struct Var {
 // what kachi understood of a component's file
 #[derive(Serialize)]
 pub struct Component {
-    // Badge; a part is named after its host and its place: CardHeader for header in Card
+    // Badge; a part has no name, only the slot it fills: nothing is written in the JSON
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
     // how the errors call it: Badge, and for a part what the file writes, header of Card; not in the JSON
     #[serde(skip)]
@@ -165,7 +157,6 @@ pub struct Component {
     pub flags: Vec<Flag>,
     pub attrs: Vec<Attr>,
     pub values: Vec<Value>,
-    pub events: Vec<Event>,
     // its parts, in the order they are written in its rule: the order they are rendered
     pub slots: Vec<Slot>,
     pub content: Content,
@@ -211,7 +202,6 @@ impl Component {
             flags: Vec::new(),
             attrs: Vec::new(),
             values: Vec::new(),
-            events: Vec::new(),
             slots: Vec::new(),
             content: Content::None,
             content_doc: String::new(),
@@ -232,15 +222,6 @@ fn split_optional(name: &str) -> (&str, bool) {
     match name.strip_suffix('?') {
         Some(name) => (name, true),
         None => (name, false),
-    }
-}
-
-// Card, header -> CardHeader: the name of a part, for what needs one (a reader's types, the errors)
-pub fn part_name(host: &str, place: &str) -> String {
-    let mut letters = place.chars();
-    match letters.next() {
-        Some(first) => format!("{host}{}{}", first.to_ascii_uppercase(), letters.as_str()),
-        None => host.to_string(),
     }
 }
 
@@ -303,7 +284,6 @@ fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
             "not a name and its values",
             "write @variant tone info|danger (the values separated by |; @variant size? sm|lg: optional)",
         ),
-        "@flag" => ("no name", "write @flag strong"),
         "@attr" => (
             "not a name and its type",
             "write @attr value string (@attr placeholder? string: optional)",
@@ -312,8 +292,8 @@ fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
             "not a name and the type number",
             "write @value progress number (@value progress? number: optional); number is the only type for now",
         ),
-        // the last tag with a syntax of its own: @event
-        _ => ("no name", "write @event click"),
+        // the last tag with a syntax of its own: @flag
+        _ => ("no name", "write @flag strong"),
     };
     doc_error(file, doc, "tag-syntax", problem, fix)
 }
@@ -497,37 +477,6 @@ fn read_tag(
                 property: hyphenated("--", name),
                 optional,
                 kind: "number".to_string(),
-                doc: text,
-                line: doc.line,
-            });
-        }
-        Some("@event") => {
-            let Some(name) = words.next() else {
-                return Err(syntax_error(file, doc, "@event"));
-            };
-            let text = read_doc(file, doc, words.next(), words)?;
-            // kachi keeps no list of the events that exist: a reader knows the ones it can write
-            if name.is_empty() || !name.chars().all(|letter| letter.is_ascii_lowercase()) {
-                return Err(doc_error(
-                    file,
-                    doc,
-                    "invalid-name",
-                    &format!("\"{name}\" is not an event's name"),
-                    "an event is named as the DOM names it, in lowercase letters: click, keydown",
-                ));
-            }
-            // events have names of their own: a variant can be called change too
-            if let Some(event) = component.events.iter().find(|event| event.name == name) {
-                return Err(doc_error(
-                    file,
-                    doc,
-                    "duplicate",
-                    &format!("{name} is already declared line {}", event.line),
-                    "remove one of the two lines",
-                ));
-            }
-            component.events.push(Event {
-                name: name.to_string(),
                 doc: text,
                 line: doc.line,
             });
@@ -810,13 +759,6 @@ mod tests {
     }
 
     #[test]
-    fn names_a_part_after_its_host_and_its_slot() {
-        assert_eq!(part_name("Card", "header"), "CardHeader");
-        assert_eq!(part_name("CardHead", "row"), "CardHeadRow");
-        assert_eq!(part_name("List", "listItems"), "ListListItems");
-    }
-
-    #[test]
     fn reports_content_written_twice() {
         let mut diags = Vec::new();
         let src = "/**\n * @content\n * @content text\n */\nh2[data-component=\"CardHeader\"] {\n}\n";
@@ -905,30 +847,6 @@ mod tests {
         assert!(!component.values[0].optional);
         assert_eq!(component.values[1].property, "--max-width");
         assert!(component.values[1].optional);
-    }
-
-    #[test]
-    fn reads_events() {
-        let (component, codes) = parse("/**\n * @event click - When pressed.\n * @event keydown\n */\n");
-        assert_eq!(codes.len(), 0);
-        assert_eq!(component.events.len(), 2);
-        assert_eq!(component.events[0].name, "click");
-        assert_eq!(component.events[0].doc, "When pressed.");
-        assert_eq!(component.events[1].line, 3);
-    }
-
-    #[test]
-    fn refuses_an_event_badly_named_or_declared_twice() {
-        let src = "/**\n * @event\n * @event onClick\n * @event key-down\n * @event click\n * @event click\n * @variant click a|b\n */\nsection[data-component=\"Card\"] {\n  &[data-click=\"a\"], &[data-click=\"b\"] { gap: 0; }\n}\n";
-        let mut diags = Vec::new();
-        let component = parse_component("components/Card.css", src, &mut diags);
-        let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
-        assert_eq!(codes, ["tag-syntax", "invalid-name", "invalid-name", "duplicate"]);
-        assert_eq!(diags[1].message, "@event onClick: \"onClick\" is not an event's name");
-        assert_eq!(diags[3].message, "@event click: click is already declared line 5");
-        // a variant with the name of an event is not a duplicate
-        assert_eq!(component.events.len(), 1);
-        assert_eq!(component.variants.len(), 1);
     }
 
     #[test]

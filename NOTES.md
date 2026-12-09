@@ -55,7 +55,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - `unknown-tag` : tag inconnu dans un commentaire de doc (`@varient`) ; propose le plus proche à 2 lettres près.
 - `tag-syntax` : une ligne de tag que kachi ne sait pas lire. Incomplète (`@variant tone`, `@flag`, `@slot` sans nom) ; une valeur vide ou écrite deux fois (`info||danger`) ; un type d'`@attr` inconnu, `@value` avec un autre type que `number`, `@attr style` ; du texte après la déclaration sans ` - ` (`@variant tone info | danger`, `@flag strong Draws the eye.`), ou un ` - ` sans texte.
 - `invalid-name` : nom mal formé (aussi pour le nom dans le sélecteur). Variant, flag, slot : minuscule puis lettres et chiffres. Attribut : tirets permis (`aria-label`). Composant : majuscule puis lettres et chiffres. Un `@variant slot` ou un `@flag component` : ils s'écriraient `data-slot`, `data-component`, que kachi lit lui-même.
-- `duplicate` : déclaré deux fois. Un nom dans le composant (variants, flags, attributs et slots partagent leurs noms), un nom de composant dans le design system, un événement, `@content` ou `@slot`, un token, un `@value` qui porte le nom d'un token. Pas de noms réservés : React n'est pas la seule cible.
+- `duplicate` : déclaré deux fois. Un nom dans le composant (variants, flags, attributs et slots partagent leurs noms), un nom de composant dans le design system, `@content` ou `@slot`, un token, un `@value` qui porte le nom d'un token. Pas de noms réservés : React n'est pas la seule cible.
 - `slots-and-content` : `@content` sur un composant qui a des pièces.
 - `slot-host` : un `@slot` sur le composant d'un fichier, qui ne remplit aucune place. (Une pièce sans `@slot` n'est plus une erreur : sa place en prend exactement une.)
 - Revu le 2026-12-08 et gardé : `&:not([data-tone])` sur un variant obligatoire (le commentaire et le CSS se contredisent : le miroir de `unstyled`) ; l'élément en minuscules (le lecteur React écrit `ComponentProps<"div">`). (`@host`, gardé ce jour-là, a disparu le même jour avec les pièces imbriquées.)
@@ -121,7 +121,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
   - `slot-host` change de sens : une pièce sans `@slot` (sur la ligne de la pièce), ou un `@slot header` sur le composant d'un fichier, qui n'a pas d'hôte.
 - Fait (38) : `Slot { place, component }` : le slot possède sa pièce, `Component.slots` remplace `parts`. La place est lue dans `place` de la pièce, puis déplacée dans le slot (`take()`) ; en JSON ses champs sont ceux du slot (`#[serde(flatten)]`). `@host`, l'ancien `@slot`, `hosts`, `slots.rs`, `unknown-component` : supprimés.
   - `slots-and-content` : un composant avec `@content` et des pièces ; dit une fois, sur la ligne de `@content`.
-  - Un nom de composant est unique dans tout le design system, pièces comprises (`check_names` dans `model.rs`, `duplicate`). Choix de Claude, à confirmer : le sélecteur imbriqué permettrait deux `Header` dans deux hôtes, mais un lecteur écrit un type par nom (`CardHeaderProps`).
+  - (Retiré au pas 47 : une pièce n'a plus de nom.) Un nom de composant est unique dans tout le design system, pièces comprises (`check_names` dans `model.rs`, `duplicate`). Choix de Claude, à confirmer : le sélecteur imbriqué permettrait deux `Header` dans deux hôtes, mais un lecteur écrit un type par nom (`CardHeaderProps`).
   - `ok: 27 components` compte les fichiers, pas les pièces (43 composants avec elles).
   - `example/design` migré par un script (hors du dépôt) : chaque fichier avec `@host` est replié dans la règle de son hôte. `tests/broken` n'avait ni slot ni host.
 - Fait (39) : le lecteur React aplatit l'arbre (`withParts` : un composant, puis ses pièces et les leurs) et écrit chacun comme avant. Une pièce porte `part: true` : sa fonction n'est pas exportée, son type de props l'est (la vue l'écrit).
@@ -168,6 +168,15 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
   - `readsProps` dit si la fonction lit ses props, pièces comprises (un paramètre non lu est une erreur sous `noUnusedParameters`) : une place optionnelle ou multiple est lue ; une pièce seule et obligatoire, seulement si elle lit quelque chose.
   - Les types nommés des pièces restent (`CardHeaderProps`) : une vue qui construit ses lignes à part les écrit. C'est tout ce à quoi sert encore le nom dérivé.
   - Vérifié : `example/app` se construit (`vite build`, `tsc --noEmit`) ; `design.ts` passe de 43 fonctions à 27 et de 662 lignes à 550 ; dans la page, même HTML et mêmes styles, une ligne ajoutée au tableau s'affiche, aucune alerte de clé dans la console.
+- Fait (47) : une pièce n'a plus de nom (décidé avec Vincent le 2026-12-09 : « est-ce qu'on pourrait faire sans nommer le type ? pour éviter de détecter des collisions ? »). Le nom dérivé (`CardHeader`) ne servait plus qu'au type de props du lecteur React, et obligeait à détecter les collisions (`CardHeader.css` et `header` de `Card`).
+  - Rust : `part_name`, `list_components` et `check_names` sont partis. `Component.name` est vide pour une pièce et n'est pas écrit dans le JSON (`skip_serializing_if`) ; `label` (`header of Card`) sert toujours aux erreurs. Deux fichiers ne peuvent pas porter le même nom (un seul dossier, le composant porte le nom de son fichier) : il n'y a plus rien à vérifier entre composants.
+  - Lecteur React : `propsType(component, indent, short)` écrit `{ … }` pour un composant ou une pièce ; les props d'une pièce sont écrites dans le type de son hôte, à toute profondeur. Une pièce sans pièces qui a une seule prop sans texte tient sur une ligne (`{ children: string }`), une pièce sans prop s'écrit `{}`.
+  - Une vue qui type une pièce à part écrit un chemin : `CardProps["bodies"][number]`, `NonNullable<TableProps["body"]["rows"]>[number]`. `App.tsx` de l'exemple n'en a pas besoin.
+  - Un lecteur pour un langage où tout type a un nom (Rust, Go) fabriquera le sien ; Swift et Kotlin ont des types imbriqués (`Card.Header`).
+  - Pas fait : une pièce obligatoire sans aucune prop reste une prop à donner (`rule: {}`), comme avant.
+- Fait (48) : le lecteur React écrit `readonly Keyed<T>[]` pour une place multiple, obligatoire ou non (décidé avec Vincent le 2026-12-09). `[T, ...T[]]` refusait un `.map` (qui rend `T[]`) : une liste venue de données obligeait à écrire `@slot optional multiple` dans le CSS, à cause de TypeScript et non du design. Perdu : tsc ne refuse plus `bodies={[]}`.
+  - Les quatre arités restent dans le CSS et le JSON (`optional`, `multiple`) : trois se transposent partout (`T`, `T?`, liste) ; « une ou plusieurs » n'a de type qu'en TypeScript, un lecteur en fait une liste.
+  - Vérifié (47 et 48) : `design.ts` de l'exemple passe de 550 lignes à 484, 27 types et 27 fonctions ; `example/app` se construit (`vite build`, `tsc --noEmit`) sans toucher à `App.tsx` ; même HTML et mêmes styles dans la page, console sans erreur.
 - L'arité est dans le commentaire, pas dans le sélecteur (décidé avec Vincent le 2026-12-09). CSS sait dire « le seul » sur la pièce (`:nth-child(1 of …):nth-last-child(1 of …)`) mais « présent » seulement sur l'hôte (`:has(> …)`) : l'arité serait à deux endroits, le cas courant (exactement un) serait le plus long à écrire, un contrat non tenu retirerait le style sans message, et kachi devrait imposer une forme de sélecteur.
   - Conséquence : en HTML seul, sans lecteur, rien ne vérifie l'arité (en JSX, c'est le type des props). Piste si cela gêne, pas faite : une feuille de débogage dérivée des signes, qui entoure ce qui ne tient pas le contrat (`:not(:has(> …))`, `:nth-child(n + 2 of …)`).
 - Plus rien à décider sur le nom des pièces : il est dérivé, et la place est locale à l'hôte (pas 43).
@@ -179,7 +188,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Composant : `name` (`Badge`), `file`, `element` (`span`), `fixed` (`[{ name, value }]`, `value` à `null` sans valeur), `description`, `variants`, `flags`, `attrs`, `slots`, `content`.
 - Attribut : `name`, `optional`, `type`, `line`.
 - `content` : `"none"`, `"any"` ou `"text"`.
-- Slot : `name`, `optional`, `multiple`, `line` (celle du sélecteur), `component` (la pièce entière, un composant comme les autres, nommé d'après l'hôte et la place : `CardHeader`). Plus de `doc` : c'est la description de la pièce.
+- Slot : `name`, `optional`, `multiple`, `line` (celle du sélecteur), `component` (la pièce entière, un composant comme les autres, sans `name`). Plus de `doc` : c'est la description de la pièce.
 - `doc` aussi sur variant, flag, attribut (vide s'il n'y a pas de texte).
 - Un variant et un flag portent leur attribut (`"attribute": "data-tone"`) : un lecteur ne refait pas la conversion `fullWidth` → `data-full-width`.
 - Les numéros de ligne sont dans le JSON (utile pour pointer vers la source).
@@ -189,18 +198,18 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 ## Lecteur React (`npm/kachi/readers/react.mjs`)
 
 - JS sans dépendance, Node via mise (`mise.toml` du projet). Lit le JSON sur l'entrée standard, écrit un seul `design.ts` : types et fonctions ensemble, ils ne peuvent pas diverger.
-- Par composant d'un fichier : `export type CardProps = { … }` et sa fonction. Une pièce : son type de props, exporté (la vue l'écrit), et pas de fonction : son hôte l'écrit.
+- Par composant d'un fichier : `export type CardProps = { … }` et sa fonction. Une pièce n'a ni type ni fonction : ses props sont écrites dans le type de son hôte, son élément dans la fonction de son hôte.
 - Variant → union de chaînes ; flag → `boolean` toujours optionnel ; attr → `string`/`number`/`boolean` ou union (`lazy|eager`) ; nom avec tiret entre guillemets.
 - Slot → les props du composant du slot (pas un élément React : tsc ne sait pas vérifier le type d'un élément JSX). Plusieurs : tableau ; obligatoire et plusieurs : au moins un (`readonly [T, ...T[]]`).
 - `@content` → `children: ReactNode` ; `@content text` → `children: string`. Obligatoire dans les deux cas.
 - La fonction : `createElement(element, { data-component, fixes, variants, flags, attrs }, slots dans l'ordre | children)`. Pas de JSX : le fichier reste un `.ts`, sans dépendre du réglage `jsx`.
 - Variant : `"data-tone": props.tone` (l'attribut vient du JSON : `attribute`). Flag : `props.strong ? "" : undefined` (React n'écrit pas un attribut `undefined`).
 - Attribut HTML → nom React par une table (`for` → `htmlFor`) ; la prop garde le nom HTML.
-- Slot multiple : un tableau de `Keyed<Props>` (`Props & { key?: Key }`), rendu avec `key: item.key ?? index`. La clé est facultative : la vue la donne quand la liste bouge (tri, suppression), une liste fixe n'écrit rien. Rien n'oblige à la donner, comme en React. jig l'exigeait (`Keyed` avec `key` obligatoire).
-- Le code généré passe les réglages sévères : seuls les imports utilisés, pas de paramètre `props` quand rien n'est lu.
+- Slot multiple : un tableau simple de `Keyed<Props>`, même obligatoire (voir « Fait (48) ») (`Props & { key?: Key }`), rendu avec `key: item.key ?? index`. La clé est facultative : la vue la donne quand la liste bouge (tri, suppression), une liste fixe n'écrit rien. Rien n'oblige à la donner, comme en React. jig l'exigeait (`Keyed` avec `key` obligatoire).
+- Le code généré passe les réglages sévères : seuls les imports utilisés. Chaque fonction lit ses props (au moins pour les gestionnaires) : `readsProps` est parti.
 - Refuse une `version` du JSON qu'il ne connaît pas.
 - Tests : `mise run wasm` puis `mise exec -- node --test npm/kachi/`. Vérifié à la main sur `example/design` avec tsc 7 et les vrais types de React 19 (ceux de `../kachi-fumadocs-app`), réglages stricts : bons usages acceptés, mauvais refusés ; HTML rendu avec `react-dom/server`.
-- `@event click` → `onClick?: ComponentProps<"button">["onClick"]` (le type de React pour l'élément, sans table d'éléments) ; table `click` → `onClick` dans le lecteur, qui refuse un événement qu'il ne connaît pas.
+- Événements : chaque composant et chaque pièce prend les gestionnaires de son élément, sans rien déclarer (voir « Événements »).
 - `@attr href string` → `href: props.href satisfies ComponentProps<"a">["href"]` (décidé avec Vincent le 2026-12-08). Sans cela, ni kachi ni tsc ne voyaient `@attr href number` ou `@attr disabled string` : `createElement` accepte un objet plus large que ce que l'élément attend. Le type reste écrit dans `@attr` : c'est une borne (`value string` là où React accepte aussi un nombre), et le JSON se suffit pour un lecteur sans table HTML. Écarté : déduire le type de l'élément.
   - Refuse aussi un attribut que l'élément n'a pas (`@attr href` sur un `div`), et donc un attribut valide que les types de React du projet ne connaissent pas encore : pas d'échappatoire aujourd'hui, comme pour un événement inconnu.
   - L'erreur de tsc désigne `design.ts`, pas le fichier CSS.
@@ -323,23 +332,21 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Vérifié à la main dans un navigateur : une page faite de `design.ts` (rendu par `react-dom/server`) et de `design.css` s'affiche, les couches sont lues (1 règle + 44).
 - Pas fait : minification ; `kachi css` ne lit pas le fichier de sortie lui-même (le `@layer a, b;` n'est pas une forme que `read_css` accepte).
 
-## Événements (`@event`) : à rediscuter
+## Événements : plus de `@event` (retiré le 2026-12-09)
 
-- Choix fait (option B) : le composant déclare ses événements, `@event click`. Le reste est refusé : un `Badge` n'est pas cliquable si le design system ne l'a pas décidé.
-- Autre option (A, celle de jig) : chaque composant prend tous les événements de son élément (`Handlers<"button">` + `...handlers`), rien à déclarer. Plus simple, moins strict, décision du lecteur seul.
-- Pas de liste d'événements en Rust (retirée, comme `wrong-event` : une liste tenue à la main qui suit le DOM obligerait kachi à sortir une version au rythme des navigateurs). `@event` accepte tout nom en lettres minuscules (`invalid-name` sinon) et le recopie dans le JSON.
-- La liste est dans le lecteur React, là où elle est nécessaire : `REACT_EVENTS`, 37 noms (`dblclick` → `onDoubleClick` ne se devine pas). Il refuse un événement qu'il ne connaît pas, à la génération : une faute de frappe (`clik`) n'est donc plus signalée par `kachi check`, et sans « did you mean ». Ajouter un événement : une ligne de JS.
-- `close` et `cancel` sur autre chose qu'un `dialog` : c'est tsc qui refuse `design.ts`, avec les types de React du projet.
-- Les événements ont leurs propres noms : un variant peut s'appeler `change`.
-- Questions ouvertes :
-  - `change` en React (`onChange`) part à chaque frappe ; dans le DOM (et Vue), à la validation. Le même `@event change` n'a donc pas le même sens selon le lecteur.
-  - Pas de `ref` (jig en donnait un à chaque composant).
-  - Select : la vue écrit `event.currentTarget.value as Priority`. Décidé (2026-12-06) : on reste simple avec `as` ; à reprendre dans une autre version. Ce que l'essai (non commité) a montré :
-    - Le select se reconnaît à son élément (`element: "select"` dans le JSON), pas à la forme des tags comme jig.
-    - Sans prop ajoutée : `SelectProps<V extends string = string>`, `value: V`, options `SelectOptionProps<V>`, et `onChange?: (event: ChangeEvent<HTMLSelectElement> & { currentTarget: { value: V } }) => void`. Compile ; une option hors du type est refusée, mais sur le `setPriority` et seulement si la vue écoute `change`.
-    - Critère pour ne pas ouvrir la boîte : le navigateur choisit une valeur parmi plusieurs écrites par la vue et la rend en `string`. Seul le select le passe (avec `optgroup` et `multiple` comme variantes). Radios, onglets : la valeur est dans le gestionnaire. Case : booléen. Nombre, date : conversion. `FormData`, `dialog.returnValue`, `submitter.value` : à refuser.
-  - Un champ avec `value`/`checked` devrait-il exiger `@event change` ?
-  - Aucune vérification que l'événement a un sens pour l'élément (`submit` sur un `span`, `close` sur un `div`) : voulu, voir la condition 5.
+- Décidé avec Vincent après la revue du langage : `@event click` est retiré. C'était le seul tag où kachi ne vérifiait rien (tout nom en minuscules passait, `@event clik` compris), auquel rien dans le CSS ne se rapportait, et que le HTML seul ne pouvait pas tenir. Il ne passait pas la condition 2.
+- Un événement n'est plus une forme du langage : c'est l'affaire du lecteur. Rien dans le JSON (`events` est parti).
+- Perdu : « un `Badge` n'est pas cliquable si le design system ne l'a pas décidé ». Cela ne tenait qu'en React.
+- Lecteur React (c'est l'option A, celle de jig) : chaque composant et chaque pièce prend les gestionnaires de son élément.
+  - Type : `Handlers<"button"> & { … }`, où `Handlers<E>` prend dans `ComponentProps<E>` les clés qui commencent par `on`. Le type est donc celui de React pour l'élément (`onChange` d'un `select` reçoit un `ChangeEvent<HTMLSelectElement>`), sans table : `REACT_EVENTS` (37 noms) est parti. Un composant sans rien à lui : `Handlers<"div">`.
+  - Fonction : `{ ...handlers(props), "data-component": "Button", … }`. `handlers` (écrite une fois dans `design.ts`) garde des props celles nommées `on` + majuscule. Pour une pièce : `handlers(props.header)`, `handlers(item)`.
+  - Une prop du design system nommée ainsi (`@flag onTop`) est refusée par le lecteur, comme `key` et `ref` : la fonction la donnerait à l'élément. `online` passe.
+  - Vérifié : tsc accepte `onClick` sur `Card`, sur sa pièce `header` et sur un item de `bodies`, et refuse un gestionnaire qui n'est pas une fonction (composant et pièce) et une prop `onFoo`. Dans la page de `example/app` : clic, saisie, case, select et envoi du formulaire marchent, aucun attribut `on…` n'est écrit dans le HTML, console sans erreur.
+- Questions restées ouvertes, maintenant propres au lecteur React :
+  - `change` en React (`onChange`) part à chaque frappe ; dans le DOM, à la validation.
+  - Pas de `ref`.
+  - Select : la vue écrit `event.currentTarget.value as Priority`. Décidé (2026-12-06) : on reste simple avec `as`.
+  - Une pièce obligatoire sans aucune prop reste à donner (`rule: {}`), alors que tout y est facultatif.
 
 ## Publication (npm)
 

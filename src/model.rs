@@ -29,42 +29,6 @@ fn check_component(component: &Component, tokens: &[Token], diags: &mut Vec<Diag
     }
 }
 
-// a component and its parts, however deep, each with the line that names it
-fn list_components<'a>(component: &'a Component, line: usize, list: &mut Vec<(&'a Component, usize)>) {
-    list.push((component, line));
-    for slot in &component.slots {
-        list_components(&slot.component, slot.place.line, list);
-    }
-}
-
-// a name is one component's in the whole design system, a part's too
-fn check_names(components: &[Component], diags: &mut Vec<Diag>) {
-    let mut list = Vec::new();
-    for component in components {
-        // the component of a file is named by the file itself
-        list_components(component, 1, &mut list);
-    }
-    for (index, (component, line)) in list.iter().enumerate() {
-        // the same name earlier in the list
-        if let Some((first, _)) = list[..index].iter().find(|(other, _)| other.name == component.name) {
-            // a part did not choose its name: the error says where it comes from
-            let named = if component.label == component.name {
-                component.name.clone()
-            } else {
-                format!("{} is named {}", component.label, component.name)
-            };
-            let other = if first.label == first.name { "a component".to_string() } else { first.label.clone() };
-            diags.push(Diag::new(
-                &component.file,
-                *line,
-                "duplicate",
-                &format!("{named}: already the name of {other}, in {}", first.file),
-                "rename one of them: a name is one component's in the whole design system; a part is named after its host and its slot, CardHeader for header in Card",
-            ));
-        }
-    }
-}
-
 // the errors found on the way are added to diags
 pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
     let before = diags.len();
@@ -92,8 +56,6 @@ pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
         }
         components.push(component);
     }
-    // what links several components is checked once they are all read
-    check_names(&components, diags);
     Model {
         version: 1,
         tokens,
@@ -153,7 +115,6 @@ mod tests {
                         "flags": [{ "name": "strong", "attribute": "data-strong", "doc": "", "line": 4 }],
                         "attrs": [{ "name": "id", "optional": false, "type": "string", "doc": "", "line": 5 }],
                         "values": [],
-                        "events": [],
                         "slots": [
                             {
                                 "name": "header",
@@ -161,9 +122,8 @@ mod tests {
                                 "multiple": false,
                                 // the line of its selector
                                 "line": 14,
-                                // the part, as any component: in the file of its host, named after both
+                                // the part, as any component, in the file of its host; it has no name
                                 "component": {
-                                    "name": "CardHeader",
                                     "file": "components/Card.css",
                                     "element": "h2",
                                     "fixed": [],
@@ -172,7 +132,6 @@ mod tests {
                                     "flags": [],
                                     "attrs": [],
                                     "values": [],
-                                    "events": [],
                                     "slots": [],
                                     "content": "text",
                                     "contentDoc": ""
@@ -191,7 +150,7 @@ mod tests {
     fn collects_the_errors_of_tokens_and_components() {
         let mut sources = sources(&[
             ("components/Badge.css", "/**\n * @flag\n */\nspan[data-component=\"Badge\"] {\n}\n"),
-            // a part named as another component is: Card and badge make CardBadge
+            // a part has no name: badge of Card and the component CardBadge are two things
             ("components/Card.css", "section[data-component=\"Card\"] {\n  & > span[data-slot=\"badge\"] {\n  }\n}\n"),
             ("components/CardBadge.css", "span[data-component=\"CardBadge\"] {\n}\n"),
         ]);
@@ -199,10 +158,7 @@ mod tests {
         let mut diags = Vec::new();
         build_model(&sources, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
-        assert_eq!(codes, ["token-without-for", "tag-syntax", "duplicate"]);
-        assert_eq!((diags[2].file.as_str(), diags[2].line), ("components/CardBadge.css", 1));
-        // the part did not write that name: the error says which part it is
-        assert_eq!(diags[2].message, "CardBadge: already the name of badge of Card, in components/Card.css");
+        assert_eq!(codes, ["token-without-for", "tag-syntax"]);
     }
 
     #[test]

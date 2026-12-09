@@ -6,7 +6,7 @@
 //     & > h2[data-slot="header"] { … }                     a part: a component of its own, in a place
 //   }
 
-use crate::component::{Component, Content, Fixed, Place, STYLE_FIX, STYLE_KEPT, Slot, Var, is_component_name, is_name, part_name, read_comment};
+use crate::component::{Component, Content, Fixed, Place, STYLE_FIX, STYLE_KEPT, Slot, Var, is_component_name, is_name, read_comment};
 use crate::css::{Item, read_selector, read_styled, read_vars, split_child};
 use crate::diag::Diag;
 use crate::doc::{DocLine, doc_lines};
@@ -278,9 +278,8 @@ fn read_block(file: &str, items: &[Item], within: Within, component: &mut Compon
                                 "keep the parts or @content; free content among parts is a part of its own, with @content in its comment",
                             ));
                         }
-                        // it has no name of its own: Card and header make CardHeader
-                        let mut part = Component::new(&part_name(&component.name, &head.name), file);
-                        // the errors call it by what the file writes: header of Card
+                        // it has no name, only its slot; the errors call it by what the file writes: header of Card
+                        let mut part = Component::new("", file);
                         part.label = format!("{} of {}", head.name, component.label);
                         part.element = head.element;
                         part.fixed = head.fixed;
@@ -544,8 +543,8 @@ mod tests {
         assert_eq!(component.vars.len(), 1);
         assert_eq!(component.slots.len(), 1);
         let part = &component.slots[0].component;
-        // named after its host and its slot; the errors call it by what the file writes
-        assert_eq!((part.name.as_str(), part.label.as_str()), ("CardHeader", "header of Card"));
+        // it has no name; the errors call it by what the file writes
+        assert_eq!((part.name.as_str(), part.label.as_str()), ("", "header of Card"));
         assert_eq!(part.file, "components/Card.css");
         assert_eq!(part.element, "h2");
         assert_eq!(part.fixed, [Fixed { name: "role".to_string(), value: Some("heading".to_string()) }]);
@@ -562,13 +561,12 @@ mod tests {
     fn reads_a_part_in_a_part() {
         let (component, codes) = parse_file("@property --progress {\n  syntax: \"<number>\";\n}\ntable[data-component=\"Card\"] {\n  & > thead[data-slot=\"head\"] {\n    & > tr[data-slot=\"row\"] {\n      /** @slot multiple */\n      & > th[data-slot=\"cells\"] {\n      }\n    }\n  }\n  & > tbody[data-slot=\"body\"] {\n    /** @slot optional multiple */\n    & > tr[data-slot=\"rows\"] {\n      /** @slot multiple */\n      & > td[data-slot=\"cells\"] {\n      }\n    }\n  }\n}\n@property --angle {\n  syntax: \"<angle>\";\n}\n");
         assert_eq!(codes.len(), 0);
-        let names: Vec<&str> = component.slots.iter().map(|slot| slot.component.name.as_str()).collect();
-        assert_eq!(names, ["CardHead", "CardBody"]);
-        // the name of a slot is its host's own: cells twice, in two hosts, makes two names
+        let names: Vec<&str> = component.slots.iter().map(|slot| slot.component.label.as_str()).collect();
+        assert_eq!(names, ["head of Card", "body of Card"]);
+        // the name of a slot is its host's own: cells twice, in two hosts, is two parts
         let row = &component.slots[0].component.slots[0].component;
-        assert_eq!((row.name.as_str(), row.slots[0].component.name.as_str()), ("CardHeadRow", "CardHeadRowCells"));
         assert_eq!(row.slots[0].component.label, "cells of row of head of Card");
-        assert_eq!(component.slots[1].component.slots[0].component.slots[0].component.name, "CardBodyRowsCells");
+        assert_eq!(component.slots[1].component.slots[0].component.slots[0].component.label, "cells of rows of body of Card");
         // a @property of the file is one of its parts' too, written before the rule or after
         assert_eq!(row.registered, ["--progress", "--angle"]);
     }
@@ -598,20 +596,20 @@ mod tests {
         .concat();
         let (component, codes) = parse_file(&format!("section[data-component=\"Card\"] {{\n{parts}}}\n"));
         assert_eq!(codes.len(), 0);
-        // (name, component, optional, multiple)
-        let slots: Vec<(&str, &str, bool, bool)> = component
+        // (name, optional, multiple)
+        let slots: Vec<(&str, bool, bool)> = component
             .slots
             .iter()
-            .map(|slot| (slot.place.name.as_str(), slot.component.name.as_str(), slot.place.optional, slot.place.multiple))
+            .map(|slot| (slot.place.name.as_str(), slot.place.optional, slot.place.multiple))
             .collect();
         assert_eq!(
             slots,
             [
-                ("header", "CardHeader", true, false),
-                ("bodies", "CardBodies", false, true),
-                ("items", "CardItems", true, true),
-                ("legend", "CardLegend", false, false),
-                ("footer", "CardFooter", false, false),
+                ("header", true, false),
+                ("bodies", false, true),
+                ("items", true, true),
+                ("legend", false, false),
+                ("footer", false, false),
             ]
         );
         // the line of a slot is the line of its selector

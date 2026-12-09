@@ -93,8 +93,6 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
   `string`, `number`, `boolean` or a set of values.
 - `@value progress number`: a free value given to each instance, written on the element as the
   custom property `--progress`. `number` is the only type for now.
-- `@event click`: an event of its element a view can listen to, by its name in the DOM; any
-  other is refused.
 - `@slot optional`, `@slot multiple` or `@slot optional multiple`, in the comment of a part: its slot
   can be left empty, takes several, or both. Without the line, the slot takes exactly one. Parts are
   rendered in the order they are written.
@@ -134,11 +132,10 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - The values of a `@variant` or of an `@attr` set are each written once, none empty.
 - Every tag is known and complete, with nothing after it but ` - ` and its text; a typo gets a
   "did you mean".
-- A name is well formed (`tone`, `aria-label` for an attribute, `CardHeader` for a component) and
+- A name is well formed (`tone`, `aria-label` for an attribute, `DatePicker` for a component) and
   declared once per component: variants, flags, attributes and slots share their names. No variant
   or flag is called `slot` or `component`: `data-slot` and `data-component` are read by kachi.
-- A component's name is its own in the whole design system. A part is named after its host and
-  its slot (`CardHeader` for `header` in `Card`), in the JSON and for a reader.
+- A part has no name of its own, only the slot it fills: `header` of `Card`.
 - A component takes parts or free content, not both, and writes `@content` once at most.
 - A part is written once. `@slot` is for a part only: the component of a file fills no slot.
 
@@ -155,8 +152,7 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
     "flags": [{ "name": "strong", "attribute": "data-strong", "doc": "", "line": 4 }],
     "attrs": [{ "name": "id", "optional": true, "type": "string", "doc": "", "line": 5 }],
     "values": [{ "name": "progress", "property": "--progress", "optional": false, "type": "number", "doc": "", "line": 6 }],
-    "events": [{ "name": "click", "doc": "", "line": 7 }],
-    "slots": [{ "name": "header", "optional": true, "multiple": false, "line": 12, "component": { "name": "CardHeader", "element": "h2", … } }],
+    "slots": [{ "name": "header", "optional": true, "multiple": false, "line": 12, "component": { "element": "h2", … } }],
     "content": "none", "contentDoc": ""
   }]
 }
@@ -201,35 +197,34 @@ kachi json design | node node_modules/kachi/readers/react.mjs > design.ts
 
 ```ts
 import { createElement } from "react";
-import type { ComponentProps, Key, ReactElement, ReactNode } from "react";
+import type { ComponentProps, JSX, Key, ReactElement, ReactNode } from "react";
 
+export type Handlers<E extends keyof JSX.IntrinsicElements> = Pick<ComponentProps<E>, Extract<keyof ComponentProps<E>, `on${string}`>>;
 export type Keyed<T> = T & { key?: Key };
 
 /** A framed block of content. */
-export type CardProps = {
+export type CardProps = Handlers<"section"> & {
   /** The severity. */
   tone: "info" | "danger";
   strong?: boolean;
   id?: string;
-  header?: CardHeaderProps;
-  bodies: readonly [Keyed<CardBodiesProps>, ...Keyed<CardBodiesProps>[]];
+  header?: Handlers<"h2"> & { children: string };
+  bodies: readonly Keyed<Handlers<"div"> & { children: ReactNode }>[];
 };
 
 export function Card(props: CardProps): ReactElement {
   return createElement(
     "section",
-    { "data-component": "Card", "data-tone": props.tone, "data-strong": props.strong ? "" : undefined, id: props.id satisfies ComponentProps<"section">["id"] },
-    props.header && createElement("h2", { "data-slot": "header" }, props.header.children),
-    props.bodies.map((item, index) => createElement("div", { "data-slot": "bodies", key: item.key ?? index }, item.children)),
+    { ...handlers(props), "data-component": "Card", "data-tone": props.tone, "data-strong": props.strong ? "" : undefined, id: props.id satisfies ComponentProps<"section">["id"] },
+    props.header && createElement("h2", { ...handlers(props.header), "data-slot": "header" }, props.header.children),
+    props.bodies.map((item, index) => createElement("div", { ...handlers(item), "data-slot": "bodies", key: item.key ?? index }, item.children)),
   );
 }
-
-export type CardHeaderProps = { children: string };
-export type CardBodiesProps = { children: ReactNode };
 ```
 
-A slot takes the props of its part, and the host writes the part itself: a part has a props type
-and no function of its own. A view imports the others and cannot write a component another way than the design system allows:
+A slot takes the props of its part, and the host writes the part itself: a part has no type and no
+function of its own. A slot that takes several is an array, which a `.map` can fill: it can be
+empty even where the design system asks for one at least. A view imports the others and cannot write a component another way than the design system allows:
 
 ```tsx
 import { Card } from "./design";
@@ -247,13 +242,13 @@ import { Card } from "./design";
 An item of a slot that takes several can have a `key`, for a list that changes:
 `rows: tickets.map((ticket) => ({ key: ticket.id, cells: […] }))`. Without it, its place is the key.
 
-An `@event click` is an `onClick` prop, typed as React types it for the element; the reader knows
-the common events, and refuses one it has no name for. A
+A component and each of its parts take the handlers of their element (`onClick`, `onChange`), typed
+as React types them: nothing to declare. A
 `@value progress number` is a `progress` prop, written as `style={{ "--progress": 40 }}`.
 An `@attr` is written with `satisfies`: tsc refuses `design.ts` when React does not take its type for
 this attribute of the element (`@attr href number`, or `@attr href string` on a `div`).
 A fixed attribute with no value is written `multiple: true`, with `satisfies` too: tsc refuses one that is not boolean (`img[alt]`).
-A prop named `key` or `ref` is refused: React keeps them for itself.
+A prop named `key` or `ref` is refused: React keeps them for itself. So is one named as a handler (`onTop`).
 
 ## Vite
 

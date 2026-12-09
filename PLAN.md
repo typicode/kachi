@@ -108,6 +108,20 @@ au lieu d'un fichier à lui avec `@host`. Le pourquoi est dans NOTES.
 - [x] 44. Le lecteur React écrit `data-slot` sur une pièce, et prend la description de la pièce comme texte du slot. `example/app` se construit, tsc l'accepte, la page est stylée.
 - [x] 45. Les erreurs nomment une pièce par ce que le fichier écrit : `header of Card`, `cells of row of head of Table`, au lieu du nom dérivé (`CardHeader`). Un nom dérivé déjà pris dit de quelle pièce il vient. Le nom dérivé reste dans le JSON et pour les lecteurs. Pas de notion Rust nouvelle : un champ de plus, hors du JSON (`label`).
 - [x] 46. Dans le lecteur React, l'hôte écrit ses pièces lui-même : `createElement("h2", { "data-slot": "header" }, props.header.children)`, à toute profondeur. Une pièce garde son type de props, exporté, et n'a plus de fonction. `design.ts` de l'exemple : 43 fonctions → 27, 662 lignes → 550. Rien ne change en Rust ni pour une vue.
+- [x] 47. Une pièce n'a plus de nom : `part_name`, `check_names` et l'erreur d'un nom dérivé déjà pris sont partis ; dans le JSON, le composant d'une pièce n'a pas de `name`. Le lecteur React écrit les props d'une pièce dans le type de son hôte : `header?: { children: string }`. Notion Rust : `#[serde(skip_serializing_if = "String::is_empty")]`, un champ écrit dans le JSON seulement quand il a une valeur.
+- [x] 48. Le lecteur React écrit un tableau simple pour une place multiple : `bodies: readonly Keyed<{ … }>[]`, qu'un `.map` peut remplir. Les quatre arités restent dans le CSS et le JSON.
+
+## Phase 6d : uniformiser le langage
+
+Revue du langage du 2026-12-09 : rien n'est publié, tout peut changer. Six changements, du plus simple
+au plus gros.
+
+- [x] 49. `@event` est retiré : kachi n'y vérifiait rien. Plus d'`events` dans le JSON ; le lecteur React donne à chaque composant et à chaque pièce les gestionnaires de son élément (`Handlers<"button">`), et refuse une prop nommée comme un gestionnaire (`onTop`). Rust : seulement du code en moins.
+- [ ] 50. `@value` devient `@var` : `@attr value string` et `@value progress number` se lisent mal côte à côte.
+- [ ] 51. Trois arités : `@slot optional` ou `@slot multiple`, jamais les deux ; `multiple` est une liste qui peut être vide.
+- [ ] 52. Un seul format de nom, celui du HTML : `@flag full-width`, `data-slot="header-row"`, `@var max-width`. Le camelCase est l'affaire du lecteur React.
+- [ ] 53. Tout attribut stylé est déclaré : `&[aria-selected="true"]` demande `@attr aria-selected true|false`. `boolean` veut dire présent ou absent, comme en HTML.
+- [ ] 54. Les `@example` sont lus et vérifiés contre le modèle.
 
 ## Phase 7 : plus tard
 
