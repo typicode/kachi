@@ -5,8 +5,6 @@
  * @attr aria-describedby? string
  * @attr aria-invalid? boolean
  *
- * @event change
- *
  * @example
  *   <select data-component="Select" value="normal">
  *     <option data-slot="options" value="low">Low</option>

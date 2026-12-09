@@ -6,8 +6,6 @@
  *   - ghost: a secondary action, quiet next to the primary
  *   - danger: an action that destroys something, or cannot be undone
  *
- * @event click
- *
  * @content text
  *
  * @example <button data-component="Button" data-kind="primary">Save</button>

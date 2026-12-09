@@ -4,7 +4,6 @@
  * @attr value string
  * @attr aria-describedby? string
  * @attr aria-invalid? boolean
- * @event change
  */
 textarea[data-component="TextArea"] {
   padding: var(--space-sm);

@@ -7,8 +7,6 @@
  * @attr aria-describedby? string
  * @attr aria-invalid? boolean
  *
- * @event change
- *
  * @example <input data-component="TextField" type="text" value="" placeholder="Search" aria-label="Search">
  */
 input[type="text"][data-component="TextField"] {

@@ -3,8 +3,6 @@
  *
  * @attr href string
  *
- * @event click
- *
  * @content text
  */
 a[data-component="Link"] {
