@@ -365,16 +365,16 @@ pub fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: 
                 found = true;
                 match read_head(file, prelude, None, *line) {
                     // the file is named after its component: components/badge.css
-                    Ok(head) if head.name != component.name => diags.push(Diag::new(
-                        file,
-                        *line,
-                        "wrong-name",
-                        &format!("{prelude}: the rule is for {}, in the file of {}", head.name, component.name),
-                        &format!(
-                            "give both the same name: rename the file {}.css, or write [data-component=\"{}\"]",
-                            head.name, component.name
-                        ),
-                    )),
+                    Ok(head) if head.name != component.name => {
+                        // components/Card.css: a name no selector can write, so only the file can change
+                        let fix = if is_name(&component.name, false) {
+                            format!("give both the same name: rename the file {}.css, or write [data-component=\"{}\"]", head.name, component.name)
+                        } else {
+                            format!("rename the file {}.css: a file is named after its component, as HTML writes names", head.name)
+                        };
+                        let message = format!("{prelude}: the rule is for {}, in the file of {}", head.name, component.name);
+                        diags.push(Diag::new(file, *line, "wrong-name", &message, &fix));
+                    }
                     Ok(head) => {
                         component.element = head.element;
                         component.fixed = head.fixed;
@@ -507,6 +507,19 @@ mod tests {
         assert_eq!(rule("section[data-component=\"Card\"]"), ["invalid-name"]);
         assert_eq!(rule("section[data-component=\"date_picker\"]"), ["invalid-name"]);
         assert_eq!(rule("section[data-component=\"badge\"]"), ["wrong-name"]);
+    }
+
+    #[test]
+    fn says_how_to_give_a_file_and_its_rule_the_same_name() {
+        let fix = |file: &str| {
+            let mut diags = Vec::new();
+            parse_component(file, "section[data-component=\"badge\"] {\n}\n", &mut diags);
+            assert_eq!(diags[0].code, "wrong-name");
+            diags[0].fix.clone()
+        };
+        assert_eq!(fix("components/card.css"), "give both the same name: rename the file badge.css, or write [data-component=\"card\"]");
+        // Badge is no name for a component: the file is the one to rename
+        assert_eq!(fix("components/Badge.css"), "rename the file badge.css: a file is named after its component, as HTML writes names");
     }
 
     #[test]

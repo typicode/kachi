@@ -83,6 +83,8 @@ mod tests {
         let json = r#"{
             "tokens": ":root {}",
             "components": [
+                { "file": "components/page-title.css", "source": "d" },
+                { "file": "components/page.css", "source": "c" },
                 { "file": "components/card.css", "source": "b" },
                 { "file": "components/badge.css", "source": "a" }
             ]
@@ -91,8 +93,9 @@ mod tests {
         assert_eq!(sources.tokens, ":root {}");
         // base is an Option: left out of the JSON, it is None
         assert_eq!(sources.base, None);
-        // sorted by file name, as when read from disk
-        assert_eq!(sources.components[0].file, "components/badge.css");
+        // sorted by name, as when read from disk: page before page-title, though - comes before .
+        let files: Vec<&str> = sources.components.iter().map(|component| component.file.as_str()).collect();
+        assert_eq!(files, ["components/badge.css", "components/card.css", "components/page.css", "components/page-title.css"]);
         assert_eq!(sources.components[1].source, "b");
     }
 

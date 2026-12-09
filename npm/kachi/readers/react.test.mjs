@@ -294,6 +294,13 @@ test("names a component as React does: date-picker is DatePicker", () => {
   assert.throws(() => written(...twice), /^Error: components\/col2\.css: Col2 is the name of two components, this one and components\/col-2\.css; rename one$/);
 });
 
+test("uses no global a component could be named after", () => {
+  // object is Object here, date is Date: what the file writes itself must not need them
+  const out = react({ version: 1, tokens: [], components: [component({ name: "object" }), component({ name: "date", file: "components/date.css" })] });
+  assert.match(out, /^export function Object\(props: ObjectProps\): ReactElement \{$/m);
+  assert.doesNotMatch(out, /\b(Object|Date|Array|Map|Set|JSON|String|Number)\./);
+});
+
 test("writes a text of several lines as a doc comment of several lines", () => {
   const out = written(component({ attrs: [attr("data-tone", "info|danger", { doc: "The kind of status.\n- info: a neutral fact\n- danger: a problem" })] }));
   assert.match(out, /^  \/\*\*\n   \* The kind of status\.\n   \* - info: a neutral fact\n   \* - danger: a problem\n   \*\/\n  tone: "info" \| "danger";\n/m);

@@ -129,6 +129,7 @@ au plus gros.
 - [x] 59. Les noms partagés sortent du Rust : kachi ne refuse plus que le même attribut, le même var ou la même place déclarés deux fois. Deux props du même nom (`data-title` et `title`, un attribut et une place) sont refusées par le lecteur React, qui le faisait déjà. `src/` ne sait plus rien d'un lecteur.
 - [x] 60. L'élément est nommé comme un attribut du navigateur : `foreignObject` et `clipPath` passent, `DIV` reste refusé.
 - [x] 61. Le nom d'un composant s'écrit comme le HTML : `data-component="date-picker"` dans `components/date-picker.css`. Une seule règle de nom (`is_name`). Le lecteur React écrit `DatePicker` ; les 27 fichiers de l'exemple sont renommés.
+- [x] 62. Review : le `fix` de `wrong-name` ne propose plus un nom invalide ; `handlers` est écrit sans global (un composant `object` cassait `design.ts`) ; le premier exemple du README passe `kachi check` ; le tri des composants a un test.
 
 ## Phase 7 : plus tard
 
