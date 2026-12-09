@@ -29,6 +29,10 @@ jobs:
       - name: Build the .wasm and its JavaScript into npm/kachi/wasm
         run: mise run wasm
 
+      # tsc and the types of React, for the test that type-checks what the React reader writes
+      - run: npm ci
+        working-directory: example/app
+
       # The command and the readers, on the .wasm just built
       - run: node --test npm/kachi/
 

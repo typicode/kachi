@@ -1,0 +1,12 @@
+/**
+ * @attr name string
+ */
+select[data-component="value"] {
+  /**
+   * @slot multiple
+   * @attr value string
+   * @content text
+   */
+  & > option[data-slot="options"] {
+  }
+}

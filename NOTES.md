@@ -553,6 +553,18 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Le tri des composants (`page` avant `page-title`) n'avait pas de test, et il y avait deux tris dont un seul corrigé d'abord. Un test dans `sources.rs`.
 - Pas fait, à décider : un `textarea` avec `@content` reçoit `children` et `value` ; tsc l'accepte, React avertit. Le lecteur pourrait refuser `@content` sur un `textarea`.
 
+## Le `design.ts` généré passe par tsc dans les tests (pas 63, 2026-12-09)
+
+- Avant : les tests du lecteur React comparaient du texte ; que tsc accepte `design.ts` n'était vérifié qu'à la main (`npm run build` dans `example/app`). Le défaut du composant `object` (pas 62) est passé comme ça.
+- `npm/kachi/readers/tsc.test.mjs`, trois tests, lancés avec les autres par `node --test npm/kachi/` :
+  - tsc signale bien une erreur dans un fichier qu'on lui donne (sinon un test qui ne lit rien passerait pour un test qui ne trouve rien) ;
+  - `example/design` : génère `design.css` et `design.ts` dans `example/app/src` (les fichiers du plugin Vite, hors de git) et passe tsc sur l'application entière, `App.tsx` compris ;
+  - `tests/react` : un design system de 11 composants nommés d'après ce que `design.ts` utilise lui-même (`object`, `date`, `map` ; `react-element`, `react-node`, `component-props`, `key` ; `handlers`, `keyed`, `value`), plus `foreignObject`. Vérifié : avec l'ancien `handlers` (`Object.fromEntries`), ce test échoue.
+- tsc et les types de React sont ceux de `example/app` (`node_modules`) : pas de dépendance ajoutée au paquet `kachi`. Sans `npm install` dans `example/app`, le test échoue en le disant. Le workflow de publication fait `npm ci` dans `example/app` avant les tests.
+- `tests/react` est généré dans un dossier temporaire, qui trouve React par un lien vers `example/app/node_modules` et prend le `tsconfig.json` de l'exemple (`extends`). `files: ["design.ts"]` et pas `include: ["."]` : tsc 7 ne trouve rien à inclure dans un dossier dont le nom contient un point.
+- Appris : un type importé (`ReactElement`) et une fonction du même nom dans le fichier ne se gênent pas pour tsc ; un global (`Object`) masqué par une fonction, si.
+- Limite : seul `design.ts` de `tests/react` est vérifié, pas une vue qui s'en sert.
+
 ## Le mapper tsc : écrit, puis écarté (2026-12-07)
 
 - Décision de Vincent : au plus simple pour sortir kachi. On reste sur `design.ts` écrit par le plugin Vite ; pas de mapper dans le dépôt.
