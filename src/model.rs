@@ -47,12 +47,19 @@ fn check_names(components: &[Component], diags: &mut Vec<Diag>) {
     for (index, (component, line)) in list.iter().enumerate() {
         // the same name earlier in the list
         if let Some((first, _)) = list[..index].iter().find(|(other, _)| other.name == component.name) {
+            // a part did not choose its name: the error says where it comes from
+            let named = if component.label == component.name {
+                component.name.clone()
+            } else {
+                format!("{} is named {}", component.label, component.name)
+            };
+            let other = if first.label == first.name { "a component".to_string() } else { first.label.clone() };
             diags.push(Diag::new(
                 &component.file,
                 *line,
                 "duplicate",
-                &format!("{}: already the name of a component, in {}", component.name, first.file),
-                "rename one of them: a name is one component's in the whole design system, a part's too",
+                &format!("{named}: already the name of {other}, in {}", first.file),
+                "rename one of them: a name is one component's in the whole design system; a part is named after its host and its slot, CardHeader for header in Card",
             ));
         }
     }
@@ -120,7 +127,7 @@ mod tests {
         let sources = sources(&[
             (
                 "components/Card.css",
-                "/**\n * A card.\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n */\nsection[data-component=\"Card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"], &[data-strong] { gap: 0; }\n\n  /**\n   * @slot header? - The title.\n   * @content text\n   */\n  & > h2[data-component=\"CardHeader\"] {\n  }\n}\n",
+                "/**\n * A card.\n * @variant tone? info|danger\n * @flag strong\n * @attr id string\n */\nsection[data-component=\"Card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"], &[data-strong] { gap: 0; }\n\n  /**\n   * @slot optional\n   * @content text\n   */\n  & > h2[data-slot=\"header\"] {\n  }\n}\n",
             ),
         ]);
         let mut diags = Vec::new();
@@ -152,9 +159,9 @@ mod tests {
                                 "name": "header",
                                 "optional": true,
                                 "multiple": false,
-                                "doc": "The title.",
-                                "line": 11,
-                                // the part, as any component: in the file of its host
+                                // the line of its selector
+                                "line": 14,
+                                // the part, as any component: in the file of its host, named after both
                                 "component": {
                                     "name": "CardHeader",
                                     "file": "components/Card.css",
@@ -184,16 +191,18 @@ mod tests {
     fn collects_the_errors_of_tokens_and_components() {
         let mut sources = sources(&[
             ("components/Badge.css", "/**\n * @flag\n */\nspan[data-component=\"Badge\"] {\n}\n"),
-            // a part with the name of another component
-            ("components/Card.css", "section[data-component=\"Card\"] {\n  /** @slot badge */\n  & > span[data-component=\"Badge\"] {\n  }\n}\n"),
+            // a part named as another component is: Card and badge make CardBadge
+            ("components/Card.css", "section[data-component=\"Card\"] {\n  & > span[data-slot=\"badge\"] {\n  }\n}\n"),
+            ("components/CardBadge.css", "span[data-component=\"CardBadge\"] {\n}\n"),
         ]);
         sources.tokens = ":root {\n  --space-sm: 8px;\n}\n".to_string();
         let mut diags = Vec::new();
         build_model(&sources, &mut diags);
         let codes: Vec<&str> = diags.iter().map(|diag| diag.code).collect();
         assert_eq!(codes, ["token-without-for", "tag-syntax", "duplicate"]);
-        assert_eq!((diags[2].file.as_str(), diags[2].line), ("components/Card.css", 2));
-        assert_eq!(diags[2].message, "Badge: already the name of a component, in components/Badge.css");
+        assert_eq!((diags[2].file.as_str(), diags[2].line), ("components/CardBadge.css", 1));
+        // the part did not write that name: the error says which part it is
+        assert_eq!(diags[2].message, "CardBadge: already the name of badge of Card, in components/Card.css");
     }
 
     #[test]
@@ -206,7 +215,7 @@ mod tests {
         };
         // a part, with its place and the given tags above it
         let part = |tags: &str, body: &str| {
-            codes(&format!("  /**\n   * @slot header\n{tags}   */\n  & > h2[data-component=\"CardHeader\"] {{\n{body}  }}"))
+            codes(&format!("  /**\n   * A title.\n{tags}   */\n  & > h2[data-slot=\"header\"] {{\n{body}  }}"))
         };
         assert_eq!(part("   * @flag strong\n", "    &[data-strong] { gap: var(--space-sm); }\n"), []);
         // a flag without a style, a token that does not exist, a token in a property it is not for
@@ -214,8 +223,33 @@ mod tests {
         assert_eq!(part("", "    gap: var(--space-md);\n"), [("unknown-token", 6)]);
         assert_eq!(part("", "    color: var(--space-sm);\n"), [("token-not-for", 6)]);
         // however deep
-        let title = "    /** @slot title */\n    & > span[data-component=\"CardTitle\"] {\n      &[data-strong] { gap: 0; }\n    }\n";
+        let title = "    /** A title. */\n    & > span[data-slot=\"title\"] {\n      &[data-strong] { gap: 0; }\n    }\n";
         assert_eq!(part("", title), [("undeclared-style", 8)]);
+    }
+
+    #[test]
+    fn names_a_part_by_its_slot_in_the_errors() {
+        let source = "section[data-component=\"Card\"] {\n  & > h2[data-slot=\"header\"] {\n    &[data-big] { gap: 0; }\n  }\n}\n";
+        let mut diags = Vec::new();
+        build_model(&sources(&[("components/Card.css", source)]), &mut diags);
+        // not CardHeader, a name the file does not write
+        assert_eq!(diags[0].message, "[data-big]: no variant or flag big in the doc comment of header of Card");
+    }
+
+    #[test]
+    fn checks_a_part_in_a_state_of_its_host() {
+        // a Card with a flag, a part, and the look of the part in the given state
+        let codes = |state: &str, declaration: &str| {
+            let source = format!("/**\n * @flag compact\n */\nsection[data-component=\"Card\"] {{\n  /** A title. */\n  & > h2[data-slot=\"header\"] {{\n  }}\n  {state} > h2[data-slot=\"header\"] {{\n    {declaration}\n  }}\n}}\n");
+            let mut diags = Vec::new();
+            build_model(&sources(&[("components/Card.css", &source)]), &mut diags);
+            diags.iter().map(|diag| (diag.code, diag.line)).collect::<Vec<_>>()
+        };
+        // the flag has its style, though only a part shows it
+        assert_eq!(codes("&[data-compact]", "gap: var(--space-sm);"), []);
+        // the state is checked as the host's, the declarations as the part's
+        assert_eq!(codes("&[data-wide]", "gap: 0;"), [("undeclared-style", 8), ("unstyled", 2)]);
+        assert_eq!(codes("&[data-compact]", "color: var(--space-sm);"), [("token-not-for", 9)]);
     }
 
     #[test]

@@ -26,7 +26,6 @@ const slot = (name, optional, multiple, part = {}) => ({
   name,
   optional,
   multiple,
-  doc: "",
   line: 1,
   component: component({ name: "CardBody", element: "div", ...part }),
 });
@@ -145,9 +144,10 @@ test("refuses a prop React keeps for itself, where it is declared", () => {
   assert.throws(() => written(component({ flags: [flag] })), /components\/Card\.css:3: ref is a prop React keeps/);
 });
 
-test("writes a slot as the props of its part, rendered by the host", () => {
-  // one part per slot in a design system: the same one four times here, to compare the four signs
-  const out = written(component({ slots: [slot("one", false, false), slot("maybe", true, false), slot("some", false, true), slot("any", true, true)] }));
+test("writes a slot as the props of its part, written by the host", () => {
+  // the same part in four slots, to compare how many each takes
+  const part = { content: "text" };
+  const out = written(component({ slots: [slot("one", false, false, part), slot("maybe", true, false, part), slot("some", false, true, part), slot("any", true, true, part)] }));
   assert.equal(
     out.slice(0, out.indexOf("export type CardBodyProps")),
     `/** An item of a list: give it a key when the list can change, so that React follows each item. */
@@ -164,10 +164,10 @@ export function Card(props: CardProps): ReactElement {
   return createElement(
     "section",
     { "data-component": "Card" },
-    createElement(CardBody, props.one),
-    props.maybe && createElement(CardBody, props.maybe),
-    props.some.map((item, index) => createElement(CardBody, { ...item, key: item.key ?? index })),
-    props.any?.map((item, index) => createElement(CardBody, { ...item, key: item.key ?? index })),
+    createElement("div", { "data-slot": "one" }, props.one.children),
+    props.maybe && createElement("div", { "data-slot": "maybe" }, props.maybe.children),
+    props.some.map((item, index) => createElement("div", { "data-slot": "some", key: item.key ?? index }, item.children)),
+    props.any?.map((item, index) => createElement("div", { "data-slot": "any", key: item.key ?? index }, item.children)),
   );
 }
 
@@ -175,15 +175,46 @@ export function Card(props: CardProps): ReactElement {
   );
 });
 
-test("writes a part after its host, and does not export its function", () => {
-  const cell = slot("cells", false, true, { name: "TableCell", element: "td", content: "any", description: "A cell." });
-  const row = slot("row", false, false, { name: "TableRow", element: "tr", slots: [cell] });
-  const out = written(component({ name: "Table", element: "table", slots: [row] }), component({ name: "Badge", element: "span" }));
-  // each host, then its parts, before the next component of the design system
-  assert.deepEqual(out.match(/^(export )?function \w+/gm), ["export function Table", "function TableRow", "function TableCell", "export function Badge"]);
-  // the props of a part are a type the view writes: exported
-  assert.match(out, /\n\/\*\* A cell\. \*\/\nexport type TableCellProps = \{\n  children: ReactNode;\n\};\n\nfunction TableCell\(props: TableCellProps\): ReactElement \{/);
-  assert.match(out, /\n    createElement\(TableRow, props\.row\),\n/);
+test("writes a part in its host, with a props type and no function", () => {
+  const cell = slot("cells", false, true, { name: "TableRowsCells", element: "td", content: "any", description: "A cell.", attrs: [{ name: "colspan", optional: true, type: "number", doc: "", line: 3 }] });
+  const rows = slot("rows", true, true, { name: "TableRows", element: "tr", slots: [cell], flags: [{ name: "selected", attribute: "data-selected", doc: "", line: 2 }] });
+  const body = slot("body", false, false, { name: "TableBody", element: "tbody", slots: [rows] });
+  const out = written(component({ name: "Table", element: "table", slots: [body] }), component({ name: "Badge", element: "span" }));
+  // a function per component of a file, none for a part
+  assert.deepEqual(out.match(/^(export )?function \w+/gm), ["export function Table", "export function Badge"]);
+  // the props of a part are a type the view writes: exported, after its host and before the next component
+  assert.deepEqual(out.match(/^export type \w+Props/gm), ["export type TableProps", "export type TableBodyProps", "export type TableRowsProps", "export type TableRowsCellsProps", "export type BadgeProps"]);
+  // what the part's comment says is the doc of the slot too
+  assert.match(out, /\n  \/\*\* A cell\. \*\/\n  cells: readonly \[Keyed<TableRowsCellsProps>, /);
+  // the host writes the whole tree: a part carries its slot and reads its props where the view gave them
+  assert.ok(
+    out.includes(`export function Table(props: TableProps): ReactElement {
+  return createElement(
+    "table",
+    { "data-component": "Table" },
+    createElement(
+      "tbody",
+      { "data-slot": "body" },
+      props.body.rows?.map((item, index) => createElement(
+        "tr",
+        { "data-slot": "rows", key: item.key ?? index, "data-selected": item.selected ? "" : undefined },
+        item.cells.map((item2, index2) => createElement("td", { "data-slot": "cells", key: item2.key ?? index2, colSpan: item2.colspan satisfies ComponentProps<"td">["colSpan"] }, item2.children)),
+      )),
+    ),
+  );
+}
+`),
+    out,
+  );
+});
+
+test("writes a parameter only when a prop is read, in the component or in a part", () => {
+  const rule = (optional) => written(component({ slots: [slot("rule", optional, false, { name: "CardRule", element: "hr" })] }));
+  // one part that reads nothing: nothing is read from the props
+  assert.match(rule(false), /export function Card\(\): ReactElement \{\n  return createElement\(\n    "section",\n    \{ "data-component": "Card" \},\n    createElement\("hr", \{ "data-slot": "rule" \}\),\n/);
+  // a part that can be left out: the props say whether it is there
+  assert.match(rule(true), /export function Card\(props: CardProps\): ReactElement \{/);
+  assert.match(rule(true), /\n    props\.rule && createElement\("hr", \{ "data-slot": "rule" \}\),\n/);
 });
 
 test("writes the content as children", () => {

@@ -280,6 +280,25 @@ pub fn read_selector(text: &str) -> Option<Selector> {
     })
 }
 
+// a selector split at its >: &[data-tone="danger"] > h2 -> ("&[data-tone=\"danger\"]", "h2")
+// None without a >, or for a list of selectors: a comma makes several
+pub fn split_child(text: &str) -> Option<(&str, &str)> {
+    let mut parser = Parser::new(text);
+    // where the text goes on after the first >
+    let mut after = None;
+    // cssparser skips what brackets and parentheses hold: :has(> a) has no > of its own here
+    while let Ok(token) = parser.next_including_whitespace().cloned() {
+        match token {
+            Token::Comma => return None,
+            Token::Delim('>') if after.is_none() => after = Some(parser.position().byte_index()),
+            _ => {}
+        }
+    }
+    let after = after?;
+    // > is one byte long: what is before it stops one byte earlier
+    Some((text[..after - 1].trim_end(), text[after..].trim_start()))
+}
+
 // an attribute asked of the component's element, in a selector nested in its rule:
 // &[data-tone="info"] { … } styles the component whose tone is info
 #[derive(Debug, PartialEq)]
@@ -626,6 +645,20 @@ mod tests {
         ] {
             assert!(selector(text).is_none(), "{text}");
         }
+    }
+
+    #[test]
+    fn splits_a_selector_at_its_child() {
+        assert_eq!(split_child("&[data-tone=\"danger\"] > h2[data-component=\"CardHeader\"]"), Some(("&[data-tone=\"danger\"]", "h2[data-component=\"CardHeader\"]")));
+        assert_eq!(split_child("&:hover>h2"), Some(("&:hover", "h2")));
+        // at the first one
+        assert_eq!(split_child("& > a > b"), Some(("&", "a > b")));
+        // not at one inside brackets, parentheses or a string
+        assert_eq!(split_child("&:has(> a)"), None);
+        assert_eq!(split_child("&[data-tone=\">\"]"), None);
+        assert_eq!(split_child("&:hover"), None);
+        // a list is several selectors
+        assert_eq!(split_child("&[data-a] > h2, &[data-b] > h2"), None);
     }
 
     // the conditions of a nested selector, as (attribute, value, not)

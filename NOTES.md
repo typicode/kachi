@@ -39,8 +39,8 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Une seule `css-syntax` par fichier, et rien d'autre n'est lu dans ce fichier. Si quelque chose n'est pas fermé, c'est lui qui est signalé (le plus à l'intérieur).
 - Une propriété = un seul nom, suivi de `:`.
 - 20 codes (33 avant le 2026-12-08). Un code nomme la famille ; le message et le fix disent le cas. Personne ne désactive une règle par son code, donc pas besoin d'un code par cas.
-- `file-syntax` : un fichier qui tient autre chose que sa forme. `tokens.css` : autre chose que `:root { … }` avec des tokens et `color-scheme`. `base.css` : un autre sélecteur que `html`, `body`, une propriété personnalisée, une règle imbriquée. Un composant : pas de règle, ou à côté de sa règle une deuxième règle, une déclaration, ou un `@…` autre que `@keyframes`, `@property`, `@font-face`.
-- `selector-syntax` : un sélecteur que kachi ne lit pas. Celui de la règle n'est pas `element[attr="valeur"]…[data-component="Nom"]` (ou `[attr]` sans valeur) : valeur sans guillemets, `data-component` pas en dernier, attribut écrit deux fois, élément en majuscules, `[style="…"]` ou `data-*` fixe, tout le reste (`:hover`, `.classe`, espace, virgule). Un sélecteur imbriqué : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut.
+- `file-syntax` : un fichier qui tient autre chose que sa forme. `tokens.css` : autre chose que `:root { … }` avec des tokens et `color-scheme`. `base.css` : un autre sélecteur que `html`, `body`, une propriété personnalisée, une règle imbriquée. Un composant : pas de règle, ou à côté de sa règle une deuxième règle, une déclaration, ou un `@…` autre que `@keyframes`, `@property`, `@font-face`. Une pièce déclarée dans une règle imbriquée (`&:hover { … }`, `@media`) au lieu de la règle de son hôte.
+- `selector-syntax` : un sélecteur que kachi ne lit pas. Celui de la règle n'est pas `element[attr="valeur"]…[data-component="Nom"]` (ou `[attr]` sans valeur) : valeur sans guillemets, `data-component` pas en dernier, attribut écrit deux fois, élément en majuscules, `[style="…"]` ou `data-*` fixe, tout le reste (`:hover`, `.classe`, espace, virgule). Un sélecteur imbriqué : sans `&`, un autre élément (`& svg`, `& > h2`), `.classe`, `#id`, attribut sans guillemets ou en partie (`^=`), attribut caché dans `:is(…)`/`:has(…)`, `:not()` avec autre chose qu'un seul attribut. Une pièce dans un état de son hôte (`&[data-tone="danger"] > h2[…]`) que l'hôte n'a pas déclarée au-dessus.
 - `undeclared-style` : un `data-*` stylé sans `@variant` ni `@flag` (did you mean).
 - `unknown-value` : `[data-tone="dangr"]`, valeur que le variant n'a pas (did you mean).
 - `wrong-style` : le style ne va pas avec ce qui est déclaré : variant sans valeur (`&[data-tone]`), `&:not([data-tone])` sur un variant obligatoire, flag avec une valeur.
@@ -54,10 +54,10 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - `token-without-for` : token sans `@for` au-dessus de lui.
 - `unknown-tag` : tag inconnu dans un commentaire de doc (`@varient`) ; propose le plus proche à 2 lettres près.
 - `tag-syntax` : une ligne de tag que kachi ne sait pas lire. Incomplète (`@variant tone`, `@flag`, `@slot` sans nom) ; une valeur vide ou écrite deux fois (`info||danger`) ; un type d'`@attr` inconnu, `@value` avec un autre type que `number`, `@attr style` ; du texte après la déclaration sans ` - ` (`@variant tone info | danger`, `@flag strong Draws the eye.`), ou un ` - ` sans texte.
-- `invalid-name` : nom mal formé (aussi pour le nom dans le sélecteur). Variant, flag, slot : minuscule puis lettres et chiffres. Attribut : tirets permis (`aria-label`). Composant : majuscule puis lettres et chiffres.
+- `invalid-name` : nom mal formé (aussi pour le nom dans le sélecteur). Variant, flag, slot : minuscule puis lettres et chiffres. Attribut : tirets permis (`aria-label`). Composant : majuscule puis lettres et chiffres. Un `@variant slot` ou un `@flag component` : ils s'écriraient `data-slot`, `data-component`, que kachi lit lui-même.
 - `duplicate` : déclaré deux fois. Un nom dans le composant (variants, flags, attributs et slots partagent leurs noms), un nom de composant dans le design system, un événement, `@content` ou `@slot`, un token, un `@value` qui porte le nom d'un token. Pas de noms réservés : React n'est pas la seule cible.
 - `slots-and-content` : `@content` sur un composant qui a des pièces.
-- `slot-host` : une pièce et sa place ne vont pas l'une sans l'autre : une pièce sans `@slot`, ou un `@slot header` sur le composant d'un fichier, qui n'a pas d'hôte.
+- `slot-host` : un `@slot` sur le composant d'un fichier, qui ne remplit aucune place. (Une pièce sans `@slot` n'est plus une erreur : sa place en prend exactement une.)
 - Revu le 2026-12-08 et gardé : `&:not([data-tone])` sur un variant obligatoire (le commentaire et le CSS se contredisent : le miroir de `unstyled`) ; l'élément en minuscules (le lecteur React écrit `ComponentProps<"div">`). (`@host`, gardé ce jour-là, a disparu le même jour avec les pièces imbriquées.)
 - Ordre : `tokens.css`, puis chaque composant par nom de fichier, puis les noms de composants écrits deux fois.
 
@@ -86,7 +86,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Ligne incomplète ou tag inconnu : une erreur (voir Erreurs), la ligne n'est pas gardée.
 - `@attr value string`, `@attr placeholder? string`, `@attr loading? lazy|eager` : nom, optionnel ou non, type tel qu'écrit.
 - `@content` : tout contenu. `@content text` : texte seul. Les deux peuvent avoir ` - texte` (`contentDoc` dans le JSON). Sans ligne `@content` : rien.
-- `@slot header`, dans le commentaire d'une pièce : sa place chez son hôte. Voir « Pièces imbriquées ».
+- `@slot optional`, `@slot multiple` ou les deux, dans le commentaire d'une pièce : combien sa place en prend. Le nom de la place est dans le sélecteur (`data-slot`). Voir « Pièces imbriquées ».
 - Pièces ou contenu libre, pas les deux. Contenu libre au milieu de pièces = une pièce qui prend `@content`.
 - `@example` et son HTML : pas lus.
 - `check` lit chaque composant : le commentaire et la règle racine. Les styles dans la règle : pas encore.
@@ -107,7 +107,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Pas fait : `var()` dans les valeurs de `tokens.css` (un token qui en cite un autre) ; valeur littérale là où des tokens existent (`padding: 13px`).
 - Valeurs d'un variant ou d'un ensemble d'`@attr` : chacune écrite une fois, aucune vide. Un `data-*` fixé dans le sélecteur : refusé, c'est l'espace des variants et des flags (voir « Attributs fixes »).
 
-## Pièces imbriquées (décidé le 2026-12-08, en cours : voir PLAN, phase 6c)
+## Pièces imbriquées (décidé le 2026-12-08 ; `data-slot` depuis le 2026-12-09, voir « Fait (43) » : les exemples d'avant écrivent encore `data-component="CardHeader"` et `@slot header?`)
 
 - Un composant privé (une pièce) s'écrit dans la règle de son hôte : `& > h2[data-component="CardHeader"] { … }`. Il n'a plus de fichier ni de `@host`.
 - Pourquoi : l'imbrication dit toute seule ce que `@slot` et `@host` disaient chacun de son côté. Plus de `slot-host`, plus de vérification entre fichiers ; le sélecteur ne s'applique que dans l'hôte.
@@ -127,16 +127,59 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Fait (39) : le lecteur React aplatit l'arbre (`withParts` : un composant, puis ses pièces et les leurs) et écrit chacun comme avant. Une pièce porte `part: true` : sa fonction n'est pas exportée, son type de props l'est (la vue l'écrit).
   - Vérifié : `design.ts` de `example/design` a les mêmes 88 blocs qu'avant la migration, dans un autre ordre (chaque hôte suivi de ses pièces, au lieu de l'ordre des fichiers). `example/app` : `vite build` et `tsc --noEmit` passent ; dans la page, les pièces sont stylées par les sélecteurs imbriqués (`CardHeader`, `TableHeaderCell`, `TableCell`, `FieldLabel`).
   - Le plugin Vite n'a pas changé : il ne lit pas le JSON.
-- À décider en route : le signe pour « zéro ou plusieurs » (`@slot items? ListItem+` aujourd'hui) ; un nom de pièce unique dans le design system ou seulement dans son hôte ; styler une pièce selon l'état de l'hôte (`&[data-tone="danger"] > h2[…]`) ; une pièce ailleurs que directement dans la règle (dans `&:hover`, acceptée pour l'instant).
+- Fait (40) : messages relus en déclenchant 42 erreurs sur des pièces (`kachi check` sur des design systems jetables, hors du dépôt). Cinq trompaient :
+  - `& > h2`, `& > .title`, `& > h2[…]:hover` : le message montrait `h2` sans `& >` et le `fix` parlait de `span[data-component="Badge"]`. `read_head` reçoit le sélecteur comme écrit (pour le message) et celui de la pièce (`Option<&str>`, pour la lecture) ; le `fix` d'une pièce dit qu'un autre élément est une pièce et qu'un état va dans sa règle.
+  - Un sélecteur sans `data-component` du tout disait « data-component is not the last attribute » : maintenant « no data-component » (vaut aussi pour la règle du fichier).
+  - Une pièce écrite deux fois (pour la styler dans un `@media`) disait « a part with no @slot » : maintenant `duplicate`, « already a part of Card, with @slot header line 3 », et le `fix` dit de mettre le `@media` ou l'état dans sa règle. La seconde n'est pas lue.
+  - Un `@slot` illisible (`@slot header?+`, `@slot Header`) donnait deux erreurs, la sienne puis « no @slot » : la seconde est tue quand le commentaire de la pièce a déjà une erreur. Le message d'un nom de place mal formé est le sien (un signe au plus), plus celui des variants.
+  - `undeclared-style` et `unstyled` disaient « the doc comment », « the rule » : avec un hôte et ses pièces dans le fichier, lequel ? Ils nomment le composant (`in the doc comment of CardHeader`, `in the rule of CardHeader`), pour un composant de fichier aussi.
+  - Pas touché : `@slot header? CardHeader` (l'ancienne forme) dit « "CardHeader" after the declaration, without a hyphen » ; pas de code de transition.
+- Fait (41) : une pièce dans un état de son hôte, `&[data-tone="danger"] > h2[data-component="CardHeader"] { … }` (décidé avec Vincent le 2026-12-09). Sans cela, la pièce devait porter son propre `@variant tone` et la vue le répéter : un état écrit à deux endroits, que kachi ne peut pas comparer.
+  - `split_child` (dans `css.rs`) coupe le sélecteur à son premier `>`, hors crochets et parenthèses ; rien pour une liste (une virgule). `read_part_in_state` (dans `rule.rs`) lit l'avant comme un sélecteur imbriqué de l'hôte (`read_styled` : ses attributs vont dans `styled` de l'hôte, donc un flag stylé seulement par une pièce est stylé), l'après comme le sélecteur d'une pièce (`read_head`), cherchée dans `slots` de l'hôte par son nom, son élément et ses attributs fixes ; ce que la règle contient est lu dans la pièce (`read_block`).
+  - La pièce est déclarée avant : sinon `selector-syntax`, « Card has no part h2[…] above ». Même message pour un autre élément ou une pièce d'un autre niveau.
+  - Une seule écriture. La forme imbriquée (`&[data-tone="danger"] { & > h2[…] { … } }`) est un `duplicate` quand la pièce existe, avec un `fix` qui montre la forme à plat.
+  - Pas lu : une liste (`&[data-a] > h2[…], &[data-b] > h2[…]`), une chaîne vers une pièce plus profonde (`&[data-striped] > tbody[…] > tr[…]`), un autre lien que `>`. À faire quand l'exemple en a besoin.
+  - Pas dans le JSON : les styles n'y sont pas. Le lecteur React ne change pas.
+  - `example/design` ne s'en sert pas encore : essayé sur des design systems jetables (9 cas) et dans les tests.
+- Fait (42) : une pièce se déclare dans la règle même de son hôte. Dans une règle imbriquée (`&:hover { … }`, `@media`, la règle d'une pièce dans un état de son hôte) : `file-syntax`, « CardHeader: a part declared in a rule nested in the rule of Card ». Avant, elle était lue comme si elle était dans la règle, alors que le CSS ne la style que dans cet état.
+  - `read_block` reçoit `Within` au lieu du booléen `nested` : `Rule` (la règle d'un composant ou d'une pièce), `Nested` (une règle imbriquée ou un `@media`), `Beside` (`@keyframes` à côté de la règle, dont les blocs ne sont pas des sélecteurs).
+  - Une pièce déjà déclarée, réécrite dans un état : toujours `duplicate`, vérifié avant, parce que son `fix` montre la forme à plat.
+  - Reste permis dans un `@media` : une pièce dans un état de son hôte (`&:hover > h2[…]`), et tout ce qui concerne l'élément lui-même.
+- Fait (43) : `data-slot` (décidé avec Vincent le 2026-12-09). Une pièce avait deux noms, sa place (`header`) et son composant (`CardHeader`), le second presque toujours l'hôte suivi du premier. Elle n'en a plus qu'un, dans le sélecteur : `& > h2[data-slot="header"]`, et dans le HTML : `<h2 data-slot="header">`.
+  - Pourquoi pas sans attribut du tout (`& > h2`) : deux pièces du même élément dans un hôte (`p` pour `hint` et `error`) ne se distingueraient plus, et il faudrait alors une seconde écriture.
+  - Le nom d'une place est local à son hôte : `header` dans `Card` et dans `Dialog`. Dans l'hôte, il partage ses noms avec les variants, flags et attributs (`duplicate`), et une place n'est écrite qu'une fois.
+  - Le HTML distingue ce qui appartient au parent (`data-slot`) de ce qui est posé là comme contenu (`data-component`). Un élément ne dit plus seul ce qu'il est : `<h2 data-slot="header">` se lit avec son parent.
+  - `@slot optional`, `@slot multiple`, `@slot optional multiple` (dans un ordre ou l'autre) ; pas de ligne : exactement une. Les signes `?`, `+`, `*` sont partis avec le nom. Écarté : `@optional` et `@many` seuls (au-dessus de `@content text`, `@optional` se lit « contenu optionnel ») ; `many` (HTML et le JSON disent `multiple`). Choix des mots proposé par Claude en cours de pas, à confirmer.
+  - Le commentaire d'une pièce est donc facultatif, et `slot-host` ne vaut plus que pour un `@slot` sur le composant d'un fichier.
+  - « Exactement une » reste sans ligne (confirmé par Vincent le 2026-12-09) : c'est la règle des `@variant` et des `@attr`, où ce qui n'est pas marqué est obligatoire, et c'est le cas le plus strict, donc un oubli se voit dans tsc. Écarté : `@slot required` sur chaque pièce (une ligne de plus sur 7 des 16 pièces de l'exemple, le commentaire redevenu obligatoire, deux conventions dans kachi).
+  - Le nom du composant est dérivé en Rust (`part_name` : `Card` + `header` = `CardHeader`, `CardHeadRow` + `cells` = `CardHeadRowCells`) : un lecteur ne refait pas la conversion, et les erreurs s'en servent (`in the doc comment of CardHeader`). `check_names` reste : un fichier `CardHeader.css` à côté d'une place `header` de `Card` est un `duplicate`.
+  - `slot` et `component` sont refusés comme noms de variant ou de flag (`invalid-name`) : ils s'écriraient `data-slot`, `data-component`. Un `@attr slot` reste permis (c'est l'attribut HTML).
+  - Dans le code : `read_head` attend `data-slot` en dernier pour une pièce (`key`), `Head.name` est alors le nom de la place ; `Place` n'a plus de `doc` et sa ligne est celle du sélecteur ; `Component` garde `slot_line`, `slot_optional`, `slot_multiple` le temps de lire le commentaire (à la place de `place: Option<Place>`). La lecture d'une pièce dans `read_block` est aplatie (des `continue` au lieu d'un `match` imbriqué).
+  - L'attribut natif `slot="header"` est écarté : il a un sens dans le shadow DOM.
+  - `example/design` migré par un script (hors du dépôt) : 16 pièces, et le HTML des `@example`.
+- Fait (44) : le lecteur React écrit `"data-slot": "header"` sur une pièce (`withParts` lui passe le nom de sa place) et `data-component` sur les autres ; le texte d'un slot est la description de sa pièce. Les noms de types suivent le JSON : `CardBodiesProps`, `ListItemsProps`, `TableBodyRowsCellsProps`.
+  - Vérifié : `example/app` se construit (`vite build`, `tsc --noEmit`) ; dans la page, 10 places différentes portent `data-slot`, aucune pièce ne porte plus `data-component`, et les styles sont ceux d'avant (`header` : padding 12px, graisse 600 ; `th` : bordure 2px ; `td` : padding 8px ; `label` : grille). Aucune erreur dans la console.
+- Fait (45) : `label` sur `Component` (hors du JSON) : comment les erreurs l'appellent. Le nom pour le composant d'un fichier ; pour une pièce, `header of Card`, et plus bas `cells of row of head of Table` (la place, puis le `label` de l'hôte). Le nom dérivé (`CardHeader`) n'est écrit nulle part dans le fichier : il reste dans le JSON et pour les lecteurs.
+  - Messages touchés : `undeclared-style`, `unstyled` (style et `@value`), `slots-and-content`, `duplicate` d'une place, `file-syntax` d'une pièce déclarée dans une règle imbriquée, `selector-syntax` d'une pièce absente.
+  - `check_names` dit d'où vient un nom dérivé déjà pris : « CardHeader: already the name of header of Card, in components/Card.css », « headerRow of Card is named CardHeaderRow: already the name of row of header of Card ».
+- Fait (46) : dans le lecteur React, une pièce n'est plus une fonction (décidé avec Vincent le 2026-12-09). Elle l'était parce qu'au pas 39 le plus simple était d'aplatir l'arbre et d'écrire chaque pièce comme un composant ; mais elle n'a ni état ni hook, seul son hôte l'appelait, et les outils React montraient des noms dérivés (`CardBodies`).
+  - `element(component, from, part, depth, indent)` écrit le `createElement(…)` d'un composant ou d'une pièce : `from` dit où lire les props (`props`, `props.header`, `item`), `part` porte la place et la clé d'une pièce. Une pièce sans pièces tient sur une ligne ; sinon l'arbre s'écrit comme le HTML.
+  - Un tableau dans un tableau nomme ses éléments `item2`, `index2` : pas de nom masqué.
+  - `readsProps` dit si la fonction lit ses props, pièces comprises (un paramètre non lu est une erreur sous `noUnusedParameters`) : une place optionnelle ou multiple est lue ; une pièce seule et obligatoire, seulement si elle lit quelque chose.
+  - Les types nommés des pièces restent (`CardHeaderProps`) : une vue qui construit ses lignes à part les écrit. C'est tout ce à quoi sert encore le nom dérivé.
+  - Vérifié : `example/app` se construit (`vite build`, `tsc --noEmit`) ; `design.ts` passe de 43 fonctions à 27 et de 662 lignes à 550 ; dans la page, même HTML et mêmes styles, une ligne ajoutée au tableau s'affiche, aucune alerte de clé dans la console.
+- L'arité est dans le commentaire, pas dans le sélecteur (décidé avec Vincent le 2026-12-09). CSS sait dire « le seul » sur la pièce (`:nth-child(1 of …):nth-last-child(1 of …)`) mais « présent » seulement sur l'hôte (`:has(> …)`) : l'arité serait à deux endroits, le cas courant (exactement un) serait le plus long à écrire, un contrat non tenu retirerait le style sans message, et kachi devrait imposer une forme de sélecteur.
+  - Conséquence : en HTML seul, sans lecteur, rien ne vérifie l'arité (en JSX, c'est le type des props). Piste si cela gêne, pas faite : une feuille de débogage dérivée des signes, qui entoure ce qui ne tient pas le contrat (`:not(:has(> …))`, `:nth-child(n + 2 of …)`).
+- Plus rien à décider sur le nom des pièces : il est dérivé, et la place est locale à l'hôte (pas 43).
 
 ## JSON
 
 - `{ "version": 1, "tokens": […], "components": […] }`.
 - Token : `name`, `value`, `properties`, `line`.
-- Composant : `name` (`Badge`), `file`, `element` (`span`), `fixed` (`[{ name, value }]`, `value` à `null` sans valeur), `description`, `variants`, `flags`, `attrs`, `slots`, `content`, `hosts`.
+- Composant : `name` (`Badge`), `file`, `element` (`span`), `fixed` (`[{ name, value }]`, `value` à `null` sans valeur), `description`, `variants`, `flags`, `attrs`, `slots`, `content`.
 - Attribut : `name`, `optional`, `type`, `line`.
 - `content` : `"none"`, `"any"` ou `"text"`.
-- Slot : `name`, `optional`, `component`, `multiple`, `doc`, `line`.
+- Slot : `name`, `optional`, `multiple`, `line` (celle du sélecteur), `component` (la pièce entière, un composant comme les autres, nommé d'après l'hôte et la place : `CardHeader`). Plus de `doc` : c'est la description de la pièce.
 - `doc` aussi sur variant, flag, attribut (vide s'il n'y a pas de texte).
 - Un variant et un flag portent leur attribut (`"attribute": "data-tone"`) : un lecteur ne refait pas la conversion `fullWidth` → `data-full-width`.
 - Les numéros de ligne sont dans le JSON (utile pour pointer vers la source).
@@ -146,7 +189,7 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 ## Lecteur React (`npm/kachi/readers/react.mjs`)
 
 - JS sans dépendance, Node via mise (`mise.toml` du projet). Lit le JSON sur l'entrée standard, écrit un seul `design.ts` : types et fonctions ensemble, ils ne peuvent pas diverger.
-- Par composant : `export type CardProps = { … }` et sa fonction. Une pièce : la fonction n'est pas exportée, seul l'hôte la rend.
+- Par composant d'un fichier : `export type CardProps = { … }` et sa fonction. Une pièce : son type de props, exporté (la vue l'écrit), et pas de fonction : son hôte l'écrit.
 - Variant → union de chaînes ; flag → `boolean` toujours optionnel ; attr → `string`/`number`/`boolean` ou union (`lazy|eager`) ; nom avec tiret entre guillemets.
 - Slot → les props du composant du slot (pas un élément React : tsc ne sait pas vérifier le type d'un élément JSX). Plusieurs : tableau ; obligatoire et plusieurs : au moins un (`readonly [T, ...T[]]`).
 - `@content` → `children: ReactNode` ; `@content text` → `children: string`. Obligatoire dans les deux cas.

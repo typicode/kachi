@@ -18,24 +18,31 @@ span[data-component="Badge"] {
 }
 ```
 
-A part is a component nested in the rule of its host. Its comment names the place it fills:
+A part is a component nested in the rule of its host. Its selector names the slot it fills:
 
 ```css
 section[data-component="Card"] {
   border: 1px solid var(--color-border);
 
   /**
-   * @slot header?
+   * @slot optional
    * @content text
    */
-  & > h2[data-component="CardHeader"] { … }
+  & > h2[data-slot="header"] { … }
 
   /**
-   * @slot bodies+
+   * @slot multiple
    * @content
    */
-  & > div[data-component="CardBody"] { … }
+  & > div[data-slot="bodies"] { … }
 }
+```
+
+```html
+<section data-component="Card">
+  <h2 data-slot="header">Invoice 42</h2>
+  <div data-slot="bodies">Paid.</div>
+</section>
 ```
 
 Tokens are custom properties, each group saying which properties it is for:
@@ -88,8 +95,9 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
   custom property `--progress`. `number` is the only type for now.
 - `@event click`: an event of its element a view can listen to, by its name in the DOM; any
   other is refused.
-- `@slot header`, in the comment of a part: the place it fills in its host. `@slot header?` (can be
-  left empty), `@slot bodies+` (one or more), `@slot items*` (any number). Rendered in the order of the parts.
+- `@slot optional`, `@slot multiple` or `@slot optional multiple`, in the comment of a part: its slot
+  can be left empty, takes several, or both. Without the line, the slot takes exactly one. Parts are
+  rendered in the order they are written.
 - `@content` (any content) or `@content text`. Not for a component with parts.
 
 ## Checks
@@ -102,8 +110,13 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
   Only `@keyframes`, `@property` and `@font-face` go beside the rule.
 - A rule nested in it is about the same element: `&[data-tone="info"]`, `&[data-strong]`,
   `&:not([data-tone])`, `&:hover`, `&::before`, several separated by commas. No class.
-- Or it is a part, written `& > element[data-component="Name"]`: a component like the others, checked as
-  one, with its doc comment right above it and parts of its own. Nothing else reaches another element.
+- Or it is a part, written `& > element[data-slot="name"]`: a component like the others, checked as
+  one, with its doc comment right above it and parts of its own. It is declared in the rule itself,
+  not in `&:hover { … }` or a `@media`. The name of a slot is its host's own: `header` can be a slot
+  of `Card` and of `Dialog`.
+- A part in a state of its host is written after it, the state before the `>`:
+  `&[data-tone="danger"] > h2[data-slot="header"]`. The state is checked as the host's, what
+  the rule holds as the part's. Nothing else reaches another element.
 - The comment and the CSS agree: every value of a `@variant` and every `@flag` has a style
   (`@variant tone` is `data-tone`, `@flag fullWidth` is `data-full-width`), and every `data-*`
   styled is declared, with a value that exists. `&:not([data-tone])` needs `tone` to be optional.
@@ -122,9 +135,12 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
 - Every tag is known and complete, with nothing after it but ` - ` and its text; a typo gets a
   "did you mean".
 - A name is well formed (`tone`, `aria-label` for an attribute, `CardHeader` for a component) and
-  declared once per component. A component's name is its own in the whole design system, a part's too.
+  declared once per component: variants, flags, attributes and slots share their names. No variant
+  or flag is called `slot` or `component`: `data-slot` and `data-component` are read by kachi.
+- A component's name is its own in the whole design system. A part is named after its host and
+  its slot (`CardHeader` for `header` in `Card`), in the JSON and for a reader.
 - A component takes parts or free content, not both, and writes `@content` once at most.
-- A part has a `@slot`, and only a part: the component of a file fills no place.
+- A part is written once. `@slot` is for a part only: the component of a file fills no slot.
 
 ## JSON
 
@@ -140,7 +156,7 @@ A `?` after a name makes it optional. Text about a tag goes after a hyphen:
     "attrs": [{ "name": "id", "optional": true, "type": "string", "doc": "", "line": 5 }],
     "values": [{ "name": "progress", "property": "--progress", "optional": false, "type": "number", "doc": "", "line": 6 }],
     "events": [{ "name": "click", "doc": "", "line": 7 }],
-    "slots": [{ "name": "header", "optional": true, "multiple": false, "doc": "", "line": 12, "component": { "name": "CardHeader", "element": "h2", … } }],
+    "slots": [{ "name": "header", "optional": true, "multiple": false, "line": 12, "component": { "name": "CardHeader", "element": "h2", … } }],
     "content": "none", "contentDoc": ""
   }]
 }
@@ -185,7 +201,7 @@ kachi json design | node node_modules/kachi/readers/react.mjs > design.ts
 
 ```ts
 import { createElement } from "react";
-import type { ComponentProps, Key, ReactElement } from "react";
+import type { ComponentProps, Key, ReactElement, ReactNode } from "react";
 
 export type Keyed<T> = T & { key?: Key };
 
@@ -196,21 +212,24 @@ export type CardProps = {
   strong?: boolean;
   id?: string;
   header?: CardHeaderProps;
-  bodies: readonly [Keyed<CardBodyProps>, ...Keyed<CardBodyProps>[]];
+  bodies: readonly [Keyed<CardBodiesProps>, ...Keyed<CardBodiesProps>[]];
 };
 
 export function Card(props: CardProps): ReactElement {
   return createElement(
     "section",
     { "data-component": "Card", "data-tone": props.tone, "data-strong": props.strong ? "" : undefined, id: props.id satisfies ComponentProps<"section">["id"] },
-    props.header && createElement(CardHeader, props.header),
-    props.bodies.map((item, index) => createElement(CardBody, { ...item, key: item.key ?? index })),
+    props.header && createElement("h2", { "data-slot": "header" }, props.header.children),
+    props.bodies.map((item, index) => createElement("div", { "data-slot": "bodies", key: item.key ?? index }, item.children)),
   );
 }
+
+export type CardHeaderProps = { children: string };
+export type CardBodiesProps = { children: ReactNode };
 ```
 
-A slot takes the props of its part: the host renders it, and the function of a part is not
-exported. A view imports the others and cannot write a component another way than the design system allows:
+A slot takes the props of its part, and the host writes the part itself: a part has a props type
+and no function of its own. A view imports the others and cannot write a component another way than the design system allows:
 
 ```tsx
 import { Card } from "./design";
@@ -220,8 +239,8 @@ import { Card } from "./design";
 
 ```html
 <section data-component="Card" data-tone="info">
-  <h2 data-component="CardHeader">Invoice 42</h2>
-  <div data-component="CardBody">Paid.</div>
+  <h2 data-slot="header">Invoice 42</h2>
+  <div data-slot="bodies">Paid.</div>
 </section>
 ```
 

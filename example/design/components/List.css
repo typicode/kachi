@@ -3,8 +3,8 @@
  *
  * @example
  *   <ul data-component="List">
- *     <li data-component="ListItem">billing</li>
- *     <li data-component="ListItem">refund</li>
+ *     <li data-slot="items">billing</li>
+ *     <li data-slot="items">refund</li>
  *   </ul>
  */
 ul[data-component="List"] {
@@ -16,10 +16,10 @@ ul[data-component="List"] {
   /**
    * One item of a list.
    *
-   * @slot items*
+   * @slot optional multiple
    *
    * @content
    */
-  & > li[data-component="ListItem"] {
+  & > li[data-slot="items"] {
   }
 }
