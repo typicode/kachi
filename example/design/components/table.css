@@ -1,7 +1,7 @@
 /**
  * A table: a head row, then a row per item.
  */
-table[data-component="Table"] {
+table[data-component="table"] {
   box-sizing: border-box;
   inline-size: 100%;
   border-collapse: collapse;

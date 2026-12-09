@@ -8,7 +8,7 @@ use serde::Deserialize;
 // a key kachi does not know is an error, not a key left out: "Base" is not "base"
 #[serde(deny_unknown_fields)]
 pub struct ComponentFile {
-    // its name in the design system: components/Badge.css
+    // its name in the design system: components/badge.css
     pub file: String,
     pub source: String,
 }
@@ -23,6 +23,11 @@ pub struct Sources {
     pub base: Option<String>,
     // sorted by file name
     pub components: Vec<ComponentFile>,
+}
+
+// by name, without the extension: page before page-title (with it, the hyphen comes before the dot)
+fn sort_components(components: &mut [ComponentFile]) {
+    components.sort_by(|a, b| a.file.trim_end_matches(".css").cmp(b.file.trim_end_matches(".css")));
 }
 
 fn read_file(path: &Path) -> Result<String, String> {
@@ -56,16 +61,16 @@ pub fn read_sources(dir: &str) -> Result<Sources, String> {
         }
     }
     // read_dir gives the files in no particular order
-    components.sort_by(|a, b| a.file.cmp(&b.file));
+    sort_components(&mut components);
     Ok(Sources { tokens, base, components })
 }
 
 // the files as JSON, for a caller that read them itself: JavaScript, through WebAssembly
-// { "tokens": "…", "base": "…", "components": [{ "file": "components/Badge.css", "source": "…" }] }
+// { "tokens": "…", "base": "…", "components": [{ "file": "components/badge.css", "source": "…" }] }
 pub fn parse_sources(json: &str) -> Result<Sources, String> {
     let mut sources: Sources = serde_json::from_str(json).map_err(|error| format!("sources: {error}"))?;
     // the caller gives the files in its own order
-    sources.components.sort_by(|a, b| a.file.cmp(&b.file));
+    sort_components(&mut sources.components);
     Ok(sources)
 }
 
@@ -78,8 +83,8 @@ mod tests {
         let json = r#"{
             "tokens": ":root {}",
             "components": [
-                { "file": "components/Card.css", "source": "b" },
-                { "file": "components/Badge.css", "source": "a" }
+                { "file": "components/card.css", "source": "b" },
+                { "file": "components/badge.css", "source": "a" }
             ]
         }"#;
         let sources = parse_sources(json).ok().unwrap();
@@ -87,7 +92,7 @@ mod tests {
         // base is an Option: left out of the JSON, it is None
         assert_eq!(sources.base, None);
         // sorted by file name, as when read from disk
-        assert_eq!(sources.components[0].file, "components/Badge.css");
+        assert_eq!(sources.components[0].file, "components/badge.css");
         assert_eq!(sources.components[1].source, "b");
     }
 

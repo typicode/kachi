@@ -3,6 +3,6 @@
  *
  * @content
  */
-div[role="tabpanel"][data-component="TabPanel"] {
+div[role="tabpanel"][data-component="tab-panel"] {
   padding: var(--space-md) 0;
 }

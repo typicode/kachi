@@ -1,7 +1,7 @@
 /**
  * Events in order, one per item.
  */
-ol[data-component="Timeline"] {
+ol[data-component="timeline"] {
   margin: 0;
   padding: 0;
   display: grid;

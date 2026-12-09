@@ -250,7 +250,7 @@ pub fn read_css(file: &str, src: &str) -> Result<Vec<Item>, Diag> {
     }
 }
 
-// a selector kachi reads: an element and the attributes it has, span[data-component="Badge"]
+// a selector kachi reads: an element and the attributes it has, span[data-component="badge"]
 pub struct Selector {
     pub element: String,
     // (name, value), in the order they are written; no value for [multiple]
@@ -472,12 +472,12 @@ mod tests {
 
     #[test]
     fn reads_a_rule_and_its_declarations() {
-        let (items, errors) = read("span[data-component=\"Badge\"] {\n  color: red;\n  gap: 1px\n}\n");
+        let (items, errors) = read("span[data-component=\"badge\"] {\n  color: red;\n  gap: 1px\n}\n");
         assert_eq!(errors.len(), 0);
         let Item::Block { prelude, line, items } = &items[0] else {
             panic!("expected a block");
         };
-        assert_eq!(prelude, "span[data-component=\"Badge\"]");
+        assert_eq!(prelude, "span[data-component=\"badge\"]");
         assert_eq!(*line, 1);
         // the last declaration needs no semicolon
         assert_eq!(declarations(items), [("color", "red"), ("gap", "1px")]);
@@ -614,34 +614,34 @@ mod tests {
     fn reads_an_element_and_its_attributes() {
         let pair = |name: &str, value: &str| (name.to_string(), Some(value.to_string()));
         assert_eq!(
-            selector("span[data-component=\"Badge\"]"),
-            Some(("span".to_string(), vec![pair("data-component", "Badge")]))
+            selector("span[data-component=\"badge\"]"),
+            Some(("span".to_string(), vec![pair("data-component", "badge")]))
         );
         assert_eq!(
-            selector("input[type=\"text\"][data-component='TextField']"),
-            Some(("input".to_string(), vec![pair("type", "text"), pair("data-component", "TextField")]))
+            selector("input[type=\"text\"][data-component='text-field']"),
+            Some(("input".to_string(), vec![pair("type", "text"), pair("data-component", "text-field")]))
         );
         assert_eq!(selector("span"), Some(("span".to_string(), Vec::new())));
         // an attribute with no value
         assert_eq!(
-            selector("select[multiple][data-component=\"Select\"]"),
-            Some(("select".to_string(), vec![("multiple".to_string(), None), pair("data-component", "Select")]))
+            selector("select[multiple][data-component=\"select\"]"),
+            Some(("select".to_string(), vec![("multiple".to_string(), None), pair("data-component", "select")]))
         );
     }
 
     #[test]
     fn reads_no_other_selector() {
         for text in [
-            "[data-component=\"Badge\"]",
-            "span[data-component=Badge]",
-            "span[data-component=\"Badge\" i]",
-            "span[data-component^=\"Badge\"]",
-            "span [data-component=\"Badge\"]",
-            "span[data-component=\"Badge\"]:hover",
-            "span[data-component=\"Badge\"], div",
-            "div span[data-component=\"Badge\"]",
+            "[data-component=\"badge\"]",
+            "span[data-component=badge]",
+            "span[data-component=\"badge\" i]",
+            "span[data-component^=\"badge\"]",
+            "span [data-component=\"badge\"]",
+            "span[data-component=\"badge\"]:hover",
+            "span[data-component=\"badge\"], div",
+            "div span[data-component=\"badge\"]",
             ".badge",
-            "*[data-component=\"Badge\"]",
+            "*[data-component=\"badge\"]",
         ] {
             assert!(selector(text).is_none(), "{text}");
         }
@@ -649,7 +649,7 @@ mod tests {
 
     #[test]
     fn splits_a_selector_at_its_child() {
-        assert_eq!(split_child("&[data-tone=\"danger\"] > h2[data-component=\"CardHeader\"]"), Some(("&[data-tone=\"danger\"]", "h2[data-component=\"CardHeader\"]")));
+        assert_eq!(split_child("&[data-tone=\"danger\"] > h2[data-component=\"card-header\"]"), Some(("&[data-tone=\"danger\"]", "h2[data-component=\"card-header\"]")));
         assert_eq!(split_child("&:hover>h2"), Some(("&:hover", "h2")));
         // at the first one
         assert_eq!(split_child("& > a > b"), Some(("&", "a > b")));

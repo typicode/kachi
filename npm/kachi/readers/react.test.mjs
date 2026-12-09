@@ -5,8 +5,8 @@ import { react } from "./react.mjs";
 
 // a component as kachi writes it, with only the fields a test changes
 const component = (fields) => ({
-  name: "Card",
-  file: "components/Card.css",
+  name: "card",
+  file: "components/card.css",
   element: "section",
   fixed: [],
   description: "",
@@ -47,7 +47,7 @@ test("imports only what the components use", () => {
 });
 
 test("writes what picks the handlers of an element, once", () => {
-  const out = react({ version: 1, tokens: [], components: [component({}), component({ name: "Badge", element: "span" })] });
+  const out = react({ version: 1, tokens: [], components: [component({}), component({ name: "badge", element: "span" })] });
   assert.equal(out.match(/^export type Handlers</gm).length, 1);
   assert.equal(out.match(/^function handlers\(/gm).length, 1);
 });
@@ -90,7 +90,7 @@ export type CardProps = Handlers<"section"> & {
 export function Card(props: CardProps): ReactElement {
   return createElement(
     "section",
-    { ...handlers(props), "data-component": "Card", role: "group", "data-tone": props.tone, "data-size": props.size, "data-full-width": props.fullWidth ? "" : undefined, id: props.id satisfies ComponentProps<"section">["id"], "aria-label": props["aria-label"] satisfies ComponentProps<"section">["aria-label"], loading: props.loading satisfies ComponentProps<"section">["loading"], htmlFor: props.for satisfies ComponentProps<"section">["htmlFor"], rows: props.rows satisfies ComponentProps<"section">["rows"], hidden: props.hidden satisfies ComponentProps<"section">["hidden"] },
+    { ...handlers(props), "data-component": "card", role: "group", "data-tone": props.tone, "data-size": props.size, "data-full-width": props.fullWidth ? "" : undefined, id: props.id satisfies ComponentProps<"section">["id"], "aria-label": props["aria-label"] satisfies ComponentProps<"section">["aria-label"], loading: props.loading satisfies ComponentProps<"section">["loading"], htmlFor: props.for satisfies ComponentProps<"section">["htmlFor"], rows: props.rows satisfies ComponentProps<"section">["rows"], hidden: props.hidden satisfies ComponentProps<"section">["hidden"] },
   );
 }
 `,
@@ -99,9 +99,9 @@ export function Card(props: CardProps): ReactElement {
 
 test("gives every element the handlers of the view: a component, and each of its parts", () => {
   const cell = slot("cells", "multiple", { element: "td", content: "any" });
-  const out = written(component({ name: "Button", element: "button", slots: [slot("label", "optional", { element: "span" }), cell] }));
+  const out = written(component({ name: "button", element: "button", slots: [slot("label", "optional", { element: "span" }), cell] }));
   assert.match(out, /^export type ButtonProps = Handlers<"button"> & \{\n  label\?: Handlers<"span">;\n  cells: readonly Keyed<Handlers<"td"> & \{ children: ReactNode \}>\[\];\n\};$/m);
-  assert.match(out, /    \{ \.\.\.handlers\(props\), "data-component": "Button" \},\n/);
+  assert.match(out, /    \{ \.\.\.handlers\(props\), "data-component": "button" \},\n/);
   assert.match(out, /    props\.label && createElement\("span", \{ \.\.\.handlers\(props\.label\), "data-slot": "label" \}\),\n/);
   assert.match(out, /createElement\("td", \{ \.\.\.handlers\(item\), "data-slot": "cells", key: item\.key \?\? index \}, item\.children\)/);
 });
@@ -114,7 +114,7 @@ test("writes a var as a custom property in the style", () => {
   const out = react({ version: 1, tokens: [], components: [component({ vars })] });
   assert.match(out, /import type \{ ComponentProps, CSSProperties, JSX, ReactElement \} from "react";/);
   assert.match(out, /  \/\*\* How far\. \*\/\n  progress: number;\n  maxWidth\?: number;\n/);
-  assert.match(out, /\{ \.\.\.handlers\(props\), "data-component": "Card", style: \{ "--progress": props\.progress, "--max-width": props\.maxWidth \} as CSSProperties \},/);
+  assert.match(out, /\{ \.\.\.handlers\(props\), "data-component": "card", style: \{ "--progress": props\.progress, "--max-width": props\.maxWidth \} as CSSProperties \},/);
 });
 
 test("imports Key only when a slot takes several", () => {
@@ -131,14 +131,14 @@ test("imports what the parts use, however deep", () => {
 });
 
 test("refuses a prop React keeps for itself, where it is declared", () => {
-  assert.throws(() => written(component({ attrs: [attr("key", "string", { line: 5 })] })), /^Error: components\/Card\.css:5: key is a prop React keeps for itself; rename it$/);
+  assert.throws(() => written(component({ attrs: [attr("key", "string", { line: 5 })] })), /^Error: components\/card\.css:5: key is a prop React keeps for itself; rename it$/);
   // data-ref is the prop ref
-  assert.throws(() => written(component({ attrs: [attr("data-ref", "boolean", { line: 3 })] })), /components\/Card\.css:3: ref is a prop React keeps/);
+  assert.throws(() => written(component({ attrs: [attr("data-ref", "boolean", { line: 3 })] })), /components\/card\.css:3: ref is a prop React keeps/);
 });
 
 test("refuses a prop named as a handler: the function would give it to the element", () => {
   // data-on-top is written onTop
-  assert.throws(() => written(component({ attrs: [attr("data-on-top", "boolean", { line: 4 })] })), /^Error: components\/Card\.css:4: onTop is named as React names a handler \(on and a capital\); rename it$/);
+  assert.throws(() => written(component({ attrs: [attr("data-on-top", "boolean", { line: 4 })] })), /^Error: components\/card\.css:4: onTop is named as React names a handler \(on and a capital\); rename it$/);
   // on and a small letter is a name like another
   assert.doesNotThrow(() => written(component({ attrs: [attr("data-online", "boolean")] })));
 });
@@ -151,19 +151,19 @@ test("writes a name with hyphens in camelCase, and its slot as the design system
 
 test("refuses two props of the same name once written in camelCase", () => {
   const sizes = [attr("data-size-2", "boolean", { line: 3 }), attr("data-size2", "boolean", { line: 4 })];
-  assert.throws(() => written(component({ attrs: sizes })), /^Error: components\/Card\.css:4: size2 is the name of two props; rename one$/);
+  assert.throws(() => written(component({ attrs: sizes })), /^Error: components\/card\.css:4: size2 is the name of two props; rename one$/);
   // an attribute of the browser keeps its name: viewBox is the prop of data-view-box too
   const boxes = [attr("viewBox", "string", { line: 5 }), attr("data-view-box", "boolean", { line: 6 })];
-  assert.throws(() => written(component({ attrs: boxes })), /Card\.css:6: viewBox is the name of two props/);
+  assert.throws(() => written(component({ attrs: boxes })), /card\.css:6: viewBox is the name of two props/);
   // three things for HTML, one prop here: data-title and title, an attribute and a slot, an attribute and a var
   const titles = [attr("data-title", "boolean", { line: 2 }), attr("title", "string", { line: 3 })];
-  assert.throws(() => written(component({ attrs: titles })), /Card\.css:3: title is the name of two props/);
-  assert.throws(() => written(component({ attrs: [attr("title", "string")], slots: [{ ...slot("title", "one"), line: 9 }] })), /Card\.css:9: title is the name of two props/);
+  assert.throws(() => written(component({ attrs: titles })), /card\.css:3: title is the name of two props/);
+  assert.throws(() => written(component({ attrs: [attr("title", "string")], slots: [{ ...slot("title", "one"), line: 9 }] })), /card\.css:9: title is the name of two props/);
   const progress = { name: "progress", property: "--progress", optional: false, type: "number", doc: "", line: 8 };
-  assert.throws(() => written(component({ attrs: [attr("progress", "number")], vars: [progress] })), /Card\.css:8: progress is the name of two props/);
+  assert.throws(() => written(component({ attrs: [attr("progress", "number")], vars: [progress] })), /card\.css:8: progress is the name of two props/);
   // children is the content
   const children = [attr("data-children", "a|b", { line: 7 })];
-  assert.throws(() => written(component({ attrs: children, content: "any" })), /Card\.css:7: children is the name of two props/);
+  assert.throws(() => written(component({ attrs: children, content: "any" })), /card\.css:7: children is the name of two props/);
 });
 
 test("writes a slot as the props of its part, written by the host", () => {
@@ -184,7 +184,7 @@ export type CardProps = Handlers<"section"> & {
 export function Card(props: CardProps): ReactElement {
   return createElement(
     "section",
-    { ...handlers(props), "data-component": "Card" },
+    { ...handlers(props), "data-component": "card" },
     createElement("div", { ...handlers(props.one), "data-slot": "one" }, props.one.children),
     props.maybe && createElement("div", { ...handlers(props.maybe), "data-slot": "maybe" }, props.maybe.children),
     props.some.map((item, index) => createElement("div", { ...handlers(item), "data-slot": "some", key: item.key ?? index }, item.children)),
@@ -199,7 +199,7 @@ test("writes a part in its host: its props in the type, its element in the funct
   const rows = slot("rows", "multiple", { element: "tr", slots: [cell], attrs: [attr("data-selected", "boolean", { doc: "Picked." })] });
   const rule = slot("rule", "one", { element: "hr" });
   const body = slot("body", "one", { element: "tbody", slots: [rows, rule] });
-  const out = written(component({ name: "Table", element: "table", slots: [body] }), component({ name: "Badge", element: "span" }));
+  const out = written(component({ name: "table", element: "table", slots: [body] }), component({ name: "badge", element: "span" }));
   // a type and a function per component of a file, none for a part: a part has no name
   assert.deepEqual(out.match(/^(export )?function \w+/gm), ["export function Table", "export function Badge"]);
   assert.deepEqual(out.match(/^export type \w+Props/gm), ["export type TableProps", "export type BadgeProps"]);
@@ -223,7 +223,7 @@ test("writes a part in its host: its props in the type, its element in the funct
 export function Table(props: TableProps): ReactElement {
   return createElement(
     "table",
-    { ...handlers(props), "data-component": "Table" },
+    { ...handlers(props), "data-component": "table" },
     createElement(
       "tbody",
       { ...handlers(props.body), "data-slot": "body" },
@@ -244,7 +244,7 @@ export function Table(props: TableProps): ReactElement {
 test("writes the content as children", () => {
   const any = written(component({ content: "any", contentDoc: "What it shows." }));
   assert.match(any, /  \/\*\* What it shows\. \*\/\n  children: ReactNode;\n/);
-  assert.match(any, /    \{ \.\.\.handlers\(props\), "data-component": "Card" \},\n    props\.children,\n/);
+  assert.match(any, /    \{ \.\.\.handlers\(props\), "data-component": "card" \},\n    props\.children,\n/);
   assert.match(written(component({ content: "text" })), /  children: string;\n/);
   assert.doesNotMatch(written(component({})), /children/);
 });
@@ -257,7 +257,7 @@ test("writes a component with nothing of its own: the handlers are its props", (
 
 test("writes a fixed attribute with no value as true, checked against React's type", () => {
   const out = written(component({ element: "input", fixed: [{ name: "readonly", value: null }] }));
-  assert.match(out, /\{ \.\.\.handlers\(props\), "data-component": "Card", readOnly: true satisfies ComponentProps<"input">\["readOnly"\] \}/);
+  assert.match(out, /\{ \.\.\.handlers\(props\), "data-component": "card", readOnly: true satisfies ComponentProps<"input">\["readOnly"\] \}/);
 });
 
 test("writes a set of true and false as a boolean: React writes the value itself", () => {
@@ -270,17 +270,28 @@ test("writes a set of true and false as a boolean: React writes the value itself
 
 test("gives a select and a textarea their value, with nothing declared", () => {
   const option = slot("options", "multiple", { element: "option", content: "text" });
-  const out = written(component({ name: "Select", element: "select", slots: [option] }), component({ name: "Note", element: "textarea" }));
+  const out = written(component({ name: "select", element: "select", slots: [option] }), component({ name: "note", element: "textarea" }));
   assert.match(out, /^export type Value<E extends "select" \| "textarea"> = Pick<ComponentProps<E>, "value" \| "defaultValue">;$/m);
   assert.match(out, /^export type SelectProps = Handlers<"select"> & Value<"select"> & \{$/m);
   assert.match(out, /^export type NoteProps = Handlers<"textarea"> & Value<"textarea">;$/m);
-  assert.match(out, /    \{ \.\.\.handlers\(props\), "data-component": "Select", value: props\.value, defaultValue: props\.defaultValue \},\n/);
+  assert.match(out, /    \{ \.\.\.handlers\(props\), "data-component": "select", value: props\.value, defaultValue: props\.defaultValue \},\n/);
   // another element has no such type
   assert.doesNotMatch(written(component({ element: "input" })), /Value</);
   // declared, it would be there twice: and HTML has no such attribute
   const value = [attr("value", "string", { line: 4 })];
-  assert.throws(() => written(component({ element: "select", attrs: value })), /^Error: components\/Card\.css:4: value is a prop every select takes from React, with nothing to declare; remove the line$/);
+  assert.throws(() => written(component({ element: "select", attrs: value })), /^Error: components\/card\.css:4: value is a prop every select takes from React, with nothing to declare; remove the line$/);
   assert.doesNotThrow(() => written(component({ element: "input", attrs: value })));
+});
+
+test("names a component as React does: date-picker is DatePicker", () => {
+  const out = written(component({ name: "date-picker", element: "input" }));
+  assert.match(out, /^export type DatePickerProps = Handlers<"input">;$/m);
+  assert.match(out, /^export function DatePicker\(props: DatePickerProps\): ReactElement \{$/m);
+  // the HTML keeps the name of the design system
+  assert.match(out, /"data-component": "date-picker"/);
+  // two names for HTML, one here
+  const twice = [component({ name: "col-2", file: "components/col-2.css" }), component({ name: "col2", file: "components/col2.css" })];
+  assert.throws(() => written(...twice), /^Error: components\/col2\.css: Col2 is the name of two components, this one and components\/col-2\.css; rename one$/);
 });
 
 test("writes a text of several lines as a doc comment of several lines", () => {

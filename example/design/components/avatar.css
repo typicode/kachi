@@ -4,7 +4,7 @@
  * @attr src string
  * @attr alt string
  */
-img[data-component="Avatar"] {
+img[data-component="avatar"] {
   box-sizing: border-box;
   inline-size: 32px;
   block-size: 32px;

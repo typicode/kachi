@@ -3,7 +3,7 @@
  *
  * @content
  */
-div[role="tablist"][data-component="TabList"] {
+div[role="tablist"][data-component="tab-list"] {
   display: flex;
   gap: var(--space-sm);
   border-block-end: 1px solid var(--color-border);

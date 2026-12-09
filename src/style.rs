@@ -155,15 +155,15 @@ mod tests {
     use super::*;
     use crate::component::parse_component;
 
-    // the codes of the errors of components/Card.css, from its tags and what its rule holds
+    // the codes of the errors of components/card.css, from its tags and what its rule holds
     fn check(tags: &str, styles: &str) -> Vec<&'static str> {
-        check_rule("section[data-component=\"Card\"]", tags, styles)
+        check_rule("section[data-component=\"card\"]", tags, styles)
     }
 
     fn check_rule(selector: &str, tags: &str, styles: &str) -> Vec<&'static str> {
         let src = format!("/**\n{tags}\n */\n{selector} {{\n{styles}\n}}\n");
         let mut diags = Vec::new();
-        let component = parse_component("components/Card.css", &src, &mut diags);
+        let component = parse_component("components/card.css", &src, &mut diags);
         assert_eq!(diags.len(), 0);
         check_styles(&component, &mut diags);
         diags.iter().map(|diag| diag.code).collect()
@@ -202,16 +202,16 @@ mod tests {
     #[test]
     fn says_how_to_declare_a_style() {
         let fix = |selector: &str| {
-            let src = format!("section[data-component=\"Card\"] {{\n{selector} {{ gap: 0; }}\n}}\n");
+            let src = format!("section[data-component=\"card\"] {{\n{selector} {{ gap: 0; }}\n}}\n");
             let mut diags = Vec::new();
-            let component = parse_component("components/Card.css", &src, &mut diags);
+            let component = parse_component("components/card.css", &src, &mut diags);
             check_styles(&component, &mut diags);
             diags[0].fix.clone()
         };
-        assert_eq!(fix("&[data-tone=\"info\"]"), "declare it in the doc comment of Card: @attr data-tone info|…");
-        assert_eq!(fix("&[data-strong]"), "declare it in the doc comment of Card: @attr data-strong boolean");
+        assert_eq!(fix("&[data-tone=\"info\"]"), "declare it in the doc comment of card: @attr data-tone info|…");
+        assert_eq!(fix("&[data-strong]"), "declare it in the doc comment of card: @attr data-strong boolean");
         // with no value, kachi cannot tell open from href
-        assert_eq!(fix("&[href]"), "declare it in the doc comment of Card: @attr href boolean if it is there or not, @attr href? string if it has a value");
+        assert_eq!(fix("&[href]"), "declare it in the doc comment of card: @attr href boolean if it is there or not, @attr href? string if it has a value");
     }
 
     #[test]
@@ -253,19 +253,19 @@ mod tests {
 
     #[test]
     fn reports_a_fixed_attribute_styled_in_the_rule() {
-        let selector = "input[type=\"checkbox\"][data-component=\"Card\"]";
+        let selector = "input[type=\"checkbox\"][data-component=\"card\"]";
         // always, or never: either way the rule says nothing
         assert_eq!(check_rule(selector, "", "&[type=\"checkbox\"] { gap: 0; }"), ["wrong-style"]);
         assert_eq!(check_rule(selector, "", "&[type=\"text\"] { gap: 0; }"), ["wrong-style"]);
-        assert_eq!(check_rule("select[multiple][data-component=\"Card\"]", "", "&[multiple] { gap: 0; }"), ["wrong-style"]);
+        assert_eq!(check_rule("select[multiple][data-component=\"card\"]", "", "&[multiple] { gap: 0; }"), ["wrong-style"]);
     }
 
     #[test]
     fn reports_an_attr_fixed_in_the_selector() {
-        let selector = "input[type=\"checkbox\"][data-component=\"Card\"]";
+        let selector = "input[type=\"checkbox\"][data-component=\"card\"]";
         assert_eq!(check_rule(selector, " * @attr type string", ""), ["fixed-attr"]);
         assert_eq!(check_rule(selector, " * @attr name string", "").len(), 0);
         // fixed with no value
-        assert_eq!(check_rule("select[multiple][data-component=\"Card\"]", " * @attr multiple boolean", ""), ["fixed-attr"]);
+        assert_eq!(check_rule("select[multiple][data-component=\"card\"]", " * @attr multiple boolean", ""), ["fixed-attr"]);
     }
 }

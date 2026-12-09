@@ -1,7 +1,7 @@
 /**
  * A box that groups a header, one or more bodies and a footer.
  */
-section[data-component="Card"] {
+section[data-component="card"] {
   color: var(--color-fg);
   background: var(--color-bg);
   border: 1px solid var(--color-border);

@@ -88,8 +88,8 @@ mod tests {
     fn writes_the_model_as_json() {
         let sources = sources(&[
             (
-                "components/Card.css",
-                "/**\n * A card.\n * @attr data-tone? info|danger\n * @attr data-strong boolean\n * @attr id string\n */\nsection[data-component=\"Card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"], &[data-strong] { gap: 0; }\n\n  /**\n   * @slot optional\n   * @content text\n   */\n  & > h2[data-slot=\"header\"] {\n  }\n}\n",
+                "components/card.css",
+                "/**\n * A card.\n * @attr data-tone? info|danger\n * @attr data-strong boolean\n * @attr id string\n */\nsection[data-component=\"card\"] {\n  &[data-tone=\"info\"], &[data-tone=\"danger\"], &[data-strong] { gap: 0; }\n\n  /**\n   * @slot optional\n   * @content text\n   */\n  & > h2[data-slot=\"header\"] {\n  }\n}\n",
             ),
         ]);
         let mut diags = Vec::new();
@@ -104,8 +104,8 @@ mod tests {
                 ],
                 "components": [
                     {
-                        "name": "Card",
-                        "file": "components/Card.css",
+                        "name": "card",
+                        "file": "components/card.css",
                         "element": "section",
                         "fixed": [],
                         "description": "A card.",
@@ -124,7 +124,7 @@ mod tests {
                                 "line": 14,
                                 // the part, as any component, in the file of its host; it has no name
                                 "component": {
-                                    "file": "components/Card.css",
+                                    "file": "components/card.css",
                                     "element": "h2",
                                     "fixed": [],
                                     "description": "",
@@ -147,10 +147,10 @@ mod tests {
     #[test]
     fn collects_the_errors_of_tokens_and_components() {
         let mut sources = sources(&[
-            ("components/Badge.css", "/**\n * @attr\n */\nspan[data-component=\"Badge\"] {\n}\n"),
-            // a part has no name: badge of Card and the component CardBadge are two things
-            ("components/Card.css", "section[data-component=\"Card\"] {\n  & > span[data-slot=\"badge\"] {\n  }\n}\n"),
-            ("components/CardBadge.css", "span[data-component=\"CardBadge\"] {\n}\n"),
+            ("components/badge.css", "/**\n * @attr\n */\nspan[data-component=\"badge\"] {\n}\n"),
+            // a part has no name: badge of card and the component card-badge are two things
+            ("components/card.css", "section[data-component=\"card\"] {\n  & > span[data-slot=\"badge\"] {\n  }\n}\n"),
+            ("components/card-badge.css", "span[data-component=\"card-badge\"] {\n}\n"),
         ]);
         sources.tokens = ":root {\n  --space-sm: 8px;\n}\n".to_string();
         let mut diags = Vec::new();
@@ -162,9 +162,9 @@ mod tests {
     #[test]
     fn checks_the_parts_of_a_component() {
         let codes = |part: &str| {
-            let source = format!("section[data-component=\"Card\"] {{\n{part}\n}}\n");
+            let source = format!("section[data-component=\"card\"] {{\n{part}\n}}\n");
             let mut diags = Vec::new();
-            build_model(&sources(&[("components/Card.css", &source)]), &mut diags);
+            build_model(&sources(&[("components/card.css", &source)]), &mut diags);
             diags.iter().map(|diag| (diag.code, diag.line)).collect::<Vec<_>>()
         };
         // a part, with its place and the given tags above it
@@ -183,20 +183,20 @@ mod tests {
 
     #[test]
     fn names_a_part_by_its_slot_in_the_errors() {
-        let source = "section[data-component=\"Card\"] {\n  & > h2[data-slot=\"header\"] {\n    &[data-big] { gap: 0; }\n  }\n}\n";
+        let source = "section[data-component=\"card\"] {\n  & > h2[data-slot=\"header\"] {\n    &[data-big] { gap: 0; }\n  }\n}\n";
         let mut diags = Vec::new();
-        build_model(&sources(&[("components/Card.css", source)]), &mut diags);
-        // not CardHeader, a name the file does not write
-        assert_eq!(diags[0].message, "[data-big]: no attribute data-big in the doc comment of header of Card");
+        build_model(&sources(&[("components/card.css", source)]), &mut diags);
+        // not card-header, a name the file does not write
+        assert_eq!(diags[0].message, "[data-big]: no attribute data-big in the doc comment of header of card");
     }
 
     #[test]
     fn checks_a_part_in_a_state_of_its_host() {
-        // a Card with a data-* attribute, a part, and the look of the part in the given state
+        // a card with a data-* attribute, a part, and the look of the part in the given state
         let codes = |state: &str, declaration: &str| {
-            let source = format!("/**\n * @attr data-compact boolean\n */\nsection[data-component=\"Card\"] {{\n  /** A title. */\n  & > h2[data-slot=\"header\"] {{\n  }}\n  {state} > h2[data-slot=\"header\"] {{\n    {declaration}\n  }}\n}}\n");
+            let source = format!("/**\n * @attr data-compact boolean\n */\nsection[data-component=\"card\"] {{\n  /** A title. */\n  & > h2[data-slot=\"header\"] {{\n  }}\n  {state} > h2[data-slot=\"header\"] {{\n    {declaration}\n  }}\n}}\n");
             let mut diags = Vec::new();
-            build_model(&sources(&[("components/Card.css", &source)]), &mut diags);
+            build_model(&sources(&[("components/card.css", &source)]), &mut diags);
             diags.iter().map(|diag| (diag.code, diag.line)).collect::<Vec<_>>()
         };
         // the attribute has its style, though only a part shows it
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn checks_nothing_else_when_tokens_css_cannot_be_read() {
-        let mut sources = sources(&[("components/Badge.css", "/**\n * @attr\n */\nspan[data-component=\"Badge\"] {\n  gap: var(--space-sm);\n}\n")]);
+        let mut sources = sources(&[("components/badge.css", "/**\n * @attr\n */\nspan[data-component=\"badge\"] {\n  gap: var(--space-sm);\n}\n")]);
         sources.tokens = ":root {\n  /** @for gap */\n  --space-sm: 8px;\n".to_string();
         let mut diags = Vec::new();
         build_model(&sources, &mut diags);

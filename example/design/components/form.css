@@ -5,7 +5,7 @@
  *
  * @content
  */
-form[data-component="Form"] {
+form[data-component="form"] {
   display: grid;
   gap: var(--space-sm);
 }

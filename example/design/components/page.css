@@ -5,7 +5,7 @@
  *
  * @content
  */
-main[data-component="Page"] {
+main[data-component="page"] {
   box-sizing: border-box;
   margin-inline: auto;
   max-inline-size: var(--size-page);

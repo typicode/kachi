@@ -98,13 +98,13 @@ mod tests {
 
     #[test]
     fn refuses_what_is_not_a_form_of_base_css() {
-        let src = "a { gap: 0; }\nbody, [data-component=\"Card\"] { gap: 0; }\nbody {\n  --x: 1px;\n  & p { gap: 0; }\n}\n@media print { body { gap: 0; } }\n*, *::before { gap: 0; }\n";
+        let src = "a { gap: 0; }\nbody, [data-component=\"card\"] { gap: 0; }\nbody {\n  --x: 1px;\n  & p { gap: 0; }\n}\n@media print { body { gap: 0; } }\n*, *::before { gap: 0; }\n";
         let diags = check(src);
         let lines: Vec<usize> = diags.iter().map(|diag| diag.line).collect();
         assert_eq!(lines, [1, 2, 4, 5, 7, 8]);
         assert!(diags.iter().all(|diag| diag.code == "file-syntax" && diag.file == "base.css"));
         assert_eq!(diags[0].message, "a: not a selector of base.css");
-        assert_eq!(diags[1].message, "[data-component=\"Card\"]: not a selector of base.css");
+        assert_eq!(diags[1].message, "[data-component=\"card\"]: not a selector of base.css");
     }
 
     #[test]

@@ -5,7 +5,7 @@
  * @attr name string
  * @attr checked boolean
  */
-input[type="radio"][data-component="Radio"] {
+input[type="radio"][data-component="radio"] {
   /* eslint-disable-next-line css/use-baseline -- not in Chrome Android yet; elsewhere the browser's accent */
   accent-color: var(--color-accent);
 

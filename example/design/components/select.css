@@ -1,10 +1,10 @@
 /**
- * A text field on several lines.
+ * A choice among options.
  *
  * @attr aria-describedby? string
  * @attr aria-invalid? true|false
  */
-textarea[data-component="TextArea"] {
+select[data-component="select"] {
   padding: var(--space-sm);
   color: var(--color-fg);
   background: var(--color-bg);
@@ -13,5 +13,17 @@ textarea[data-component="TextArea"] {
 
   &:focus-visible {
     outline: 2px solid var(--color-focus);
+  }
+
+  /**
+   * One option of a Select.
+   *
+   * @slot multiple
+   *
+   * @attr value string
+   *
+   * @content text
+   */
+  & > option[data-slot="options"] {
   }
 }

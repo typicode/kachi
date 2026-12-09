@@ -9,7 +9,7 @@
  *
  * @content
  */
-div[data-component="Inline"] {
+div[data-component="inline"] {
   display: flex;
   flex-wrap: wrap;
 

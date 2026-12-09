@@ -1,7 +1,7 @@
 /**
  * A form field: its label, around the control, and its error.
  */
-div[data-component="Field"] {
+div[data-component="field"] {
   display: grid;
   gap: var(--space-xs);
 
