@@ -8,8 +8,8 @@ use crate::tokens::Token;
 // the errors are added to diags
 pub fn check_reads(component: &Component, tokens: &[Token], diags: &mut Vec<Diag>) {
     for read in &component.reads {
-        // a @var's property, or one the component registers itself, is not a token
-        let declared = component.vars.iter().any(|var| var.property == read.name);
+        // a @var, or a property the component registers itself, is not a token
+        let declared = component.vars.iter().any(|var| var.name == read.name);
         let registered = component.registered.contains(&read.name);
         if declared || registered {
             continue;
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn accepts_the_property_of_a_var() {
-        let css = format!("/**\n * @var progress number\n */\n{}", rule("inline-size: calc(var(--progress) * 1%);"));
+        let css = format!("/**\n * @var --progress number\n */\n{}", rule("inline-size: calc(var(--progress) * 1%);"));
         assert_eq!(check(&css).len(), 0);
     }
 

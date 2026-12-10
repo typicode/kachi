@@ -6,7 +6,7 @@
 //     & > h2[data-slot="header"] { … }                     a part: a component of its own, in a place
 //   }
 
-use crate::component::{Component, Content, Fixed, Place, STYLE_FIX, STYLE_KEPT, Slot, Read, is_name, read_comment};
+use crate::component::{Component, Content, Fixed, Place, SLOT_FIX, STYLE_FIX, STYLE_KEPT, Slot, Read, is_name, read_comment};
 use crate::css::{Item, read_selector, read_styled, read_vars, split_child};
 use crate::diag::Diag;
 use crate::doc::{DocLine, doc_lines};
@@ -282,8 +282,18 @@ fn read_block(file: &str, items: &[Item], within: Within, component: &mut Compon
                         part.label = format!("{} of {}", head.name, component.label);
                         part.element = head.element;
                         part.fixed = head.fixed;
-                        // its comment is optional: without one, the place takes exactly one
+                        let errors = diags.len();
                         read_comment(file, doc.unwrap_or_default(), &mut part, diags);
+                        // every part says how many its slot takes; not said of a comment that has an error already
+                        if part.slot_line == 0 && diags.len() == errors {
+                            diags.push(Diag::new(
+                                file,
+                                *line,
+                                "part-without-slot",
+                                &format!("{prelude}: no @slot in its comment"),
+                                &format!("in a comment right above the part, {SLOT_FIX}"),
+                            ));
+                        }
                         // a part is read as its host is: it can hold parts too
                         read_block(file, items, Within::Rule, &mut part, diags);
                         let place = Place {
@@ -584,7 +594,7 @@ mod tests {
 
     #[test]
     fn reads_a_part_in_a_part() {
-        let (component, codes) = parse_file("@property --progress {\n  syntax: \"<number>\";\n}\ntable[data-component=\"card\"] {\n  & > thead[data-slot=\"head\"] {\n    & > tr[data-slot=\"row\"] {\n      /** @slot multiple */\n      & > th[data-slot=\"cells\"] {\n      }\n    }\n  }\n  & > tbody[data-slot=\"body\"] {\n    /** @slot multiple */\n    & > tr[data-slot=\"rows\"] {\n      /** @slot multiple */\n      & > td[data-slot=\"cells\"] {\n      }\n    }\n  }\n}\n@property --angle {\n  syntax: \"<angle>\";\n}\n");
+        let (component, codes) = parse_file("@property --progress {\n  syntax: \"<number>\";\n}\ntable[data-component=\"card\"] {\n  /** @slot one */ & > thead[data-slot=\"head\"] {\n    /** @slot one */ & > tr[data-slot=\"row\"] {\n      /** @slot multiple */\n      & > th[data-slot=\"cells\"] {\n      }\n    }\n  }\n  /** @slot one */ & > tbody[data-slot=\"body\"] {\n    /** @slot multiple */\n    & > tr[data-slot=\"rows\"] {\n      /** @slot multiple */\n      & > td[data-slot=\"cells\"] {\n      }\n    }\n  }\n}\n@property --angle {\n  syntax: \"<angle>\";\n}\n");
         assert_eq!(codes.len(), 0);
         let names: Vec<&str> = component.slots.iter().map(|slot| slot.component.label.as_str()).collect();
         assert_eq!(names, ["head of card", "body of card"]);
@@ -600,11 +610,32 @@ mod tests {
     fn reads_the_comment_right_above_a_part() {
         // a declaration between them: the comment is not the part's
         let (component, codes) = parse_file("section[data-component=\"card\"] {\n  /**\n   * A card's title.\n   * @slot optional\n   */\n  gap: 0;\n  & > h2[data-slot=\"header\"] {\n  }\n}\n");
-        assert_eq!(codes.len(), 0);
-        assert_eq!((component.slots[0].component.description.as_str(), component.slots[0].place.arity), ("", Arity::One));
+        assert_eq!(codes, ["part-without-slot"]);
+        assert_eq!(component.slots[0].component.description, "");
         // a tag kachi cannot read is an error on its line, as in the comment of the file
         let (_, codes) = parse_file("section[data-component=\"card\"] {\n  /**\n   * @slot optional\n   * @attr\n   * @atr data-tone info|danger\n   */\n  & > h2[data-slot=\"header\"] {\n  }\n}\n");
         assert_eq!(codes, ["tag-syntax", "unknown-tag"]);
+    }
+
+    #[test]
+    fn reports_a_part_that_does_not_say_how_many_its_slot_takes() {
+        let part = |comment: &str| {
+            let mut diags = Vec::new();
+            parse_component("components/card.css", &format!("section[data-component=\"card\"] {{\n{comment}  & > h2[data-slot=\"header\"] {{\n  }}\n}}\n"), &mut diags);
+            diags
+        };
+        assert_eq!(part("  /** @slot one */\n").len(), 0);
+        // no comment, or one without @slot: said on the line of the part
+        let diags = part("");
+        assert_eq!((diags[0].code, diags[0].line), ("part-without-slot", 2));
+        assert_eq!(diags[0].message, "& > h2[data-slot=\"header\"]: no @slot in its comment");
+        assert!(diags[0].fix.starts_with("in a comment right above the part, write @slot one"));
+        assert_eq!(part("  /** A title. */\n")[0].code, "part-without-slot");
+        // a comment with an error has it fixed first
+        let codes: Vec<&str> = part("  /** @slot */\n").iter().map(|diag| diag.code).collect();
+        assert_eq!(codes, ["tag-syntax"]);
+        let codes: Vec<&str> = part("  /** @attr */\n").iter().map(|diag| diag.code).collect();
+        assert_eq!(codes, ["tag-syntax"]);
     }
 
     #[test]
@@ -613,9 +644,7 @@ mod tests {
         let parts = [
             part("/** @slot optional */", "header"),
             part("/** @slot multiple */", "bodies"),
-            // no comment, or one without @slot: exactly one
-            part("", "legend"),
-            part("/** The bottom. */", "footer"),
+            part("/** @slot one */", "legend"),
         ]
         .concat();
         let (component, codes) = parse_file(&format!("section[data-component=\"card\"] {{\n{parts}}}\n"));
@@ -632,23 +661,22 @@ mod tests {
                 ("header", Arity::Optional),
                 ("bodies", Arity::Multiple),
                 ("legend", Arity::One),
-                ("footer", Arity::One),
             ]
         );
         // the line of a slot is the line of its selector
-        assert_eq!(component.slots[3].place.line, 12);
+        assert_eq!(component.slots[2].place.line, 9);
     }
 
     #[test]
     fn refuses_parts_in_a_component_with_free_content() {
         let mut diags = Vec::new();
-        let src = "/**\n * A card.\n * @content\n */\nsection[data-component=\"card\"] {\n  & > h2[data-slot=\"header\"] {\n  }\n  & > div[data-slot=\"footer\"] {\n  }\n}\n";
+        let src = "/**\n * A card.\n * @content\n */\nsection[data-component=\"card\"] {\n  /** @slot one */ & > h2[data-slot=\"header\"] {\n  }\n  /** @slot one */ & > div[data-slot=\"footer\"] {\n  }\n}\n";
         parse_component("components/card.css", src, &mut diags);
         // said once, on the line of @content
         let errors: Vec<(&str, usize)> = diags.iter().map(|diag| (diag.code, diag.line)).collect();
         assert_eq!(errors, [("slots-and-content", 3)]);
         // a part takes free content as any component does
-        let (_, codes) = parse_file("section[data-component=\"card\"] {\n  /**\n   * @content text\n   */\n  & > h2[data-slot=\"header\"] {\n  }\n}\n");
+        let (_, codes) = parse_file("section[data-component=\"card\"] {\n  /**\n   * @slot one\n   * @content text\n   */\n  & > h2[data-slot=\"header\"] {\n  }\n}\n");
         assert_eq!(codes.len(), 0);
     }
 
@@ -661,17 +689,17 @@ mod tests {
             parse_component("components/card.css", &src, &mut diags);
             diags.iter().map(|diag| (diag.code, diag.line)).collect::<Vec<_>>()
         };
-        let header = "& > h2[data-slot=\"header\"] {\n  }";
+        let header = "/** @slot one */ & > h2[data-slot=\"header\"] {\n  }";
         let body = "& > div[data-slot=\"bodies\"] {\n  }";
         assert_eq!(errors(" * @attr data-strong boolean", &format!("  {header}\n  /** @slot multiple */\n  {body}")), []);
         // an attribute and a slot of the same name are two things for HTML
-        assert_eq!(errors(" * @attr title string", "  & > h2[data-slot=\"title\"] {\n  }"), []);
+        assert_eq!(errors(" * @attr title string", "  /** @slot one */ & > h2[data-slot=\"title\"] {\n  }"), []);
         // a slot written a second time, for the same element or another, in the rule or in a @media
         assert_eq!(errors(" * A card.", &format!("  {header}\n  {header}")), [("duplicate", 7)]);
-        assert_eq!(errors(" * A card.", &format!("  {header}\n  & > h3[data-slot=\"header\"] {{\n  }}")), [("duplicate", 7)]);
+        assert_eq!(errors(" * A card.", &format!("  {header}\n  /** @slot one */ & > h3[data-slot=\"header\"] {{\n  }}")), [("duplicate", 7)]);
         assert_eq!(errors(" * A card.", &format!("  {header}\n  @media (width > 600px) {{\n    {header}\n  }}")), [("duplicate", 8)]);
         // two parts of the same element are two slots
-        assert_eq!(errors(" * A card.", "  & > p[data-slot=\"hint\"] {\n  }\n  & > p[data-slot=\"error\"] {\n  }"), []);
+        assert_eq!(errors(" * A card.", "  /** @slot one */ & > p[data-slot=\"hint\"] {\n  }\n  /** @slot one */ & > p[data-slot=\"error\"] {\n  }"), []);
     }
 
     #[test]
@@ -693,7 +721,7 @@ mod tests {
         // the name of a slot is written as HTML writes names
         assert_eq!(part("& > h2[data-slot=\"Header\"]"), ["invalid-name"]);
         assert_eq!(part("& > h2[data-slot=\"cardHeader\"]"), ["invalid-name"]);
-        assert_eq!(part("& > h2[data-slot=\"card-header\"]").len(), 0);
+        assert_eq!(part("/** @slot one */ & > h2[data-slot=\"card-header\"]").len(), 0);
         // the error shows the selector as written, and how a part is written
         let mut diags = Vec::new();
         parse_component("components/card.css", "section[data-component=\"card\"] {\n  & > h2 {\n  }\n}\n", &mut diags);
@@ -705,21 +733,21 @@ mod tests {
     fn refuses_a_part_declared_in_a_nested_rule() {
         // a card whose rule holds the given text
         let card = |text: &str| parse_file(&format!("section[data-component=\"card\"] {{\n{text}\n}}\n")).1;
-        let header = "& > h2[data-slot=\"header\"] {\n}";
+        let header = "/** @slot one */ & > h2[data-slot=\"header\"] {\n}";
         assert_eq!(card(header).len(), 0);
         // in a state, in a @media: it would be a part only there
         assert_eq!(card(&format!("&:hover {{\n{header}\n}}")), ["file-syntax"]);
         assert_eq!(card(&format!("@media (width > 600px) {{\n{header}\n}}")), ["file-syntax"]);
         // the same for a part of a part, in a state of its host
-        let icon = "& > span[data-slot=\"icon\"] {\n}";
+        let icon = "/** @slot one */ & > span[data-slot=\"icon\"] {\n}";
         assert_eq!(card(&format!("{header}\n&:hover > h2[data-slot=\"header\"] {{\n{icon}\n}}")), ["file-syntax"]);
         // the rule of a part is one where its own parts are declared
-        assert_eq!(card(&format!("& > h2[data-slot=\"header\"] {{\n{icon}\n}}")).len(), 0);
+        assert_eq!(card(&format!("/** @slot one */ & > h2[data-slot=\"header\"] {{\n{icon}\n}}")).len(), 0);
     }
 
     #[test]
     fn reads_a_part_in_a_state_of_its_host() {
-        let (component, codes) = parse_file("/**\n * @attr data-tone info|danger\n */\nsection[data-component=\"card\"] {\n  /** A title. */\n  & > h2[data-slot=\"header\"] {\n    margin: 0;\n  }\n  &[data-tone=\"danger\"] > h2[data-slot=\"header\"] {\n    padding: var(--space-md);\n    &:hover {\n      gap: var(--space-sm);\n    }\n  }\n}\n");
+        let (component, codes) = parse_file("/**\n * @attr data-tone info|danger\n */\nsection[data-component=\"card\"] {\n  /** @slot one */\n  & > h2[data-slot=\"header\"] {\n    margin: 0;\n  }\n  &[data-tone=\"danger\"] > h2[data-slot=\"header\"] {\n    padding: var(--space-md);\n    &:hover {\n      gap: var(--space-sm);\n    }\n  }\n}\n");
         assert_eq!(codes.len(), 0);
         // before the >: a style of the host's
         assert_eq!((component.styled[0].attribute.as_str(), component.styled[0].line), ("data-tone", 9));
@@ -734,11 +762,11 @@ mod tests {
     fn reports_a_state_for_a_part_the_host_does_not_have() {
         // a card with a header, then a rule with the given selector
         let rule = |selector: &str| {
-            parse_file(&format!("section[data-component=\"card\"] {{\n  & > h2[data-slot=\"header\"] {{\n  }}\n  {selector} {{\n  }}\n}}\n")).1
+            parse_file(&format!("section[data-component=\"card\"] {{\n  /** @slot one */ & > h2[data-slot=\"header\"] {{\n  }}\n  {selector} {{\n  }}\n}}\n")).1
         };
         assert_eq!(rule("&:hover > h2[data-slot=\"header\"]").len(), 0);
         // inside a @media too, whose own > is no child
-        assert_eq!(rule("@media (width > 600px) {\n  &:hover>h2[data-slot=\"header\"] {\n  }\n}\n& > p[data-slot=\"note\"]").len(), 0);
+        assert_eq!(rule("@media (width > 600px) {\n  &:hover>h2[data-slot=\"header\"] {\n  }\n}\n/** @slot one */ & > p[data-slot=\"note\"]").len(), 0);
         for selector in [
             // another slot, another element, no slot
             "&:hover > h3[data-slot=\"title\"]",
@@ -754,7 +782,7 @@ mod tests {
             assert_eq!(rule(selector), ["selector-syntax"], "{selector}");
         }
         // the part is declared first
-        let (_, codes) = parse_file("section[data-component=\"card\"] {\n  &:hover > h2[data-slot=\"header\"] {\n  }\n  & > h2[data-slot=\"header\"] {\n  }\n}\n");
+        let (_, codes) = parse_file("section[data-component=\"card\"] {\n  &:hover > h2[data-slot=\"header\"] {\n  }\n  /** @slot one */ & > h2[data-slot=\"header\"] {\n  }\n}\n");
         assert_eq!(codes, ["selector-syntax"]);
     }
 

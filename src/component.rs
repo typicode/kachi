@@ -41,13 +41,12 @@ impl Attr {
     }
 }
 
-// a free value given to each instance, through a custom property: @var progress number
+// a free value given to each instance, through a custom property: @var --progress number
 #[derive(Debug, Serialize)]
 pub struct Var {
+    // the custom property, as the CSS reads it and as the element holds it: --progress
     pub name: String,
-    // the custom property it is written as, on the element: --progress
-    pub property: String,
-    // @var progress? number: without it, the property keeps its initial-value
+    // @var --progress? number: without it, the property keeps its initial-value
     pub optional: bool,
     // number, the only type for now ("type" in JSON, as for an attribute)
     #[serde(rename = "type")]
@@ -82,7 +81,7 @@ pub struct Slot {
 #[derive(Debug, PartialEq, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Arity {
-    // no @slot line: exactly one
+    // @slot one: exactly one
     One,
     // @slot optional: one, or none
     Optional,
@@ -139,7 +138,7 @@ pub struct Component {
     // the text before the first tag
     pub description: String,
     pub attrs: Vec<Attr>,
-    // @var progress number: in the JSON, vars
+    // @var --progress number: in the JSON, vars
     pub vars: Vec<Var>,
     // its parts, in the order they are written in its rule: the order they are rendered
     pub slots: Vec<Slot>,
@@ -159,7 +158,7 @@ pub struct Component {
     // @property --progress beside the rule: a custom property of its own, not a token
     #[serde(skip)]
     pub registered: Vec<String>,
-    // @slot optional, @slot multiple: what a part's comment says of its place, kept until the slot is made
+    // @slot one, @slot optional, @slot multiple: what a part's comment says of its place, kept until the slot is made
     // the line of @slot, 0 without one
     #[serde(skip)]
     pub slot_line: usize,
@@ -267,7 +266,7 @@ fn syntax_error(file: &str, doc: &DocLine, tag: &str) -> Diag {
         // the other tag with a name and a type: @var
         _ => (
             "not a name and the type number",
-            "write @var progress number (@var progress? number: optional); number is the only type for now",
+            "write @var --progress number (@var --progress? number: optional); number is the only type for now",
         ),
     };
     doc_error(file, doc, "tag-syntax", problem, fix)
@@ -289,8 +288,10 @@ fn values_problem(list: &str) -> Option<String> {
 }
 
 // style holds the @var lines, and nothing else: a view styles through data-* attributes and vars
+// how many of a part its slot takes: the three words of @slot
+pub const SLOT_FIX: &str = "write @slot one (the slot takes exactly one), @slot optional (it can be left empty) or @slot multiple (it takes a list, that can be empty)";
 pub const STYLE_KEPT: &str = "style is kept for the @var lines";
-pub const STYLE_FIX: &str = "use a data-* attribute or a @var: @var progress number is written style=\"--progress: 40\"";
+pub const STYLE_FIX: &str = "use a data-* attribute or a @var: @var --progress number is written style=\"--progress: 40\"";
 
 // the types an @attr can have, besides a set of values
 const ATTR_TYPES: [&str; 3] = ["string", "number", "boolean"];
@@ -325,13 +326,18 @@ fn written_twice(file: &str, doc: &DocLine, tag: &str, first: usize, fix: &str) 
 // attribute: an attribute of the browser keeps its capitals
 // first: the line of an earlier declaration of the same attribute, or of the same var
 fn check_name(file: &str, doc: &DocLine, name: &str, attribute: bool, first: Option<usize>) -> Result<(), Diag> {
-    // viewBox is the browser's spelling; data-fullWidth is no one's
-    let capitals = attribute && !name.starts_with("data-");
-    if !is_name(name, capitals) {
+    let named = if attribute {
+        // viewBox is the browser's spelling; data-fullWidth is no one's
+        is_name(name, !name.starts_with("data-"))
+    } else {
+        // a var is a custom property: two hyphens, then a name
+        name.strip_prefix("--").is_some_and(|rest| is_name(rest, false))
+    };
+    if !named {
         let fix = if attribute {
             "an attribute is named as HTML names it: lowercase letters and digits, in words joined by hyphens: data-tone, aria-label; and viewBox, as the browser spells it"
         } else {
-            "a name is written as HTML writes it: lowercase letters and digits, in words joined by hyphens: progress, max-width"
+            "a var is named as the CSS reads it: two hyphens, then lowercase letters and digits, in words joined by hyphens: --progress, --max-width"
         };
         return Err(doc_error(
             file,
@@ -380,7 +386,7 @@ fn read_tag(
             // a data-* attribute is the component's own, there for the style: any text, any number has no style
             if name.starts_with("data-") && (kind == "string" || kind == "number") {
                 let problem = format!("{name} is a {kind}: a data-* attribute is there for the style");
-                let fix = format!("write its values (@attr {name} sm|lg), or @attr {name} boolean; a free value is a @var: @var progress number");
+                let fix = format!("write its values (@attr {name} sm|lg), or @attr {name} boolean; a free value is a @var: @var --progress number");
                 return Err(doc_error(file, doc, "tag-syntax", &problem, &fix));
             }
             // the same attribute, declared above
@@ -406,7 +412,6 @@ fn read_tag(
             check_name(file, doc, name, false, first)?;
             component.vars.push(Var {
                 name: name.to_string(),
-                property: format!("--{name}"),
                 optional,
                 kind: "number".to_string(),
                 doc: text,
@@ -414,13 +419,14 @@ fn read_tag(
             });
         }
         Some("@slot") => {
-            // @slot optional, @slot multiple: how many of the part its slot takes; one without the line
-            let fix = "write @slot optional (the slot can be left empty) or @slot multiple (it takes a list, that can be empty); a slot that takes exactly one has no @slot line";
+            // @slot one, @slot optional, @slot multiple: how many of the part its slot takes
+            let fix = SLOT_FIX;
             if component.slot_line != 0 {
                 return Err(written_twice(file, doc, "@slot", component.slot_line, "keep one @slot line"));
             }
             // one word, and nothing after it
             match (words.next(), words.next()) {
+                (Some("one"), None) => component.slot_arity = Arity::One,
                 (Some("optional"), None) => component.slot_arity = Arity::Optional,
                 (Some("multiple"), None) => component.slot_arity = Arity::Multiple,
                 // a list can be empty: optional adds nothing to multiple
@@ -429,17 +435,17 @@ fn read_tag(
                     return Err(doc_error(file, doc, "tag-syntax", "optional and multiple together", fix));
                 }
                 // what a slot is for is said by the description of its part
-                (Some("optional" | "multiple"), Some("-")) => {
+                (Some("one" | "optional" | "multiple"), Some("-")) => {
                     let fix = "write the text above, as the description of the part: it is what its slot is for";
                     return Err(doc_error(file, doc, "tag-syntax", "text after @slot", fix));
                 }
-                (Some("optional" | "multiple"), Some(word)) => {
+                (Some("one" | "optional" | "multiple"), Some(word)) => {
                     return Err(doc_error(file, doc, "tag-syntax", &format!("\"{word}\" after the declaration"), fix));
                 }
                 (Some(word), _) => {
-                    return Err(doc_error(file, doc, "tag-syntax", &format!("\"{word}\" is not optional or multiple"), fix));
+                    return Err(doc_error(file, doc, "tag-syntax", &format!("\"{word}\" is not one, optional or multiple"), fix));
                 }
-                (None, _) => return Err(doc_error(file, doc, "tag-syntax", "neither optional nor multiple", fix)),
+                (None, _) => return Err(doc_error(file, doc, "tag-syntax", "not one, optional or multiple", fix)),
             }
             component.slot_line = doc.line;
         }
@@ -676,7 +682,7 @@ mod tests {
 
     #[test]
     fn reports_lines_kachi_cannot_read() {
-        let src = "/**\n * @attr data-tone\n * @attr\n * @var progress\n * @slot\n */\n";
+        let src = "/**\n * @attr data-tone\n * @attr\n * @var --progress\n * @slot\n */\n";
         let (component, codes) = parse(src);
         assert_eq!(codes, ["tag-syntax"; 4]);
         assert_eq!(component.attrs.len(), 0);
@@ -696,8 +702,9 @@ mod tests {
         };
         assert_eq!(read(" * @slot optional"), (Arity::Optional, 8));
         assert_eq!(read(" * The paragraphs.\n * @slot multiple"), (Arity::Multiple, 9));
-        // no line: exactly one
-        assert_eq!(read(" * The paragraphs."), (Arity::One, 0));
+        assert_eq!(read(" * @slot one"), (Arity::One, 8));
+        // no line: line 0, which the rule of the part reports
+        assert_eq!(read(" * The paragraphs.").1, 0);
     }
 
     #[test]
@@ -713,6 +720,7 @@ mod tests {
         assert_eq!(codes(" * @slot"), ["tag-syntax"]);
         assert_eq!(codes(" * @slot header"), ["tag-syntax"]);
         assert_eq!(codes(" * @slot optional optional"), ["tag-syntax"]);
+        assert_eq!(codes(" * @slot one multiple"), ["tag-syntax"]);
         // a list can be empty: never both, in one order or the other
         assert_eq!(codes(" * @slot optional multiple"), ["tag-syntax"]);
         assert_eq!(codes(" * @slot multiple optional"), ["tag-syntax"]);
@@ -777,9 +785,10 @@ mod tests {
 
     #[test]
     fn reports_names_that_are_not_names() {
-        let src = "/**\n * @attr Tone info|danger\n * @attr 2x boolean\n * @attr aria_label string\n * @attr data-fullWidth boolean\n * @var maxWidth number\n */\n";
+        let src = "/**\n * @attr Tone info|danger\n * @attr 2x boolean\n * @attr aria_label string\n * @attr data-fullWidth boolean\n * @var --maxWidth number\n * @var progress number\n */\n";
         let (component, codes) = parse(src);
-        assert_eq!(codes, ["invalid-name"; 5]);
+        // a var without its two hyphens is not one
+        assert_eq!(codes, ["invalid-name"; 6]);
         assert_eq!(component.attrs.len(), 0);
         // a capital is the browser's spelling, not a data-* attribute's
         assert_eq!(parse("/**\n * @attr viewBox string\n */\n").1.len(), 0);
@@ -787,14 +796,14 @@ mod tests {
 
     #[test]
     fn reports_a_name_declared_twice() {
-        let src = "/**\n * @attr data-size sm|lg\n * @attr size number\n * @attr data-size boolean\n * @var size number\n * @var size? number\n */\nsection[data-component=\"card\"] {\n}\n";
+        let src = "/**\n * @attr data-size sm|lg\n * @attr size number\n * @attr data-size boolean\n * @var --size number\n * @var --size? number\n */\nsection[data-component=\"card\"] {\n}\n";
         let mut diags = Vec::new();
         let component = parse_component("components/card.css", src, &mut diags);
         // the same attribute twice, the same var twice
         let errors: Vec<(&str, usize)> = diags.iter().map(|diag| (diag.code, diag.line)).collect();
         assert_eq!(errors, [("duplicate", 4), ("duplicate", 6)]);
         assert_eq!(diags[0].message, "@attr data-size boolean: data-size is already declared line 2");
-        // data-size, size and the var size are three things for HTML: a reader says if it cannot tell them apart
+        // data-size, size and the var --size are three things for HTML: a reader says if it cannot tell them apart
         assert_eq!(component.attrs.len(), 2);
         assert_eq!(component.vars.len(), 1);
     }
@@ -815,20 +824,19 @@ mod tests {
 
     #[test]
     fn reads_vars() {
-        let (component, codes) = parse("/**\n * @var progress number - How far.\n * @var max-width? number\n * @var size length\n * @var\n */\n");
+        let (component, codes) = parse("/**\n * @var --progress number - How far.\n * @var --max-width? number\n * @var --size length\n * @var\n */\n");
         assert_eq!(codes, ["tag-syntax"; 2]);
         assert_eq!(component.vars.len(), 2);
-        assert_eq!(component.vars[0].name, "progress");
-        assert_eq!(component.vars[0].property, "--progress");
+        assert_eq!(component.vars[0].name, "--progress");
         assert_eq!(component.vars[0].doc, "How far.");
         assert!(!component.vars[0].optional);
-        assert_eq!(component.vars[1].property, "--max-width");
+        assert_eq!(component.vars[1].name, "--max-width");
         assert!(component.vars[1].optional);
     }
 
     #[test]
     fn reads_the_lines_under_a_tag_as_its_text() {
-        let src = "/**\n * A badge.\n * @attr data-tone info|danger - The kind of status.\n *   - info: a neutral fact\n *\n *   - danger: a problem\n * @attr data-strong boolean\n * Draws the eye.\n * @var progress number\n * @content text - The label,\n * short.\n */\n";
+        let src = "/**\n * A badge.\n * @attr data-tone info|danger - The kind of status.\n *   - info: a neutral fact\n *\n *   - danger: a problem\n * @attr data-strong boolean\n * Draws the eye.\n * @var --progress number\n * @content text - The label,\n * short.\n */\n";
         let (component, codes) = parse(src);
         assert_eq!(codes.len(), 0);
         // one line of text per line of the comment

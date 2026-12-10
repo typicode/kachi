@@ -108,8 +108,8 @@ test("gives every element the handlers of the view: a component, and each of its
 
 test("writes a var as a custom property in the style", () => {
   const vars = [
-    { name: "progress", property: "--progress", optional: false, type: "number", doc: "How far.", line: 3 },
-    { name: "max-width", property: "--max-width", optional: true, type: "number", doc: "", line: 4 },
+    { name: "--progress", optional: false, type: "number", doc: "How far.", line: 3 },
+    { name: "--max-width", optional: true, type: "number", doc: "", line: 4 },
   ];
   const out = react({ version: 1, tokens: [], components: [component({ vars })] });
   assert.match(out, /import type \{ ComponentProps, CSSProperties, JSX, ReactElement \} from "react";/);
@@ -159,7 +159,7 @@ test("refuses two props of the same name once written in camelCase", () => {
   const titles = [attr("data-title", "boolean", { line: 2 }), attr("title", "string", { line: 3 })];
   assert.throws(() => written(component({ attrs: titles })), /card\.css:3: title is the name of two props/);
   assert.throws(() => written(component({ attrs: [attr("title", "string")], slots: [{ ...slot("title", "one"), line: 9 }] })), /card\.css:9: title is the name of two props/);
-  const progress = { name: "progress", property: "--progress", optional: false, type: "number", doc: "", line: 8 };
+  const progress = { name: "--progress", optional: false, type: "number", doc: "", line: 8 };
   assert.throws(() => written(component({ attrs: [attr("progress", "number")], vars: [progress] })), /card\.css:8: progress is the name of two props/);
   // children is the content
   const children = [attr("data-children", "a|b", { line: 7 })];

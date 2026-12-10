@@ -36,6 +36,8 @@ const isData = (attr) => attr.name.startsWith("data-");
 
 // an attribute as a prop: data-full-width -> fullWidth; an attribute of the browser keeps HTML's name, aria-label
 const prop = (attr) => (isData(attr) ? camel(attr.name.slice("data-".length)) : attr.name);
+// the prop of a var: maxWidth for --max-width
+const varProp = (item) => camel(item.name.slice("--".length));
 
 // a text as a doc comment above what it is about, or nothing when there is no text
 function docComment(doc, indent = "") {
@@ -140,7 +142,7 @@ const REACT_PROPS = ["key", "ref"];
 function checkProps(component) {
   const { attrs, vars, slots } = component;
   // [name, line]: an attribute of the browser keeps HTML's name, the others are written in camelCase
-  const props = [...attrs.map((attr) => [prop(attr), attr.line]), ...[...vars, ...slots].map((item) => [camel(item.name), item.line])];
+  const props = [...attrs.map((attr) => [prop(attr), attr.line]), ...vars.map((item) => [varProp(item), item.line]), ...slots.map((slot) => [camel(slot.name), slot.line])];
   const seen = new Set(component.content === "none" ? [] : ["children"]);
   for (const [name, line] of props) {
     if (REACT_PROPS.includes(name)) {
@@ -172,7 +174,7 @@ function propsType(component, indent, short) {
   const props = [];
   // a boolean is there or not: kachi writes it optional
   for (const attr of attrs) props.push([prop(attr), attr.optional, attrType(attr.type), attr.doc]);
-  for (const item of vars) props.push([camel(item.name), item.optional, item.type, item.doc]);
+  for (const item of vars) props.push([varProp(item), item.optional, item.type, item.doc]);
   if (component.content === "any") props.push(["children", false, "ReactNode", component.contentDoc]);
   if (component.content === "text") props.push(["children", false, "string", component.contentDoc]);
   const tag = JSON.stringify(component.element);
@@ -226,7 +228,7 @@ function element(component, from, part, depth, indent) {
   }
   // a @var is a custom property on the element; React's types do not know custom properties
   if (component.vars.length > 0) {
-    const properties = component.vars.map((item) => `${JSON.stringify(item.property)}: ${read(from, camel(item.name))}`);
+    const properties = component.vars.map((item) => `${JSON.stringify(item.name)}: ${read(from, varProp(item))}`);
     attributes.push(`style: { ${properties.join(", ")} } as CSSProperties`);
   }
 

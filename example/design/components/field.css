@@ -12,6 +12,8 @@ div[data-component="field"] {
   /**
    * A field's label, with its control inside: the label names the control, without an id.
    *
+   * @slot one
+   *
    * @attr data-inline boolean - The control beside the text (a checkbox), not below it.
    *
    * @content

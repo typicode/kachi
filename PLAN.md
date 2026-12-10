@@ -113,7 +113,7 @@ au lieu d'un fichier à lui avec `@host`. Le pourquoi est dans NOTES.
 
 ## Phase 6d : uniformiser le langage
 
-Revue du langage du 2026-12-09 : rien n'est publié, tout peut changer. Treize changements, du plus simple
+Revue du langage du 2026-12-09 : rien n'est publié, tout peut changer. Quinze changements du langage (les pas 62 et 63 sont une review et un test), du plus simple
 au plus gros.
 
 - [x] 49. `@event` est retiré : kachi n'y vérifiait rien. Plus d'`events` dans le JSON ; le lecteur React donne à chaque composant et à chaque pièce les gestionnaires de son élément (`Handlers<"button">`), et refuse une prop nommée comme un gestionnaire (`onTop`). Rust : seulement du code en moins.
@@ -131,6 +131,8 @@ au plus gros.
 - [x] 61. Le nom d'un composant s'écrit comme le HTML : `data-component="date-picker"` dans `components/date-picker.css`. Une seule règle de nom (`is_name`). Le lecteur React écrit `DatePicker` ; les 27 fichiers de l'exemple sont renommés.
 - [x] 62. Review : le `fix` de `wrong-name` ne propose plus un nom invalide ; `handlers` est écrit sans global (un composant `object` cassait `design.ts`) ; le premier exemple du README passe `kachi check` ; le tri des composants a un test.
 - [x] 63. Le `design.ts` généré passe par tsc dans les tests (`npm/kachi/readers/tsc.test.mjs`) : celui de l'exemple avec son application, et celui de `tests/react`, des composants nommés d'après ce que le fichier utilise lui-même. Le workflow installe `example/app` avant les tests.
+- [x] 64. Un var s'écrit comme le CSS le lit : `@var --progress number`. Dans le JSON, `name` vaut `--progress` et `property` est parti. Le lecteur React en tire la prop `progress`.
+- [x] 65. Chaque pièce écrit `@slot one`, `@slot optional` ou `@slot multiple` : plus de défaut. Une pièce sans la ligne : `part-without-slot`.
 
 ## Phase 7 : plus tard
 

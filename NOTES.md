@@ -565,6 +565,27 @@ kachi accepte une liste de formes. Une nouvelle y entre quand les cinq condition
 - Appris : un type importé (`ReactElement`) et une fonction du même nom dans le fichier ne se gênent pas pour tsc ; un global (`Object`) masqué par une fonction, si.
 - Limite : seul `design.ts` de `tests/react` est vérifié, pas une vue qui s'en sert.
 
+## Un var s'écrit comme le CSS le lit (pas 64, décidé avec Vincent le 2026-12-09)
+
+- Avant : `@var progress number`, lu par `var(--progress)`, posé par `style="--progress: 40"`. Maintenant : `@var --progress number`. Les sections d'avant écrivent encore `@var progress` : lire `@var --progress`.
+- Pourquoi : c'était le seul nom qui changeait entre le commentaire et le CSS. Un attribut s'écrit `data-tone` partout (pas 54), un token `--space-sm` partout ; le var perdait ses deux tirets dans le commentaire. Vincent a demandé si kachi était cohérent sans le lecteur : c'était l'écart restant.
+- JSON : `name` vaut `--progress`, le champ `property` est parti (il disait la même chose deux fois).
+- Nom : deux tirets, puis un nom comme les autres (`is_name`). `@var progress number` : `invalid-name`, avec le `fix` qui montre `--progress`.
+- Les contrôles se lisent maintenant tels quels : un `@var --progress` est lu par un `var(--progress)`, et n'est pas un token du même nom.
+- Lecteur React : la prop est `progress` (`--max-width` donne `maxWidth`), comme `data-tone` donne `tone`. `design.ts` de l'exemple n'a pas changé d'un caractère.
+- Rust appris : `Option::is_some_and(f)`, vrai quand il y a une valeur et que `f` dit vrai pour elle (`name.strip_prefix("--").is_some_and(|rest| is_name(rest, false))`).
+- Écart restant, noté et laissé : le JSON nomme le texte `description`, `doc` et `contentDoc`. (`?` pour un attribut et `optional` pour un slot n'en est pas un : voir le pas 65.)
+
+## `@slot` sur chaque pièce : `one`, `optional` ou `multiple` (pas 65, décidé par Vincent le 2026-12-09)
+
+- Avant : `@slot optional` ou `@slot multiple`, et pas de ligne pour « exactement un ». Maintenant chaque pièce écrit sa ligne : `@slot one`, `@slot optional` ou `@slot multiple`. Les sections d'avant qui disent « sans ligne, exactement un » ne valent plus.
+- Une pièce sans `@slot` dans son commentaire (ou sans commentaire) : `part-without-slot`, sur la ligne de la pièce, comme `token-without-for` pour un token. Pas dit quand le commentaire a déjà une erreur : on la corrige d'abord.
+- D'où ça vient. Vincent a proposé `@slot?` et `@slot[]` pour n'avoir qu'un signe pour « optionnel ». Écarté (avis de Claude, accepté) : `?` suit un nom (`@attr href?`) et le slot n'a pas de nom dans le tag ; `[]` vient de TypeScript et se lit comme un sélecteur d'attribut ; `@slot optional` s'écrit déjà comme `@content text`, un tag puis un mot d'une petite liste. Puis Vincent a demandé le mot pour le cas obligatoire : `one`, pas `required` (c'est le mot du JSON, il répond à « combien », et `required` appellerait `@slot required multiple`). Vincent a alors décidé que la ligne est toujours là.
+- Claude avait déconseillé de rendre la ligne obligatoire, parce qu'accepter `@slot one` en plus du défaut aurait fait deux façons d'écrire la même chose. Obligatoire, il n'y en a qu'une : l'objection tombe.
+- Ce que ça donne : le commentaire dit les trois valeurs de `arity` du JSON, mot pour mot, et `@slot` marque chaque pièce dans le fichier.
+- Coût : une ligne de plus par pièce qui en prend un ; un commentaire devient obligatoire au-dessus de chaque pièce. Dans `example/design`, 5 pièces (field, fieldset, table).
+- Le JSON et le lecteur React n'ont pas changé.
+
 ## Le mapper tsc : écrit, puis écarté (2026-12-07)
 
 - Décision de Vincent : au plus simple pour sortir kachi. On reste sur `design.ts` écrit par le plugin Vite ; pas de mapper dans le dépôt.
