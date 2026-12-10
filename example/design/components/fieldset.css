@@ -12,6 +12,8 @@ fieldset[data-component="fieldset"] {
   /**
    * The name of a group of choices.
    *
+   * @slot one
+   *
    * @content text
    */
   & > legend[data-slot="legend"] {

@@ -1,5 +1,5 @@
 /**
- * @var size number
+ * @var --size number
  */
 kbd[data-component="key"] {
   gap: calc(var(--size) * 1px);

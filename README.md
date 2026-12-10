@@ -96,10 +96,10 @@ value, for instance. The text before the first tag describes the component.
   An attribute HTML writes `true` or `false` is a set: `@attr aria-selected true|false`.
 - A `data-*` attribute is the component's own, there for the style: a set of values, or `boolean`.
   Any other attribute is the browser's.
-- `@var progress number`: a free value given to each instance, written on the element as the
-  custom property `--progress`. `number` is the only type for now.
-- `@slot optional` or `@slot multiple`, in the comment of a part: its slot can be left empty, or takes
-  a list, that can be empty. Never both. Without the line, the slot takes exactly one. Parts are
+- `@var --progress number`: a free value given to each instance, a custom property named as the CSS
+  reads it and written on the element: `style="--progress: 40"`. `number` is the only type for now.
+- `@slot one`, `@slot optional` or `@slot multiple`, in the comment of every part: its slot takes
+  exactly one, can be left empty, or takes a list, that can be empty. One word, never two. Parts are
   rendered in the order they are written.
 - `@content` (any content) or `@content text`. Not for a component with parts.
 
@@ -127,7 +127,7 @@ value, for instance. The text before the first tag describes the component.
   the browser (`href`) does not have to be.
 - An attribute fixed in the selector is written once, is not also an `@attr`, is not styled in the
   rule (it is the same on every instance), and is no `data-*`: those are chosen by the view.
-- A `@var progress` is read by a `var(--progress)`, and its name is not a token's. `style` is kept
+- A `@var --progress` is read by a `var(--progress)`, and its name is not a token's. `style` is kept
   for the vars: it is no `@attr`, and no fixed attribute.
 - `tokens.css` holds `:root` with the tokens and `color-scheme`. Nothing else.
 - Every token has a `@for` comment above it, and is declared once.
@@ -141,13 +141,14 @@ value, for instance. The text before the first tag describes the component.
 - Every tag is known and complete, with nothing after it but ` - ` and its text; a typo gets a
   "did you mean".
 - A name is written as HTML writes it, in lowercase with hyphens: `data-tone`, `aria-label`,
-  `max-width` for a var, `header-row` for a slot. An element and an attribute of the browser keep
+  `header-row` for a slot, and `--max-width` for a var, with the two hyphens of a custom property. An element and an attribute of the browser keep
   their capitals (`foreignObject`, `viewBox`). A component is named the same way: `date-picker`, in `components/date-picker.css`.
 - An attribute, a var and a slot are each declared once. No `@attr` is `data-slot` or
   `data-component`: kachi reads them.
 - A part has no name of its own, only the slot it fills: `header` of `card`.
 - A component takes parts or free content, not both, and writes `@content` once at most.
-- A part is written once. `@slot` is for a part only: the component of a file fills no slot.
+- A part is written once, and says how many its slot takes. `@slot` is for a part only: the
+  component of a file fills no slot.
 
 ## JSON
 
@@ -163,7 +164,7 @@ value, for instance. The text before the first tag describes the component.
       { "name": "data-strong", "optional": true, "type": "boolean", "doc": "", "line": 4 },
       { "name": "id", "optional": true, "type": "string", "doc": "", "line": 5 }
     ],
-    "vars": [{ "name": "progress", "property": "--progress", "optional": false, "type": "number", "doc": "", "line": 6 }],
+    "vars": [{ "name": "--progress", "optional": false, "type": "number", "doc": "", "line": 6 }],
     "slots": [{ "name": "header", "arity": "optional", "line": 12, "component": { "element": "h2", … } }],
     "content": "none", "contentDoc": ""
   }]
@@ -257,7 +258,7 @@ A component is named as React names one: `date-picker` is `DatePicker`. Two that
 (`col-2` and `col2`) are refused.
 A component and each of its parts take the handlers of their element (`onClick`, `onChange`), typed
 as React types them: nothing to declare. A
-`@var progress number` is a `progress` prop, written as `style={{ "--progress": 40 }}`.
+`@var --progress number` is a `progress` prop, written as `style={{ "--progress": 40 }}`.
 A `data-*` attribute is a prop without `data-`, in camelCase: `@attr data-full-width boolean` is
 `fullWidth`. An attribute of the browser keeps its name (`"aria-label"`) and is written with
 `satisfies`: tsc refuses `design.ts` when React does not take its type for
@@ -268,7 +269,8 @@ A set of `true` and `false` is a `boolean` prop: `@attr aria-invalid? true|false
 A `select` and a `textarea` take `value` and `defaultValue` with nothing to declare: HTML writes their
 value inside them (`selected` on an option, the text of a textarea), and React does it from the prop.
 An `@attr value` on one of them is refused.
-A var and a slot with hyphens are props in camelCase too: the slot `header-row` is `headerRow`.
+A var and a slot with hyphens are props in camelCase too: `--max-width` is `maxWidth`, the slot
+`header-row` is `headerRow`.
 A prop named `key` or `ref` is refused: React keeps them for itself. So is one named as a handler
 (`@attr data-on-top boolean`, written `onTop`), and two that get the same name: `data-title` and
 `title`, an attribute and a slot `title`, `data-size-2` and `data-size2`.

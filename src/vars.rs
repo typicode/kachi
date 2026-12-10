@@ -11,24 +11,23 @@ pub fn check_vars(component: &Component, tokens: &[Token], diags: &mut Vec<Diag>
     };
     for var in &component.vars {
         let name = &var.name;
-        let property = &var.property;
         // a token of that name would be read in its place
-        if tokens.iter().any(|token| token.name == *property) {
+        if tokens.iter().any(|token| token.name == *name) {
             error(
                 var.line,
                 "duplicate",
-                format!("@var {name}: {property} is a token of tokens.css"),
-                "rename it: its property and the tokens share their names".to_string(),
+                format!("@var {name}: {name} is a token of tokens.css"),
+                "rename it: a var and the tokens share their names".to_string(),
             );
             continue;
         }
         // a var nothing reads changes nothing
-        if !component.reads.iter().any(|read| read.name == *property) {
+        if !component.reads.iter().any(|read| read.name == *name) {
             error(
                 var.line,
                 "unstyled",
-                format!("@var {name}: no var({property}) in the rule of {}", component.label),
-                format!("read it in a declaration: calc(var({property}) * 1%), or remove the line"),
+                format!("@var {name}: no var({name}) in the rule of {}", component.label),
+                format!("read it in a declaration: calc(var({name}) * 1%), or remove the line"),
             );
         }
     }
@@ -57,15 +56,15 @@ mod tests {
     #[test]
     fn accepts_a_var_that_is_read() {
         // with or without a @property: registering the property is the author's choice
-        assert_eq!(codes("@var progress number", READ, "").len(), 0);
-        assert_eq!(codes("@var progress? number", READ, NUMBER).len(), 0);
+        assert_eq!(codes("@var --progress number", READ, "").len(), 0);
+        assert_eq!(codes("@var --progress? number", READ, NUMBER).len(), 0);
         // a @property without a @var is the component's own
         assert_eq!(codes("@attr data-strong boolean", "&[data-strong] { gap: 0; }", NUMBER).len(), 0);
     }
 
     #[test]
     fn refuses_a_var_that_is_not_read_or_named_as_a_token() {
-        assert_eq!(codes("@var progress number", "gap: 0;", NUMBER), ["unstyled"]);
-        assert_eq!(codes("@var space-sm number", "gap: var(--space-sm);", ""), ["duplicate"]);
+        assert_eq!(codes("@var --progress number", "gap: 0;", NUMBER), ["unstyled"]);
+        assert_eq!(codes("@var --space-sm number", "gap: var(--space-sm);", ""), ["duplicate"]);
     }
 }

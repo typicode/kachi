@@ -149,7 +149,7 @@ mod tests {
         let mut sources = sources(&[
             ("components/badge.css", "/**\n * @attr\n */\nspan[data-component=\"badge\"] {\n}\n"),
             // a part has no name: badge of card and the component card-badge are two things
-            ("components/card.css", "section[data-component=\"card\"] {\n  & > span[data-slot=\"badge\"] {\n  }\n}\n"),
+            ("components/card.css", "section[data-component=\"card\"] {\n  /** @slot one */\n  & > span[data-slot=\"badge\"] {\n  }\n}\n"),
             ("components/card-badge.css", "span[data-component=\"card-badge\"] {\n}\n"),
         ]);
         sources.tokens = ":root {\n  --space-sm: 8px;\n}\n".to_string();
@@ -169,7 +169,7 @@ mod tests {
         };
         // a part, with its place and the given tags above it
         let part = |tags: &str, body: &str| {
-            codes(&format!("  /**\n   * A title.\n{tags}   */\n  & > h2[data-slot=\"header\"] {{\n{body}  }}"))
+            codes(&format!("  /**\n   * @slot one\n{tags}   */\n  & > h2[data-slot=\"header\"] {{\n{body}  }}"))
         };
         assert_eq!(part("   * @attr data-strong boolean\n", "    &[data-strong] { gap: var(--space-sm); }\n"), []);
         // a data-* attribute without a style, a token that does not exist, a token in a property it is not for
@@ -177,13 +177,13 @@ mod tests {
         assert_eq!(part("", "    gap: var(--space-md);\n"), [("unknown-token", 6)]);
         assert_eq!(part("", "    color: var(--space-sm);\n"), [("token-not-for", 6)]);
         // however deep
-        let title = "    /** A title. */\n    & > span[data-slot=\"title\"] {\n      &[data-strong] { gap: 0; }\n    }\n";
+        let title = "    /** @slot one */\n    & > span[data-slot=\"title\"] {\n      &[data-strong] { gap: 0; }\n    }\n";
         assert_eq!(part("", title), [("undeclared-style", 8)]);
     }
 
     #[test]
     fn names_a_part_by_its_slot_in_the_errors() {
-        let source = "section[data-component=\"card\"] {\n  & > h2[data-slot=\"header\"] {\n    &[data-big] { gap: 0; }\n  }\n}\n";
+        let source = "section[data-component=\"card\"] {\n  /** @slot one */ & > h2[data-slot=\"header\"] {\n    &[data-big] { gap: 0; }\n  }\n}\n";
         let mut diags = Vec::new();
         build_model(&sources(&[("components/card.css", source)]), &mut diags);
         // not card-header, a name the file does not write
@@ -194,7 +194,7 @@ mod tests {
     fn checks_a_part_in_a_state_of_its_host() {
         // a card with a data-* attribute, a part, and the look of the part in the given state
         let codes = |state: &str, declaration: &str| {
-            let source = format!("/**\n * @attr data-compact boolean\n */\nsection[data-component=\"card\"] {{\n  /** A title. */\n  & > h2[data-slot=\"header\"] {{\n  }}\n  {state} > h2[data-slot=\"header\"] {{\n    {declaration}\n  }}\n}}\n");
+            let source = format!("/**\n * @attr data-compact boolean\n */\nsection[data-component=\"card\"] {{\n  /** @slot one */\n  & > h2[data-slot=\"header\"] {{\n  }}\n  {state} > h2[data-slot=\"header\"] {{\n    {declaration}\n  }}\n}}\n");
             let mut diags = Vec::new();
             build_model(&sources(&[("components/card.css", &source)]), &mut diags);
             diags.iter().map(|diag| (diag.code, diag.line)).collect::<Vec<_>>()

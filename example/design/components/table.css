@@ -9,10 +9,14 @@ table[data-component="table"] {
 
   /**
    * The head of a table: its column names.
+   *
+   * @slot one
    */
   & > thead[data-slot="head"] {
     /**
      * The row of column names.
+     *
+     * @slot one
      */
     & > tr[data-slot="row"] {
       /**
@@ -33,6 +37,8 @@ table[data-component="table"] {
 
   /**
    * The body of a table: a row per item.
+   *
+   * @slot one
    */
   & > tbody[data-slot="body"] {
     /**
