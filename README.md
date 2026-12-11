@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/typicode/kachi/main/logo.svg" width="232" alt="kachi"></p>
+<p align="center"><img src="logo.svg" width="232" alt="kachi"></p>
 
 # kachi
 
