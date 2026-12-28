@@ -1,0 +1,54 @@
+<!doctype html>
+<!--
+  Labels: how a control gets its name, and its hint.
+  ids: none for 1, 3, 4 and 5; one for 2 and for 6.
+  Browsers: all. Voice control software (Dragon on Windows, Voice Control on macOS and iOS) is
+  reported not to find a control by a label that is only around it (1): "click Title" then fails.
+  A label with for and an id (2) works everywhere.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Labels</title>
+<link rel="stylesheet" href="native.css">
+<style>
+  label, .hint { display: block; }
+  .hint { color: GrayText; font-size: 0.875rem; }
+</style>
+
+<h1>Labels</h1>
+
+<h2>1. A label around its control: no id</h2>
+<label>
+  Title
+  <input name="title">
+</label>
+
+<h2>2. A label beside its control: for and an id</h2>
+<label for="summary">Summary</label>
+<input id="summary" name="summary">
+
+<h2>3. A group and its name: fieldset and legend, no id</h2>
+<fieldset>
+  <legend>Priority</legend>
+  <label><input type="radio" name="priority" value="low" checked> Low</label>
+  <label><input type="radio" name="priority" value="high"> High</label>
+</fieldset>
+
+<h2>4. A name nobody sees: aria-label, no id</h2>
+<input type="search" name="q" aria-label="Search the tickets">
+
+<h2>5. A hint inside the label: no id</h2>
+<p class="note">The hint is part of the name: a screen reader says "Reference Six digits, on the invoice".</p>
+<label>
+  Reference
+  <span class="hint">Six digits, on the invoice</span>
+  <input name="reference" inputmode="numeric">
+</label>
+
+<h2>6. A hint outside the label: aria-describedby and an id</h2>
+<p class="note">The name is "Phone", and the hint is read after it, as a description.</p>
+<label>
+  Phone
+  <input name="phone" type="tel" aria-describedby="phone-hint">
+</label>
+<span class="hint" id="phone-hint">With the country code</span>

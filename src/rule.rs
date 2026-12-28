@@ -7,7 +7,7 @@
 //   }
 
 use crate::component::{Component, Content, Fixed, Place, SLOT_FIX, STYLE_FIX, STYLE_KEPT, Slot, Read, is_name, read_comment};
-use crate::css::{Item, read_selector, read_styled, read_vars, split_child};
+use crate::css::{Item, NO_AMPERSAND, OTHER_ELEMENT, read_selector, read_styled, read_vars, split_child};
 use crate::diag::Diag;
 use crate::doc::{DocLine, doc_lines};
 
@@ -114,13 +114,14 @@ fn read_head(file: &str, prelude: &str, part: Option<&str>, line: usize) -> Resu
 fn nested_error(file: &str, prelude: &str, line: usize, problem: &str) -> Diag {
     // a selector on several lines is shown on one
     let selector = prelude.split_whitespace().collect::<Vec<&str>>().join(" ");
-    Diag::new(
-        file,
-        line,
-        "selector-syntax",
-        &format!("{selector}: {problem}"),
-        "a nested selector is & (the component's element) and what is asked of it: &[data-tone=\"info\"], &[data-strong], &:not([data-tone]), &:hover, &::before; another element is a part, a component nested in the rule: & > h2[data-slot=\"header\"] { … }",
-    )
+    // the fix is about what is wrong, and says only what applies to it
+    let fix = match problem {
+        OTHER_ELEMENT => "make it a part: & > h2[data-slot=\"header\"] { … }, with @slot in its comment; a component of its own is styled in its own file",
+        NO_AMPERSAND => "start with &: &[data-tone=\"info\"], &[data-strong], &:hover, &::before; another element is a part: & > h2[data-slot=\"header\"] { … }",
+        // the other problems say the form they expect: the fix lists what can follow &
+        _ => "after & comes an attribute or a state: &[data-tone=\"info\"], &[data-strong], &:not([data-tone]), &:hover, &::before",
+    };
+    Diag::new(file, line, "selector-syntax", &format!("{selector}: {problem}"), fix)
 }
 
 // &[data-tone="danger"] > h2[data-slot="header"] { … }: the look of a part in a state of
@@ -556,6 +557,20 @@ mod tests {
     fn reports_a_nested_selector_kachi_does_not_read() {
         let (_, codes) = parse_file("section[data-component=\"card\"] {\n  svg { color: red; }\n  & > h2 { color: red; }\n  @media print {\n    &[data-tone^=\"in\"] { gap: 0; }\n  }\n  &:hover { color: red; }\n}\n");
         assert_eq!(codes, ["selector-syntax"; 3]);
+    }
+
+    #[test]
+    fn gives_a_nested_selector_the_fix_of_its_problem() {
+        // the start of the fix for a nested selector of card
+        let fix = |selector: &str| {
+            let mut diags = Vec::new();
+            parse_component("components/card.css", &format!("section[data-component=\"card\"] {{\n  {selector} {{ gap: 0; }}\n}}\n"), &mut diags);
+            diags[0].fix.clone()
+        };
+        // another element, no &, and anything else kachi does not read after &
+        assert!(fix("& section").starts_with("make it a part"));
+        assert!(fix("svg").starts_with("start with &"));
+        assert!(fix("&[data-tone^=\"in\"]").starts_with("after & comes"));
     }
 
     #[test]

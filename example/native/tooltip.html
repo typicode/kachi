@@ -1,0 +1,30 @@
+<!doctype html>
+<!--
+  Tooltip: a hint shown when the pointer or the focus stays on a button.
+  ids: one. interestfor="archive-hint" on the button is the id of the hint.
+  Without an id: the title attribute, which the keyboard and touch never show.
+  Browsers: interestfor is in Chrome 142 only; popover="hint" is in Chrome 133.
+  Elsewhere nothing shows: the button needs a name of its own, as here.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Tooltip</title>
+<link rel="stylesheet" href="native.css">
+<style>
+  [popover="hint"] {
+    /* above the button, its left edge on the button's */
+    position-area: top span-right;
+    margin: 0 0 0.25rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid GrayText;
+    border-radius: 0.25rem;
+    font-size: 0.875rem;
+  }
+  button { margin-block-start: 3rem; }
+</style>
+
+<h1>Tooltip</h1>
+
+<button interestfor="archive-hint">Archive</button>
+
+<div id="archive-hint" popover="hint">Moves the ticket out of the inbox.</div>

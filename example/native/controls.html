@@ -1,0 +1,28 @@
+<!doctype html>
+<!--
+  Controls: checkbox, radio, range, progress, meter.
+  ids: none. Each label is around its control, and the radios share a name.
+  Browsers: all.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Controls</title>
+<link rel="stylesheet" href="native.css">
+<style>
+  :root { accent-color: rebeccapurple; }
+  label { display: block; }
+</style>
+
+<h1>Controls</h1>
+
+<label><input type="checkbox" name="notify" checked> Notify the customer</label>
+
+<fieldset>
+  <legend>Priority</legend>
+  <label><input type="radio" name="priority" value="low" checked> Low</label>
+  <label><input type="radio" name="priority" value="high"> High</label>
+</fieldset>
+
+<label>Volume <input type="range" name="volume" min="0" max="10" value="4"></label>
+<label>Upload <progress max="100" value="40">40%</progress></label>
+<label>Disk <meter min="0" max="100" low="20" high="80" optimum="10" value="85">85%</meter></label>

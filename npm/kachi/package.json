@@ -1,7 +1,7 @@
 {
   "name": "kachi",
   "version": "0.0.0",
-  "description": "A design system written in plain CSS, checked by a CLI.",
+  "description": "A design system in plain CSS, checked, with typed React components. Works in plain HTML too.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -13,5 +13,5 @@
   "bin": {
     "kachi": "bin/kachi.mjs"
   },
-  "files": ["bin", "readers", "!**/*.test.mjs", "run.mjs", "wasm"]
+  "files": ["bin", "docs", "readers", "!**/*.test.mjs", "run.mjs", "wasm"]
 }

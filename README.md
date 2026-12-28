@@ -2,7 +2,8 @@
 
 # kachi
 
-Write a design system in plain CSS. kachi checks it and generates typed React components from it.
+Write a design system in plain CSS. kachi checks it and generates typed React components from it. The
+same CSS works in HTML and in any template.
 
 It is for teams, and agents, that build many views with the same components. A view can only pass
 what a component declares, and CSS that does not match what is declared is an error, with its fix.
@@ -52,11 +53,22 @@ import { Badge } from "./design";
 <Badge tone="info" className="mt-4">New</Badge>   // type error: no className
 ```
 
-It renders this HTML, which you can also write by hand, without React:
+## Use it anywhere
+
+The component above renders this HTML. The stylesheet needs nothing else, so you can write it by hand:
 
 ```html
 <span data-component="badge" data-tone="danger">Late</span>
 ```
+
+Or from any template, here Jinja:
+
+```jinja
+<span data-component="badge" data-tone="{{ tone }}">{{ label }}</span>
+```
+
+Only the React components are typed: in HTML or in a template, nothing reports `data-tone="dangr"`. To
+generate components for another library, [`kachi json`](docs/json.md) gives what each one takes.
 
 ## What it catches
 
@@ -96,8 +108,7 @@ It also reports a tone that is declared and never styled, and a component that s
 - `color: red` and `padding: 13px` are accepted. kachi checks how tokens are used, not that you use one.
 - Components have no behavior. They take `onClick` and the other handlers, but opening a dialog or
   changing tab is code of your application.
-- Typed components exist for React only. Other libraries can use the HTML, or
-  [the JSON](docs/json.md) to generate their own.
+- Typed components exist for React only. kachi checks the CSS, not the pages written without them.
 - kachi is at its first version, and what you write may still change.
 
 [kachi, CSS Modules and StyleX](docs/compare.md) shows the same components written with each. Of four

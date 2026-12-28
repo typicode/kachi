@@ -1,0 +1,52 @@
+<!doctype html>
+<!--
+  Tabs, nearly: HTML has no tabs. This is an accordion laid out as tabs.
+  ids: none. The details share a name.
+  What is missing: a screen reader hears three disclosures, not tabs; the arrow keys do not move
+  from one to the next (Tab does); and a click on the open one closes it, leaving no panel.
+  Real tabs need JavaScript, and aria-controls with an id.
+  Browsers: ::details-content is in Chrome 131, Safari 18.4 and Firefox 143.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Tabs, nearly</title>
+<link rel="stylesheet" href="native.css">
+<style>
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, max-content) 1fr;
+    column-gap: 0.25rem;
+  }
+  /* the details has no box: its summary and its content are placed in the grid of .tabs */
+  .tabs > details { display: contents; }
+  .tabs > details > summary {
+    grid-row: 1;
+    padding: 0.5rem 1rem;
+    list-style: none;
+    border-block-end: 2px solid transparent;
+    cursor: default;
+  }
+  .tabs > details[open] > summary { border-block-end-color: Highlight; }
+  .tabs > details::details-content {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    border-block-start: 1px solid GrayText;
+  }
+</style>
+
+<h1>Tabs, nearly</h1>
+
+<div class="tabs">
+  <details name="ticket" open>
+    <summary>Messages</summary>
+    <p>Three messages.</p>
+  </details>
+  <details name="ticket">
+    <summary>Files</summary>
+    <p>No file.</p>
+  </details>
+  <details name="ticket">
+    <summary>History</summary>
+    <p>Opened on Monday.</p>
+  </details>
+</div>

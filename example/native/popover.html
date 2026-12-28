@@ -1,0 +1,41 @@
+<!doctype html>
+<!--
+  Popover: a panel a button opens, closed by a click outside or by Escape.
+  ids: one. popovertarget="actions" on the button is the id of the panel.
+  No id and no name to place it: the panel is anchored to the button that opened it.
+  What is missing for a menu: the arrow keys do not move between the items (Tab does).
+  Browsers: popover is in all (Chrome 114, Safari 17, Firefox 125). Anchor positioning is in
+  Chrome 125, Safari 26 and Firefox 147: before them the panel opens in the middle of the page.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Popover</title>
+<link rel="stylesheet" href="native.css">
+<style>
+  [popover] {
+    /* below the button, its left edge on the button's */
+    position-area: bottom span-right;
+    margin: 0.25rem 0 0;
+    padding: 0.25rem;
+    border: 1px solid GrayText;
+    border-radius: 0.5rem;
+  }
+  [popover] > button {
+    display: block;
+    inline-size: 100%;
+    padding: 0.5rem 0.75rem;
+    text-align: start;
+    background: none;
+    border: 0;
+  }
+</style>
+
+<h1>Popover</h1>
+
+<button popovertarget="actions">Actions</button>
+
+<div id="actions" popover>
+  <button>Rename</button>
+  <button>Duplicate</button>
+  <button>Archive</button>
+</div>

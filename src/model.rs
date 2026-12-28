@@ -43,8 +43,12 @@ pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
     }
     // append takes the errors out of the list check_tokens made
     diags.append(&mut check_tokens(&tokens));
+    // the errors of a file are given in the order of its lines, whatever check found them
+    diags[before..].sort_by_key(|diag| diag.line);
     if let Some(base) = &sources.base {
+        let before = diags.len();
         check_base(base, &tokens, diags);
+        diags[before..].sort_by_key(|diag| diag.line);
     }
     let mut components = Vec::new();
     for file in &sources.components {
@@ -54,6 +58,7 @@ pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
         if diags.len() == before {
             check_component(&component, &tokens, diags);
         }
+        diags[before..].sort_by_key(|diag| diag.line);
         components.push(component);
     }
     Model {
@@ -160,6 +165,16 @@ mod tests {
     }
 
     #[test]
+    fn gives_the_errors_of_a_file_in_the_order_of_its_lines() {
+        // found in another order: the style of a value not declared (line 8) before the tokens (6 and 7)
+        let source = "/**\n * @attr data-tone info|danger\n * @content text\n */\nspan[data-component=\"badge\"] {\n  &[data-tone=\"info\"] { gap: var(--space-xl); }\n  &[data-tone=\"danger\"] { color: var(--space-sm); }\n  &[data-tone=\"success\"] { gap: 0; }\n}\n";
+        let mut diags = Vec::new();
+        build_model(&sources(&[("components/badge.css", source)]), &mut diags);
+        let found: Vec<(&str, usize)> = diags.iter().map(|diag| (diag.code, diag.line)).collect();
+        assert_eq!(found, [("unknown-token", 6), ("token-not-for", 7), ("unknown-value", 8)]);
+    }
+
+    #[test]
     fn checks_the_parts_of_a_component() {
         let codes = |part: &str| {
             let source = format!("section[data-component=\"card\"] {{\n{part}\n}}\n");
@@ -202,7 +217,7 @@ mod tests {
         // the attribute has its style, though only a part shows it
         assert_eq!(codes("&[data-compact]", "gap: var(--space-sm);"), []);
         // the state is checked as the host's, the declarations as the part's
-        assert_eq!(codes("&[data-wide]", "gap: 0;"), [("undeclared-style", 8), ("unstyled", 2)]);
+        assert_eq!(codes("&[data-wide]", "gap: 0;"), [("unstyled", 2), ("undeclared-style", 8)]);
         assert_eq!(codes("&[data-compact]", "color: var(--space-sm);"), [("token-not-for", 9)]);
     }
 

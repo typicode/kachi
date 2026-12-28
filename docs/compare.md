@@ -202,12 +202,11 @@ alone, nothing does, and the badge has no color.
 | `className` or `style` from a view | never | if the component passes it on | if the component passes it on |
 | In HTML written by hand | yes | no, class names are hashed | no, class names are generated |
 
-Other tools check other things. Panda CSS with `strictTokens` refuses a size used as a color, and refuses
-`color: "red"` too, which kachi accepts. vanilla-extract reports a token that does not exist, and accepts
+vanilla-extract, which also writes styles in TypeScript, reports a token that does not exist, and accepts
 a size used as a color.
 
 ## What was run
 
 On 22 December 2026: production builds with Vite 8.4, React 19.3 and TypeScript 7.0; StyleX 0.19 with every
 rule of its ESLint plugin; stylelint 18.2 with stylelint-config-standard 41 and
-stylelint-value-no-unknown-custom-properties 7; typed-css-modules 0.9; Panda CSS 2.7; vanilla-extract 1.21.
+stylelint-value-no-unknown-custom-properties 7; typed-css-modules 0.9; vanilla-extract 1.21.

@@ -47,7 +47,7 @@ jobs:
         env:
           DRY_RUN: ${{ github.ref_type != 'tag' && '--dry-run' || '' }}
         run: |
-          cp README.md LICENSE npm/kachi/
+          cp -r README.md LICENSE docs npm/kachi/
           cd npm/kachi
           # Already there when a run that stopped halfway is started again
           if npm view "kachi@$VERSION" version > /dev/null 2>&1; then

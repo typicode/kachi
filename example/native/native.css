@@ -1,0 +1,22 @@
+/* The shared look of the examples: nothing here makes a behavior work. */
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  max-width: 40rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+h1 { font-size: 1.25rem; }
+h2 { font-size: 1rem; margin-block-start: 2rem; }
+
+button, input, select, textarea { font: inherit; }
+
+.note {
+  color: GrayText;
+  font-size: 0.875rem;
+}

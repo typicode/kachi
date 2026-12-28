@@ -1,0 +1,59 @@
+<!doctype html>
+<!--
+  Errors: how a field says it is wrong.
+  ids: none for 1 and 2; one for 3.
+  Browsers: all (:user-invalid is in Chrome 119, Safari 16.5, Firefox 88).
+  Type "ana" in a field and leave it, or send the form empty.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Errors</title>
+<link rel="stylesheet" href="native.css">
+<style>
+  label { display: block; }
+  .error { color: red; font-size: 0.875rem; }
+  input:user-invalid, input[aria-invalid="true"] { outline: 2px solid red; }
+
+  /* 2: the message is in the page from the start, shown once the field was touched and is wrong */
+  label > .error { display: none; }
+  label:has(:user-invalid) > .error { display: block; }
+</style>
+
+<h1>Errors</h1>
+
+<h2>1. The browser's own message: no id, nothing to write</h2>
+<p class="note">The text and the look are the browser's. It shows when the form is sent.</p>
+<form>
+  <label>
+    Email
+    <input type="email" name="email" required>
+  </label>
+  <button>Send</button>
+</form>
+
+<h2>2. A message of ours inside the label: no id</h2>
+<p class="note">
+  Hidden, the message is not part of the name. Shown, it is: a screen reader says
+  "Email Write an email address, like ana@example.com". One message per field, written in advance.
+</p>
+<form novalidate>
+  <label>
+    Email
+    <input type="email" name="email" required>
+    <span class="error">Write an email address, like ana@example.com.</span>
+  </label>
+  <button>Send</button>
+</form>
+
+<h2>3. A message of ours outside the label: aria-describedby and an id</h2>
+<p class="note">
+  The name stays "Email" and the message is read as a description. The message must not be in the
+  page when there is no error: aria-describedby reads its target even when CSS hides it. So the
+  server, or JavaScript, writes it. This is the page a server sends back after a wrong value.
+</p>
+<form novalidate>
+  <label for="email">Email</label>
+  <input id="email" type="email" name="email" value="ana" aria-invalid="true" aria-describedby="email-error">
+  <p class="error" id="email-error">Write an email address, like ana@example.com.</p>
+  <button>Send</button>
+</form>

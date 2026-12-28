@@ -30,6 +30,8 @@ export function App() {
     { id: 2, title: "Add a dark theme", priority: "low", done: true },
   ]);
   const [title, setTitle] = useState("");
+  // set when the form is sent with no title, cleared when the title changes
+  const [titleError, setTitleError] = useState(false);
   const [priority, setPriority] = useState<Priority>("low");
   const [dark, setDark] = useState(false);
 
@@ -80,35 +82,43 @@ export function App() {
         <Form
           onSubmit={(event) => {
             event.preventDefault();
-            if (title.trim() === "") return;
+            if (title.trim() === "") {
+              setTitleError(true);
+              return;
+            }
             setTickets([...tickets, { id: Date.now(), title, priority, done: false }]);
             setTitle("");
           }}
         >
           <Field
-            label={{
+            label={{ children: "Title" }}
+            control={{
               children: (
-                <>
-                  Title
-                  <TextField value={title} placeholder="What is wrong?" onChange={(event) => setTitle(event.currentTarget.value)} />
-                </>
+                <TextField
+                  value={title}
+                  placeholder="What is wrong?"
+                  aria-invalid={titleError}
+                  onChange={(event) => {
+                    setTitle(event.currentTarget.value);
+                    setTitleError(false);
+                  }}
+                />
               ),
             }}
+            {...(titleError && { error: { children: "Write a title for the ticket." } })}
           />
           <Field
-            label={{
+            label={{ children: "Priority" }}
+            control={{
               children: (
-                <>
-                  Priority
-                  <Select
-                    value={priority}
-                    onChange={(event) => setPriority(event.currentTarget.value as Priority)}
-                    options={[
-                      { value: "low", children: "Low" },
-                      { value: "high", children: "High" },
-                    ]}
-                  />
-                </>
+                <Select
+                  value={priority}
+                  onChange={(event) => setPriority(event.currentTarget.value as Priority)}
+                  options={[
+                    { value: "low", children: "Low" },
+                    { value: "high", children: "High" },
+                  ]}
+                />
               ),
             }}
           />

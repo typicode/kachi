@@ -1,0 +1,49 @@
+<!doctype html>
+<!--
+  Select: the native one, and the one CSS can style.
+  ids: none.
+  Browsers: the native select, all. appearance: base-select is in Chrome 135 and announced for
+  Safari 27; not in Firefox. Elsewhere the second select below looks like the first.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Select</title>
+<link rel="stylesheet" href="native.css">
+<style>
+  label { display: block; margin-block: 1rem; }
+
+  /* the button and the list of options both give up the look of the system */
+  select.styled, select.styled::picker(select) { appearance: base-select; }
+  select.styled {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid GrayText;
+    border-radius: 0.5rem;
+  }
+  select.styled::picker(select) {
+    border: 1px solid GrayText;
+    border-radius: 0.5rem;
+    padding: 0.25rem;
+  }
+  select.styled option { padding: 0.5rem 0.75rem; border-radius: 0.25rem; }
+  select.styled option:checked { font-weight: bold; }
+</style>
+
+<h1>Select</h1>
+
+<label>
+  Priority
+  <select name="priority">
+    <option>Low</option>
+    <option selected>Normal</option>
+    <option>High</option>
+  </select>
+</label>
+
+<label>
+  Priority, styled
+  <select name="priority-styled" class="styled">
+    <option>Low</option>
+    <option selected>Normal</option>
+    <option>High</option>
+  </select>
+</label>

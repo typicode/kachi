@@ -1,0 +1,33 @@
+<!doctype html>
+<!--
+  Dialog: opened by a button, closed by its own form.
+  ids: two.
+    - commandfor="confirm" on the button is the id of the dialog. There is no way to open a
+      dialog without JavaScript and without an id.
+    - aria-labelledby="confirm-title" on the dialog is the id of its title. Without an id:
+      aria-label="Delete the invoice?", the same text written twice.
+  No id to close it: a form with method="dialog" closes the dialog it is in.
+  Browsers: command and commandfor are in all since December 2025 (Chrome 135, Firefox 144,
+  Safari 26.2). closedby (a click outside closes) is in Chrome 134 and Firefox 141, not in Safari.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Dialog</title>
+<link rel="stylesheet" href="native.css">
+<style>
+  dialog { border: 1px solid GrayText; border-radius: 0.5rem; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+</style>
+
+<h1>Dialog</h1>
+
+<button commandfor="confirm" command="show-modal">Delete the invoice</button>
+
+<dialog id="confirm" closedby="any" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Delete the invoice?</h2>
+  <p>This cannot be undone.</p>
+  <form method="dialog">
+    <button value="cancel">Cancel</button>
+    <button value="delete">Delete</button>
+  </form>
+</dialog>

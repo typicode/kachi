@@ -1,0 +1,24 @@
+<!doctype html>
+<!--
+  Combobox: a text field that suggests values, and takes any other.
+  ids: one. list="cities" on the input is the id of the datalist. A datalist inside the label
+  or beside the input is not linked: only the id does it.
+  Browsers: all. The look of the list is the browser's and cannot be styled.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Combobox</title>
+<link rel="stylesheet" href="native.css">
+
+<h1>Combobox</h1>
+
+<label>
+  City
+  <input name="city" list="cities">
+</label>
+
+<datalist id="cities">
+  <option value="Lisbon"></option>
+  <option value="Lyon"></option>
+  <option value="Lima"></option>
+</datalist>

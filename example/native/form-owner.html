@@ -1,0 +1,24 @@
+<!doctype html>
+<!--
+  A button outside its form: in a page header, far from the fields.
+  ids: one. form="ticket" on the button is the id of the form.
+  Without an id: the button inside the form.
+  Browsers: all.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>A button outside its form</title>
+<link rel="stylesheet" href="native.css">
+
+<h1>A button outside its form</h1>
+
+<header>
+  <button form="ticket">Save</button>
+</header>
+
+<form id="ticket">
+  <label>
+    Title
+    <input name="title" required>
+  </label>
+</form>

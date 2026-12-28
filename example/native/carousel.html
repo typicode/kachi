@@ -1,0 +1,57 @@
+<!doctype html>
+<!--
+  Carousel: slides that snap, with buttons and markers written by CSS.
+  ids: none. The buttons and the markers are pseudo-elements of the list.
+  Browsers: scroll snap, all. ::scroll-button() and ::scroll-marker are in Chrome 135 only:
+  elsewhere the list still scrolls and snaps, without buttons.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Carousel</title>
+<link rel="stylesheet" href="native.css">
+<style>
+  .slides {
+    display: flex;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    /* where the browser puts the markers */
+    scroll-marker-group: after;
+  }
+  .slides > li {
+    flex: 0 0 100%;
+    box-sizing: border-box;
+    padding: 3rem 1rem;
+    text-align: center;
+    border: 1px solid GrayText;
+    scroll-snap-align: center;
+  }
+  .slides::scroll-button(left) { content: "←" / "Previous"; }
+  .slides::scroll-button(right) { content: "→" / "Next"; }
+  .slides::scroll-marker-group {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-block-start: 0.5rem;
+  }
+  .slides > li::scroll-marker {
+    content: "";
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    border: 1px solid GrayText;
+    border-radius: 50%;
+  }
+  .slides > li::scroll-marker:target-current { background: Highlight; }
+</style>
+
+<h1>Carousel</h1>
+
+<ul class="slides">
+  <li>One</li>
+  <li>Two</li>
+  <li>Three</li>
+</ul>

@@ -340,6 +340,10 @@ fn holds_brackets(parser: &mut Parser) -> bool {
     found
 }
 
+// two things read_styled can find wrong, named here: the fix of the error depends on which it is
+pub const NO_AMPERSAND: &str = "it does not start with &";
+pub const OTHER_ELEMENT: &str = "it styles another element than the component's";
+
 // The selector of a rule nested in a component's rule: & (the component's element) and what is
 // asked of it, &[data-tone="info"]:hover; several can be separated by commas.
 // Gives the attributes it asks for, or what kachi cannot read in it. line: where the selector is.
@@ -351,7 +355,7 @@ pub fn read_styled(text: &str, line: usize) -> Result<Vec<Styled>, &'static str>
         // each selector of the list starts with &
         parser.skip_whitespace();
         if parser.next_including_whitespace().cloned() != Ok(Token::Delim('&')) {
-            return Err("it does not start with &");
+            return Err(NO_AMPERSAND);
         }
         loop {
             match parser.next_including_whitespace().cloned() {
@@ -393,7 +397,7 @@ pub fn read_styled(text: &str, line: usize) -> Result<Vec<Styled>, &'static str>
                     }
                 }
                 Ok(Token::WhiteSpace(_)) | Ok(Token::Delim('>' | '+' | '~')) => {
-                    return Err("it styles another element than the component's");
+                    return Err(OTHER_ELEMENT);
                 }
                 Ok(_) => return Err("it is not & and what is asked of it"),
             }

@@ -1,7 +1,10 @@
 /**
- * A form field: its label, around the control, and its error.
+ * A form field: a label around its text, its control and its error. All three are in the label,
+ * so the text and the error name the control without an id.
+ *
+ * @attr data-inline boolean - The control beside the text (a checkbox), not below it.
  */
-div[data-component="field"] {
+label[data-component="field"] {
   display: grid;
   gap: var(--space-xs);
 
@@ -9,39 +12,58 @@ div[data-component="field"] {
     color: var(--color-danger);
   }
 
-  /**
-   * A field's label, with its control inside: the label names the control, without an id.
-   *
-   * @slot one
-   *
-   * @attr data-inline boolean - The control beside the text (a checkbox), not below it.
-   *
-   * @content
-   */
-  & > label[data-slot="label"] {
-    display: grid;
-    gap: var(--space-xs);
-    font-weight: var(--font-weight-strong);
-
-    &[data-inline] {
-      display: flex;
-      align-items: center;
-      font-weight: normal;
-    }
+  &[data-inline] {
+    grid-template-columns: max-content 1fr;
+    align-items: center;
   }
 
   /**
-   * The error message of a field, linked to its control by aria-describedby.
+   * The name of the control.
    *
-   * @slot optional
+   * @slot one
    *
-   * @attr id string
+   * @content text
+   */
+  & > span[data-slot="label"] {
+    font-weight: var(--font-weight-strong);
+  }
+
+  /**
+   * The control: a text-field, a select, a checkbox.
+   *
+   * @slot one
    *
    * @content
    */
-  & > p[data-slot="error"] {
-    margin: 0;
+  & > span[data-slot="control"] {
+    display: grid;
+  }
+
+  /**
+   * What is wrong with the value, there only when something is. It is read with the name of the control.
+   *
+   * @slot optional
+   *
+   * @content text
+   */
+  & > span[data-slot="error"] {
     color: var(--color-danger);
     font-size: var(--font-size-sm);
+  }
+
+  /* inline: the control first, then the text; the error below both */
+  &[data-inline] > span[data-slot="label"] {
+    grid-row: 1;
+    grid-column: 2;
+    font-weight: normal;
+  }
+
+  &[data-inline] > span[data-slot="control"] {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  &[data-inline] > span[data-slot="error"] {
+    grid-column: 1 / -1;
   }
 }

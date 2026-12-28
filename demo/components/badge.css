@@ -1,0 +1,17 @@
+/**
+ * A short status label.
+ *
+ * @attr data-tone info|danger
+ * @attr data-strong boolean
+ */
+span[data-component="badge"] {
+  padding: var(--space-sm);
+
+  &[data-tone="danger"] {
+    color: var(--space-sm);
+  }
+
+  &[data-strong] {
+    font-weight: bold;
+  }
+}

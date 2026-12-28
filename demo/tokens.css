@@ -1,0 +1,7 @@
+:root {
+  /** @for padding, gap */
+  --space-sm: 8px;
+
+  /** @for color */
+  --color-danger: #b42318;
+}

@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "example-app",
+      "runtimeExecutable": "mise",
+      "runtimeArgs": ["exec", "--", "npm", "run", "dev", "--prefix", "example/app", "--", "--port", "5183", "--strictPort"],
+      "port": 5183
+    },
+    {
+      "name": "native",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "5184", "--directory", "example/native"],
+      "port": 5184
+    }
+  ]
+}
