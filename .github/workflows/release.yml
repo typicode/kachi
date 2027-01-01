@@ -1,7 +1,8 @@
 name: release
 
-# Builds kachi as WebAssembly, tries it, and publishes the npm package.
-# A tag publishes; a run started by hand stops at a dry run.
+# Builds kachi as WebAssembly, tries it, and stages the npm package.
+# A tag stages it: it is public once approved with 2FA (npm stage list, npm stage approve <stage-id>).
+# A run started by hand stops at a dry run.
 on:
   push:
     tags: ["v*"]
@@ -43,7 +44,7 @@ jobs:
         if: github.ref_type == 'tag'
         run: test "$GITHUB_REF_NAME" = "v$VERSION"
 
-      - name: Publish kachi
+      - name: Stage kachi
         env:
           DRY_RUN: ${{ github.ref_type != 'tag' && '--dry-run' || '' }}
         run: |
@@ -53,5 +54,5 @@ jobs:
           if npm view "kachi@$VERSION" version > /dev/null 2>&1; then
             echo "kachi@$VERSION is already published"
           else
-            npm publish $DRY_RUN
+            npm stage publish $DRY_RUN
           fi

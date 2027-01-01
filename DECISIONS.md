@@ -85,11 +85,13 @@ qu'en React.
 
 1. Changer `version` dans `Cargo.toml`, puis `cargo check` pour mettre à jour `Cargo.lock`.
 2. Commiter, puis pousser un tag de cette version : `v0.1.0` pour `0.1.0`.
+3. Le workflow met la version en attente sur npm. `npm stage list kachi` donne son id, et
+   `npm stage approve <stage-id>` la publie, avec la 2FA.
 
 Avant la première :
 
-- `npm trust github kachi --file release.yml --repo typicode/kachi --allow-publish`, dans les deux
-  jours qui précèdent la publication.
+- `npm trust github kachi --file release.yml --repo typicode/kachi --allow-stage-publish`, dans les
+  deux jours qui précèdent la publication.
 - Fusionner `rust-rewrite` dans `main` et rendre le dépôt public : npm lit le logo du README sur la
   branche par défaut.
 - `kachi` 0.0.2 sur npm est l'ancien outil. La 0.1.0 le remplacera.
