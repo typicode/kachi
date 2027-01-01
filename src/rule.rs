@@ -6,13 +6,36 @@
 //     & > h2[data-slot="header"] { … }                     a part: a component of its own, in a place
 //   }
 
-use crate::component::{Component, Content, Fixed, Place, SLOT_FIX, STYLE_FIX, STYLE_KEPT, Slot, Read, is_name, read_comment};
+use crate::component::{Component, Content, Fixed, Global, Place, SLOT_FIX, STYLE_FIX, STYLE_KEPT, Slot, Read, is_name, read_comment};
 use crate::css::{Item, NO_AMPERSAND, OTHER_ELEMENT, read_selector, read_styled, read_vars, split_child};
 use crate::diag::Diag;
 use crate::doc::{DocLine, doc_lines};
 
 // the at-rules that go beside a component's rule: what they declare is global to the page
 const GLOBAL_AT_RULES: [&str; 3] = ["@keyframes", "@property", "@font-face"];
+
+// the at-rules that go in it: when its styles hold, still about the same element
+// a list of what is allowed: @scope (.card) { … } would style another element
+const NESTED_AT_RULES: [&str; 4] = ["@media", "@container", "@supports", "@starting-style"];
+
+// an at-rule and what follows its name: "@property --progress" -> ("@property", "--progress")
+fn split_at_rule(prelude: &str) -> (&str, &str) {
+    // not at the first space: @media(width < 600px) has none
+    let after = |letter: char| !letter.is_ascii_alphabetic() && letter != '-' && letter != '@';
+    let end = prelude.find(after).unwrap_or(prelude.len());
+    (&prelude[..end], prelude[end..].trim())
+}
+
+// an at-rule in a component's rule that is not one of NESTED_AT_RULES
+fn at_rule_error(file: &str, at: &str, line: usize) -> Diag {
+    let fix = if GLOBAL_AT_RULES.contains(&at) {
+        "move it beside the rule: a browser does not read it inside one"
+    } else {
+        "write what it holds in the rule itself: a component styles its own element and its parts"
+    };
+    let message = format!("{at} in the component's rule: only {} go there", NESTED_AT_RULES.join(", "));
+    Diag::new(file, line, "file-syntax", &message, fix)
+}
 
 // what the selector of a component's rule says
 struct Head {
@@ -223,6 +246,14 @@ fn read_block(file: &str, items: &[Item], within: Within, component: &mut Compon
             Item::Block { prelude, line, items } => {
                 // in @keyframes, the blocks are steps (from, 50%): nothing of theirs is a selector
                 let nested = within != Within::Beside;
+                if nested && prelude.starts_with('@') {
+                    let (at, _) = split_at_rule(prelude);
+                    if !NESTED_AT_RULES.contains(&at) {
+                        diags.push(at_rule_error(file, at, *line));
+                        // what it holds is not read: it goes with it
+                        continue;
+                    }
+                }
                 if nested {
                     // a part is a component of its own: what it holds is not the host's
                     if let Some(selector) = part_selector(prelude) {
@@ -348,11 +379,18 @@ pub fn read_rules(file: &str, items: &[Item], component: &mut Component, diags: 
                 "move it inside the rule",
             )),
             Item::Block { prelude, line, items } if prelude.starts_with('@') => {
-                // @property --progress -> @property, --progress
-                let mut words = prelude.split_whitespace();
-                let at = words.next().unwrap_or_default();
+                let (at, name) = split_at_rule(prelude);
                 if at == "@property" {
-                    component.registered.push(words.next().unwrap_or_default().to_string());
+                    component.registered.push(name.to_string());
+                }
+                // a @font-face has no name: several can give the same family, one per weight
+                if at == "@keyframes" || at == "@property" {
+                    component.globals.push(Global {
+                        rule: at.to_string(),
+                        // @keyframes "pulse" is @keyframes pulse
+                        name: name.trim_matches(['"', '\'']).to_string(),
+                        line: *line,
+                    });
                 }
                 read_block(file, items, Within::Beside, component, diags);
                 if !GLOBAL_AT_RULES.contains(&at) {
@@ -453,6 +491,31 @@ mod tests {
     fn accepts_global_at_rules_beside_the_rule() {
         let (_, codes) = parse_file("@property --progress {\n  syntax: \"<number>\";\n}\n@keyframes spin {\n  to { rotate: 1turn; }\n}\nsection[data-component=\"card\"] {\n  @media (width < 600px) { gap: 0; }\n}\n");
         assert_eq!(codes.len(), 0);
+    }
+
+    #[test]
+    fn accepts_in_the_rule_the_at_rules_about_its_element() {
+        let codes = |at: &str| parse_file(&format!("section[data-component=\"card\"] {{\n  {at} {{ gap: 0; }}\n}}\n")).1;
+        for at in ["@media (width < 600px)", "@media(width<600px)", "@container (width < 600px)", "@supports (gap: 0)", "@starting-style"] {
+            assert_eq!(codes(at).len(), 0, "{at}");
+        }
+        // @scope styles another element; the others have no use here
+        for at in ["@scope (.card)", "@layer card", "@nest &:hover", "@MEDIA print"] {
+            assert_eq!(codes(at), ["file-syntax"], "{at}");
+        }
+        // in a state, in a part
+        assert_eq!(codes("&:hover { @scope (.card) { gap: 0; } } @media print"), ["file-syntax"]);
+        assert_eq!(codes("/** @slot one */ & > h2[data-slot=\"header\"] { @scope (.card) { gap: 0; } } @media print"), ["file-syntax"]);
+    }
+
+    #[test]
+    fn says_to_move_keyframes_beside_the_rule() {
+        let mut diags = Vec::new();
+        parse_component("components/card.css", "section[data-component=\"card\"] {\n  @keyframes spin { to { rotate: 1turn; } }\n}\n", &mut diags);
+        // one error: its steps are not read as selectors
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].message, "@keyframes in the component's rule: only @media, @container, @supports, @starting-style go there");
+        assert!(diags[0].fix.starts_with("move it beside the rule"));
     }
 
     #[test]

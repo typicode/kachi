@@ -294,6 +294,9 @@ section[data-component="card"] { … }
 
 An attribute, a var, a slot or a token is declared once. A `@var` does not have the name of a token.
 
+The name of a `@keyframes` or a `@property` is declared once in the whole design system, and is not the name of a token: it is
+global to the page, and a browser only keeps the last one.
+
 ```css
 /* refused */
 @attr href string
@@ -301,6 +304,16 @@ An attribute, a var, a slot or a token is declared once. A `@var` does not have 
 
 /* ok */
 @attr href string
+```
+
+```css
+/* refused */
+@keyframes pulse { … }             /* in components/dot.css */
+@keyframes pulse { … }             /* in components/wheel.css */
+
+/* ok */
+@keyframes dot-pulse { … }
+@keyframes wheel-pulse { … }
 ```
 
 ### css-syntax
@@ -328,3 +341,14 @@ Each file holds one kind of thing.
 | `components/card.css` | the rule of `card`, with `@keyframes`, `@property` and `@font-face` beside it if needed |
 
 The parts of a component are declared in its rule itself, not in a `@media` or a `&:hover { … }`.
+
+The rule of a component holds no at-rule but `@media`, `@container`, `@supports` and `@starting-style`:
+
+```css
+/* refused */
+@scope (.card) { … }
+@keyframes pulse { … }             /* it goes beside the rule */
+
+/* ok */
+@media (width < 600px) { … }
+```

@@ -6,6 +6,7 @@ mod component;
 mod css;
 pub mod diag;
 mod doc;
+mod globals;
 pub mod model;
 mod reads;
 mod rule;

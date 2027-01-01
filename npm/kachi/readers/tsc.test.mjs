@@ -26,11 +26,11 @@ function errors(project) {
 
 // a folder outside the application, for the design.ts of a test: it finds React through a link,
 // and takes the settings of example/app
-function project() {
+function project(files = ["design.ts"]) {
   const out = mkdtempSync(join(tmpdir(), "kachi-"));
   symlinkSync(join(app, "node_modules"), join(out, "node_modules"));
   // files, not include: tsc finds nothing to include in a folder with a dot in its name
-  writeFileSync(join(out, "tsconfig.json"), JSON.stringify({ extends: join(app, "tsconfig.json"), files: ["design.ts"] }));
+  writeFileSync(join(out, "tsconfig.json"), JSON.stringify({ extends: join(app, "tsconfig.json"), files }));
   return out;
 }
 
@@ -52,4 +52,35 @@ test("the components of a design system the reader could trip on are accepted by
   const out = project();
   generate({ design: "tests/react", out });
   assert.equal(errors(out), "");
+});
+
+// what tsc prints for each of these views, a line of view.tsx each: one run of tsc for all of them
+function viewErrors(imports, views) {
+  const out = project(["view.tsx"]);
+  generate({ design: "tests/react", out });
+  const lines = views.map((view, index) => `export const view${index} = ${view};`);
+  writeFileSync(join(out, "view.tsx"), [`import { ${imports} } from "./design"; export const count = 3;`, ...lines, ""].join("\n"));
+  const printed = errors(out);
+  return views.map((_, index) => printed.split("\n").find((line) => line.includes(`view.tsx(${index + 2},`)) ?? "");
+}
+
+test("tsc accepts a text with numbers in it, and no element", () => {
+  const texts = ["Late", "{count}", "{count} late", "Late: {count} of {count}", "{count} <b>late</b>"];
+  const found = viewErrors("TextContent", texts.map((text) => `<TextContent>${text}</TextContent>`));
+  assert.deepEqual(found.slice(0, 4), ["", "", "", ""]);
+  assert.match(found[4], /error TS2322/);
+});
+
+test("tsc refuses an aria-* that is not declared, on a component and on a part", () => {
+  const found = viewErrors("AriaAttributes, TextContent", [
+    '<AriaAttributes aria-label="a" aria-pressed items={[{}]} />',
+    '<TextContent aria-label="a">Late</TextContent>',
+    // declared: aria-label and aria-pressed; aria-live is fixed in the selector
+    '<AriaAttributes aria-label="a" aria-hidden items={[]} />',
+    '<AriaAttributes aria-label="a" aria-live="polite" items={[]} />',
+    // in a map, TypeScript lets any other prop of a part through
+    '<AriaAttributes aria-label="a" items={["b"].map((label) => ({ "aria-label": label }))} />',
+  ]);
+  assert.equal(found[0], "");
+  for (const error of found.slice(1)) assert.match(error, /error TS2322/);
 });

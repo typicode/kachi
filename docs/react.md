@@ -34,7 +34,7 @@ import { Badge, Card } from "./design";
 | `@attr aria-invalid? true\|false` | `aria-invalid={invalid}`, a boolean |
 | `@var --max-width number` | `maxWidth={40}`, written `style="--max-width: 40"` |
 | `@content` | `children`, any node |
-| `@content text` | `children`, a string |
+| `@content text` | `children`, a string, a number or both: `{count} late` |
 | a part with `@slot one` | `header={{ children: "Invoice 42" }}`, the props of the part |
 | a part with `@slot optional` | the same, and it can be left out |
 | a part with `@slot multiple` | `bodies={[{ children: "Paid." }]}`, an array, that can be empty |
@@ -53,9 +53,11 @@ import { Badge, Card } from "./design";
 ## What a component does not take
 
 - `className`, `style` and `ref`.
-- An attribute that its CSS file does not declare, `id` included. TypeScript does not report one with a
-  hyphen: `<Badge aria-label="Late">` compiles, and the label is not in the HTML. Declare it:
-  `@attr aria-label? string`.
+- An attribute that its CSS file does not declare, `id` included. `<Badge aria-label="Late">` is a type error:
+  declare it, `@attr aria-label? string`.
+
+TypeScript does not report an undeclared `data-*`, nor an `aria-*` that does not exist: `<Badge data-testid="late">`
+compiles, and the attribute is not in the HTML.
 
 ## Generate the files
 
@@ -78,6 +80,16 @@ With another tool, from the command line:
 ```
 npx kachi css design > src/design.css
 npx kachi json design | node node_modules/kachi/readers/react.mjs > src/design.ts
+```
+
+As scripts of `package.json`, before `tsc` and the build, which read these files:
+
+```json
+"scripts": {
+  "check": "kachi check design",
+  "design": "kachi css design > src/design.css && kachi json design | node node_modules/kachi/readers/react.mjs > src/design.ts",
+  "build": "npm run design && tsc --noEmit && your-build"
+}
 ```
 
 ## Errors

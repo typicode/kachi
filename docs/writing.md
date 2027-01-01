@@ -136,7 +136,16 @@ button[data-component="button"] {
 }
 ```
 
-`@keyframes`, `@property` and `@font-face` go beside the rule; nothing else does.
+In the rule go `@media`, `@container`, `@supports` and `@starting-style`. Beside it go `@keyframes`,
+`@property` and `@font-face`: a browser does not read them inside a rule. No other at-rule is accepted.
+
+The name of a `@keyframes` or a `@property` is global to the page, so it is declared once in the design system:
+
+```css
+/* components/dot.css */
+div[data-component="dot"] { animation: dot-pulse 1s; }
+@keyframes dot-pulse { to { opacity: 0; } }
+```
 
 ## Parts
 

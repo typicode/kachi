@@ -150,6 +150,22 @@ export function App() {
 
 An error stops the build. In development, it is shown over the page.
 
+The scripts of `package.json`:
+
+```json
+"scripts": {
+  "dev": "vite",
+  "check": "kachi check design",
+  "build": "vite build && tsc -b"
+}
+```
+
+`vite build` goes first: it writes `design.ts`, which `tsc` reads. The template of Vite has them the other
+way, and its first build fails. `check` is only the CSS, for you or an agent while you write it: `tsc` after
+it would read the `design.ts` of the last build. `build` checks both.
+
+Each build writes `src/design.css` and `src/design.ts` again: put them in `.gitignore`.
+
 Without Vite, the [command line](docs/react.md#generate-the-files) writes the same two files. In plain
 HTML, the stylesheet is all you need:
 

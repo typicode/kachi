@@ -134,6 +134,28 @@ const VALUE = [
   "",
 ].join("\n");
 
+// An aria-* a component does not declare is not written in the HTML. TypeScript lets a view give any
+// attribute with a hyphen: only a type that names it makes it an error. React has the list of them.
+const ARIA = [
+  "/** The aria-* attributes a component does not declare: a view cannot give them, they would not be in the HTML. */",
+  "export type UndeclaredAria<Declared extends string = never> = { [Name in Exclude<keyof AriaAttributes, Declared>]?: never };",
+  "",
+].join("\n");
+
+// UndeclaredAria, or UndeclaredAria<"aria-label"> for a component that declares this one
+function undeclaredAria(component) {
+  const declared = component.attrs.map((attr) => attr.name).filter((name) => name.startsWith("aria-"));
+  return declared.length === 0 ? "UndeclaredAria" : `UndeclaredAria<${union(declared)}>`;
+}
+
+// @content text: what a view can write between the tags with no element in it. {count} late is given
+// as an array, [3, " late"]
+const TEXT = [
+  "/** Text: a string, a number, or both, as in {count} late. */",
+  "export type TextContent = string | number | readonly (string | number)[];",
+  "",
+].join("\n");
+
 // key and ref are React's own: React takes key out of the props, and gives ref to the element as a reference
 const REACT_PROPS = ["key", "ref"];
 
@@ -164,7 +186,8 @@ function checkProps(component) {
   }
 }
 
-// Handlers<"h2"> & { … }: the props of a component, or of a part: the handlers of its element, then its own
+// Handlers<"h2"> & UndeclaredAria & { … }: the props of a component, or of a part: the handlers of its element,
+// the aria-* it refuses, then its own
 // indent: the indentation of the line the type starts on; short: a part with one prop fits on a line
 function propsType(component, indent, short) {
   const { attrs, vars, slots } = component;
@@ -176,21 +199,22 @@ function propsType(component, indent, short) {
   for (const attr of attrs) props.push([prop(attr), attr.optional, attrType(attr.type), attr.doc]);
   for (const item of vars) props.push([varProp(item), item.optional, item.type, item.doc]);
   if (component.content === "any") props.push(["children", false, "ReactNode", component.contentDoc]);
-  if (component.content === "text") props.push(["children", false, "string", component.contentDoc]);
+  if (component.content === "text") props.push(["children", false, "TextContent", component.contentDoc]);
   const tag = JSON.stringify(component.element);
   // what its element gives it: what it can listen to, and its value for a select or a textarea
-  const handlers = VALUED.includes(component.element) ? `Handlers<${tag}> & Value<${tag}>` : `Handlers<${tag}>`;
+  const value = VALUED.includes(component.element) ? ` & Value<${tag}>` : "";
+  const given = `Handlers<${tag}>${value} & ${undeclaredAria(component)}`;
   // nothing of its own
-  if (props.length === 0 && slots.length === 0) return handlers;
+  if (props.length === 0 && slots.length === 0) return given;
   if (short && slots.length === 0) {
     const [name, optional, type, doc] = props[0];
-    // Handlers<"h2"> & { children: string }
-    if (props.length === 1 && doc === "") return `${handlers} & { ${key(name)}${optional ? "?" : ""}: ${type} }`;
+    // Handlers<"h2"> & UndeclaredAria & { children: TextContent }
+    if (props.length === 1 && doc === "") return `${given} & { ${key(name)}${optional ? "?" : ""}: ${type} }`;
   }
   let fields = props.map((prop) => field(...prop, inner)).join("");
   // a slot is written after the props, with the props of its part
   for (const slot of slots) fields += slotField(slot, inner);
-  return `${handlers} & {\n${fields}${indent}}`;
+  return `${given} & {\n${fields}${indent}}`;
 }
 
 function componentType(component) {
@@ -274,6 +298,7 @@ export function react(model) {
   // a slot that takes several is the only place a key is given
   const keyed = some((component) => component.slots.some((slot) => slot.arity === "multiple"));
   const types = [
+    "AriaAttributes",
     "ComponentProps",
     some((component) => component.vars.length > 0) && "CSSProperties",
     "JSX",
@@ -282,8 +307,9 @@ export function react(model) {
     some((component) => component.content === "any") && "ReactNode",
   ].filter(Boolean);
   let imports = `import { createElement } from "react";\nimport type { ${types.join(", ")} } from "react";\n`;
-  imports += `\n${HANDLERS}`;
+  imports += `\n${HANDLERS}\n${ARIA}`;
   if (some((component) => VALUED.includes(component.element))) imports += `\n${VALUE}`;
+  if (some((component) => component.content === "text")) imports += `\n${TEXT}`;
   if (keyed) imports += `\n/** An item of a list: give it a key when the list can change, so that React follows each item. */\nexport type Keyed<T> = T & { key?: Key };\n`;
   // a part is written in its host: in its props type, and in its function
   const components = model.components.map((component) => `${componentType(component)}\n${componentFunction(component)}`);

@@ -120,6 +120,16 @@ pub struct Read {
     pub line: usize,
 }
 
+// what a file declares for the whole page, beside its rule: @keyframes pulse, @property --progress
+#[derive(Debug, PartialEq)]
+pub struct Global {
+    // @keyframes or @property
+    pub rule: String,
+    // pulse, --progress
+    pub name: String,
+    pub line: usize,
+}
+
 // what kachi understood of a component's file
 #[derive(Serialize)]
 pub struct Component {
@@ -158,6 +168,9 @@ pub struct Component {
     // @property --progress beside the rule: a custom property of its own, not a token
     #[serde(skip)]
     pub registered: Vec<String>,
+    // the names it declares for the whole page, each declared once: not in the JSON
+    #[serde(skip)]
+    pub globals: Vec<Global>,
     // @slot one, @slot optional, @slot multiple: what a part's comment says of its place, kept until the slot is made
     // the line of @slot, 0 without one
     #[serde(skip)]
@@ -185,6 +198,7 @@ impl Component {
             styled: Vec::new(),
             reads: Vec::new(),
             registered: Vec::new(),
+            globals: Vec::new(),
             slot_line: 0,
             slot_arity: Arity::One,
         }

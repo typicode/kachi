@@ -40,6 +40,12 @@ qu'en React.
 - **Chaque pièce dit combien sa place en prend** : `@slot one`, `optional` ou `multiple`. Pas de
   « au moins un » : seul TypeScript saurait le vérifier.
 - **Des pièces ou `@content`, pas les deux.** Du contenu libre au milieu de pièces est une pièce.
+- **Dans la règle d'un composant, les at-rules sont une liste** : `@media`, `@container`, `@supports`,
+  `@starting-style`. Une liste de ce qui est refusé aurait laissé passer `@scope (.card)`, qui style un
+  autre élément.
+- **Un nom de `@keyframes` ou de `@property` n'est déclaré qu'une fois**, et n'est pas celui d'un token : il est
+  global à la page, et le navigateur garde le dernier. Écrit dans la règle, `@keyframes` est ignoré par
+  le navigateur : il va à côté.
 - **`tokens.css` et `base.css` sont bornés.** Pas de `*` : il atteindrait l'intérieur des composants.
 - **Pas de `data-theme`** : `color-scheme` sur la racine de la page suffit.
 
@@ -68,6 +74,8 @@ qu'en React.
 - `design.ts` et `design.css` sont écrits sur le disque : tsc et l'éditeur les voient.
 - Dans `design.ts`, un attribut du navigateur est écrit avec `satisfies` : tsc refuse
   `@attr href number`. kachi n'a pas à suivre les types de React.
+- Un `aria-*` non déclaré est une erreur de tsc, par un type qui les nomme tous (`UndeclaredAria`) : TypeScript
+  accepte sinon tout attribut à tiret, et le `aria-label` d'une vue se perdait sans rien dire.
 - Un slot prend un objet de props, pas du JSX : tsc ne vérifie pas le type d'un élément JSX.
 - Un seul paquet npm, avec un `.wasm`. Un binaire natif hors npm viendra plus tard.
 - La crate `wasm-bindgen` et `wasm-bindgen-cli` (`mise.toml`) doivent avoir la même version.
@@ -97,10 +105,13 @@ Dans kachi :
 - Un `data-*` sans style (`data-testid`) n'a pas de forme.
 - Une `@var` facultative non donnée hérite de celle d'un ancêtre qui a le même nom.
 - `id`, `class` et `on…` fixes dans le sélecteur passent.
+- `animation: puls` n'est pas comparé aux `@keyframes`, et deux fichiers peuvent déclarer une `@font-face` de la
+  même famille.
 
 Dans le lecteur React :
 
-- Un attribut à tiret non déclaré, `<Badge aria-label="x">`, passe tsc et n'est pas écrit dans le HTML.
+- Un `data-*` non déclaré (`data-testid`) ou un `aria-*` mal écrit (`aria-labl`) passe tsc et n'est pas écrit
+  dans le HTML.
 - Pas de `ref`.
 - Un slot facultatif refuse `undefined` sous `exactOptionalPropertyTypes` : écrire `error?: T | undefined` ?
 - Une pièce obligatoire sans aucune prop reste à donner : `rule={{}}`.

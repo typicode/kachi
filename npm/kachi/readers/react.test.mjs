@@ -31,8 +31,9 @@ const slot = (name, arity, part = {}) => {
 // what is written for these components, without the header of the file: the imports, then the handlers
 function written(...components) {
   const out = react({ version: 1, tokens: [], components });
-  // the first function to end is the one that picks the handlers
-  return out.slice(out.indexOf("\n}\n\n") + 4);
+  // the type of the undeclared aria-* is the last thing written before what these components need
+  const aria = out.indexOf("export type UndeclaredAria");
+  return out.slice(out.indexOf("\n\n", aria) + 2);
 }
 
 test("writes the header and no import for no component", () => {
@@ -42,8 +43,8 @@ test("writes the header and no import for no component", () => {
 test("imports only what the components use", () => {
   const header = (fields) => react({ version: 1, tokens: [], components: [component(fields)] }).split("\n\n")[0];
   // the handlers of an element are always written: they read React's props for it
-  assert.match(header({}), /import type \{ ComponentProps, JSX, ReactElement \} from "react";$/);
-  assert.match(header({ content: "any" }), /import type \{ ComponentProps, JSX, ReactElement, ReactNode \} from "react";$/);
+  assert.match(header({}), /import type \{ AriaAttributes, ComponentProps, JSX, ReactElement \} from "react";$/);
+  assert.match(header({ content: "any" }), /import type \{ AriaAttributes, ComponentProps, JSX, ReactElement, ReactNode \} from "react";$/);
 });
 
 test("writes what picks the handlers of an element, once", () => {
@@ -73,7 +74,7 @@ test("writes attributes as fields and as attributes, in the order they are decla
   assert.equal(
     out,
     `/** A card. */
-export type CardProps = Handlers<"section"> & {
+export type CardProps = Handlers<"section"> & UndeclaredAria<"aria-label"> & {
   /** The severity. */
   tone: "info" | "danger";
   size?: "sm" | "lg";
@@ -100,10 +101,17 @@ export function Card(props: CardProps): ReactElement {
 test("gives every element the handlers of the view: a component, and each of its parts", () => {
   const cell = slot("cells", "multiple", { element: "td", content: "any" });
   const out = written(component({ name: "button", element: "button", slots: [slot("label", "optional", { element: "span" }), cell] }));
-  assert.match(out, /^export type ButtonProps = Handlers<"button"> & \{\n  label\?: Handlers<"span">;\n  cells: readonly Keyed<Handlers<"td"> & \{ children: ReactNode \}>\[\];\n\};$/m);
+  assert.match(out, /^export type ButtonProps = Handlers<"button"> & UndeclaredAria & \{\n  label\?: Handlers<"span"> & UndeclaredAria;\n  cells: readonly Keyed<Handlers<"td"> & UndeclaredAria & \{ children: ReactNode \}>\[\];\n\};$/m);
   assert.match(out, /    \{ \.\.\.handlers\(props\), "data-component": "button" \},\n/);
   assert.match(out, /    props\.label && createElement\("span", \{ \.\.\.handlers\(props\.label\), "data-slot": "label" \}\),\n/);
   assert.match(out, /createElement\("td", \{ \.\.\.handlers\(item\), "data-slot": "cells", key: item\.key \?\? index \}, item\.children\)/);
+});
+
+test("refuses the aria-* a component does not declare, and a part's own", () => {
+  const item = slot("items", "one", { attrs: [attr("aria-label", "string"), attr("aria-current", "true|false")] });
+  const out = written(component({ attrs: [attr("aria-hidden", "true|false")], fixed: [{ name: "aria-live", value: "off" }], slots: [item] }));
+  assert.match(out, /^export type CardProps = Handlers<"section"> & UndeclaredAria<"aria-hidden"> & \{$/m);
+  assert.match(out, /  items: Handlers<"div"> & UndeclaredAria<"aria-label" \| "aria-current"> & \{\n/);
 });
 
 test("writes a var as a custom property in the style", () => {
@@ -112,14 +120,14 @@ test("writes a var as a custom property in the style", () => {
     { name: "--max-width", optional: true, type: "number", doc: "", line: 4 },
   ];
   const out = react({ version: 1, tokens: [], components: [component({ vars })] });
-  assert.match(out, /import type \{ ComponentProps, CSSProperties, JSX, ReactElement \} from "react";/);
+  assert.match(out, /import type \{ AriaAttributes, ComponentProps, CSSProperties, JSX, ReactElement \} from "react";/);
   assert.match(out, /  \/\*\* How far\. \*\/\n  progress: number;\n  maxWidth\?: number;\n/);
   assert.match(out, /\{ \.\.\.handlers\(props\), "data-component": "card", style: \{ "--progress": props\.progress, "--max-width": props\.maxWidth \} as CSSProperties \},/);
 });
 
 test("imports Key only when a slot takes several", () => {
   const header = (arity) => react({ version: 1, tokens: [], components: [component({ slots: [slot("body", arity)] })] });
-  assert.match(header("multiple"), /import type \{ ComponentProps, JSX, Key, ReactElement \} from "react";/);
+  assert.match(header("multiple"), /import type \{ AriaAttributes, ComponentProps, JSX, Key, ReactElement \} from "react";/);
   assert.doesNotMatch(header("one"), /Key/);
 });
 
@@ -127,7 +135,7 @@ test("imports what the parts use, however deep", () => {
   const cell = slot("cells", "multiple", { element: "td", content: "any" });
   const row = slot("row", "one", { element: "tr", slots: [cell] });
   const out = react({ version: 1, tokens: [], components: [component({ slots: [row] })] });
-  assert.match(out, /import type \{ ComponentProps, JSX, Key, ReactElement, ReactNode \} from "react";/);
+  assert.match(out, /import type \{ AriaAttributes, ComponentProps, JSX, Key, ReactElement, ReactNode \} from "react";/);
 });
 
 test("refuses a prop React keeps for itself, where it is declared", () => {
@@ -145,7 +153,7 @@ test("refuses a prop named as a handler: the function would give it to the eleme
 
 test("writes a name with hyphens in camelCase, and its slot as the design system names it", () => {
   const out = written(component({ slots: [slot("header-row", "optional", { content: "text" })] }));
-  assert.match(out, /  headerRow\?: Handlers<"div"> & \{ children: string \};\n/);
+  assert.match(out, /  headerRow\?: Handlers<"div"> & UndeclaredAria & \{ children: TextContent \};\n/);
   assert.match(out, /props\.headerRow && createElement\("div", \{ \.\.\.handlers\(props\.headerRow\), "data-slot": "header-row" \}, props\.headerRow\.children\)/);
 });
 
@@ -172,13 +180,16 @@ test("writes a slot as the props of its part, written by the host", () => {
   const out = written(component({ slots: [slot("one", "one", part), slot("maybe", "optional", part), slot("some", "multiple", part)] }));
   assert.equal(
     out,
-    `/** An item of a list: give it a key when the list can change, so that React follows each item. */
+    `/** Text: a string, a number, or both, as in {count} late. */
+export type TextContent = string | number | readonly (string | number)[];
+
+/** An item of a list: give it a key when the list can change, so that React follows each item. */
 export type Keyed<T> = T & { key?: Key };
 
-export type CardProps = Handlers<"section"> & {
-  one: Handlers<"div"> & { children: string };
-  maybe?: Handlers<"div"> & { children: string };
-  some: readonly Keyed<Handlers<"div"> & { children: string }>[];
+export type CardProps = Handlers<"section"> & UndeclaredAria & {
+  one: Handlers<"div"> & UndeclaredAria & { children: TextContent };
+  maybe?: Handlers<"div"> & UndeclaredAria & { children: TextContent };
+  some: readonly Keyed<Handlers<"div"> & UndeclaredAria & { children: TextContent }>[];
 };
 
 export function Card(props: CardProps): ReactElement {
@@ -205,18 +216,18 @@ test("writes a part in its host: its props in the type, its element in the funct
   assert.deepEqual(out.match(/^export type \w+Props/gm), ["export type TableProps", "export type BadgeProps"]);
   // the props of a part are written where its slot is; what the part's comment says is the doc of the slot
   assert.ok(
-    out.includes(`export type TableProps = Handlers<"table"> & {
-  body: Handlers<"tbody"> & {
-    rows: readonly Keyed<Handlers<"tr"> & {
+    out.includes(`export type TableProps = Handlers<"table"> & UndeclaredAria & {
+  body: Handlers<"tbody"> & UndeclaredAria & {
+    rows: readonly Keyed<Handlers<"tr"> & UndeclaredAria & {
       /** Picked. */
       selected?: boolean;
       /** A cell. */
-      cells: readonly Keyed<Handlers<"td"> & {
+      cells: readonly Keyed<Handlers<"td"> & UndeclaredAria & {
         colspan?: number;
         children: ReactNode;
       }>[];
     }>[];
-    rule: Handlers<"hr">;
+    rule: Handlers<"hr"> & UndeclaredAria;
   };
 };
 
@@ -241,17 +252,23 @@ export function Table(props: TableProps): ReactElement {
   );
 });
 
+test("writes the type of a text once, and only when a component takes one", () => {
+  const out = (content) => react({ version: 1, tokens: [], components: [component({ content }), component({ name: "badge", content })] });
+  assert.equal(out("text").match(/^export type TextContent = /gm).length, 1);
+  assert.doesNotMatch(out("any"), /TextContent/);
+});
+
 test("writes the content as children", () => {
   const any = written(component({ content: "any", contentDoc: "What it shows." }));
   assert.match(any, /  \/\*\* What it shows\. \*\/\n  children: ReactNode;\n/);
   assert.match(any, /    \{ \.\.\.handlers\(props\), "data-component": "card" \},\n    props\.children,\n/);
-  assert.match(written(component({ content: "text" })), /  children: string;\n/);
+  assert.match(written(component({ content: "text" })), /  children: TextContent;\n/);
   assert.doesNotMatch(written(component({})), /children/);
 });
 
 test("writes a component with nothing of its own: the handlers are its props", () => {
   const out = written(component({}));
-  assert.match(out, /^export type CardProps = Handlers<"section">;$/m);
+  assert.match(out, /^export type CardProps = Handlers<"section"> & UndeclaredAria;$/m);
   assert.match(out, /export function Card\(props: CardProps\): ReactElement \{/);
 });
 
@@ -272,8 +289,8 @@ test("gives a select and a textarea their value, with nothing declared", () => {
   const option = slot("options", "multiple", { element: "option", content: "text" });
   const out = written(component({ name: "select", element: "select", slots: [option] }), component({ name: "note", element: "textarea" }));
   assert.match(out, /^export type Value<E extends "select" \| "textarea"> = Pick<ComponentProps<E>, "value" \| "defaultValue">;$/m);
-  assert.match(out, /^export type SelectProps = Handlers<"select"> & Value<"select"> & \{$/m);
-  assert.match(out, /^export type NoteProps = Handlers<"textarea"> & Value<"textarea">;$/m);
+  assert.match(out, /^export type SelectProps = Handlers<"select"> & Value<"select"> & UndeclaredAria & \{$/m);
+  assert.match(out, /^export type NoteProps = Handlers<"textarea"> & Value<"textarea"> & UndeclaredAria;$/m);
   assert.match(out, /    \{ \.\.\.handlers\(props\), "data-component": "select", value: props\.value, defaultValue: props\.defaultValue \},\n/);
   // another element has no such type
   assert.doesNotMatch(written(component({ element: "input" })), /Value</);
@@ -285,7 +302,7 @@ test("gives a select and a textarea their value, with nothing declared", () => {
 
 test("names a component as React does: date-picker is DatePicker", () => {
   const out = written(component({ name: "date-picker", element: "input" }));
-  assert.match(out, /^export type DatePickerProps = Handlers<"input">;$/m);
+  assert.match(out, /^export type DatePickerProps = Handlers<"input"> & UndeclaredAria;$/m);
   assert.match(out, /^export function DatePicker\(props: DatePickerProps\): ReactElement \{$/m);
   // the HTML keeps the name of the design system
   assert.match(out, /"data-component": "date-picker"/);

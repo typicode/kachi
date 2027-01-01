@@ -3,6 +3,7 @@ use serde::Serialize;
 use crate::base::check_base;
 use crate::component::{Component, parse_component};
 use crate::diag::Diag;
+use crate::globals::check_globals;
 use crate::sources::Sources;
 use crate::style::check_styles;
 use crate::tokens::{Token, check_tokens, parse_tokens};
@@ -58,6 +59,8 @@ pub fn build_model(sources: &Sources, diags: &mut Vec<Diag>) -> Model {
         if diags.len() == before {
             check_component(&component, &tokens, diags);
         }
+        // compared with the files before it: what is beside a rule is global to the page
+        check_globals(&component, &components, &tokens, diags);
         diags[before..].sort_by_key(|diag| diag.line);
         components.push(component);
     }

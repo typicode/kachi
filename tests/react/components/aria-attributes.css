@@ -1,0 +1,9 @@
+/**
+ * @attr aria-label string
+ * @attr aria-pressed? true|false
+ */
+div[aria-live="off"][data-component="aria-attributes"] {
+  /** @slot multiple */
+  & > span[data-slot="items"] {
+  }
+}
