@@ -90,7 +90,7 @@ qu'en React.
 
 Avant la première :
 
-- `npm trust github kachi --file release.yml --repo typicode/kachi --allow-stage-publish`, dans les
+- `npm trust github kachi --file publish.yml --repo typicode/kachi --allow-stage-publish`, dans les
   deux jours qui précèdent la publication.
 - Fusionner `rust-rewrite` dans `main` et rendre le dépôt public : npm lit le logo du README sur la
   branche par défaut.

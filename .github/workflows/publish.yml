@@ -1,4 +1,4 @@
-name: release
+name: Publish
 
 # Builds kachi as WebAssembly, tries it, and stages the npm package.
 # A tag stages it: it is public once approved with 2FA (npm stage list, npm stage approve <stage-id>).
