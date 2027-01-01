@@ -1,5 +1,5 @@
 // Writes the version of Cargo.toml into the npm package, then prints it.
-// The release workflow runs it: the package in git stays at 0.0.0.
+// The publish workflow runs it: the package in git stays at 0.0.0.
 const fs = require("node:fs");
 const path = require("node:path");
 
